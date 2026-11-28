@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Supplier;
+import me.aap.utils.function.Supplier;
 
 import me.aap.fermata.FermataApplication;
 import me.aap.fermata.R;
