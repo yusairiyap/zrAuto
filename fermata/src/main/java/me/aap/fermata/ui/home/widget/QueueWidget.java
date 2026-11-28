@@ -47,6 +47,7 @@ final class QueueWidget extends LibraryWidget {
 	private static final int SAVE_TEXT_DP = 260;
 	private TextView saveChip;
 	private android.widget.ImageView saveIcon;
+	private LinearLayout saveHead;
 
 	/** Save queue as playlist: a chip at the header's right end, in the options it can be hidden. */
 	@Override
@@ -56,6 +57,12 @@ final class QueueWidget extends LibraryWidget {
 		saveChip.setPadding(px(10), 0, px(12), 0);
 		saveIcon = iconButton(R.drawable.playlist_add, 28, ROLE_ACCENT, R.string.queue_save, this::saveQueue);
 		// Both sit after the count, before the open arrow; applySaveChip shows one of them.
+		saveHead = head;
+		// The width is only known once the row is laid out (on app start it was not, so the icon showed
+		// until a resize); when it changes, look again after the layout pass, not inside it.
+		head.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+			if ((r - l) != (or - ol)) v.post(this::applySaveChip);
+		});
 		head.addView(saveChip, Math.max(0, head.getChildCount() - 1));
 		head.addView(saveIcon, Math.max(0, head.getChildCount() - 1));
 		applySaveChip();
@@ -70,7 +77,8 @@ final class QueueWidget extends LibraryWidget {
 	private void applySaveChip() {
 		if (saveChip == null || saveIcon == null) return;
 		boolean on = optBool("saveChip", true);
-		boolean wide = widthPx() >= px(SAVE_TEXT_DP);
+		int w = ((saveHead != null) && (saveHead.getWidth() > 0)) ? saveHead.getWidth() : widthPx();
+		boolean wide = w >= px(SAVE_TEXT_DP);
 		saveChip.setVisibility(on && wide ? View.VISIBLE : View.GONE);
 		saveIcon.setVisibility(on && !wide ? View.VISIBLE : View.GONE);
 	}
