@@ -65,6 +65,15 @@
             </LinearLayout>
 
             <ImageButton
+                android:id="@+id/music_queue_save"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/queue_save"
+                android:src="@drawable/playlist_add"
+                android:tint="?attr/musicIconPrimary" />
+
+            <ImageButton
                 android:id="@+id/music_queue_clear"
                 android:layout_width="48dp"
                 android:layout_height="48dp"

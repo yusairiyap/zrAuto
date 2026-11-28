@@ -537,6 +537,10 @@ abstract class LibraryWidget extends HomeWidgetView {
 		return host.activity();
 	}
 
+	/** Lets a widget put more into the header row, before its open button (the Queue's Save chip). */
+	protected void addHeaderExtras(LinearLayout head) {
+	}
+
 	@Override
 	protected void onCreate(FrameLayout content) {
 		column = new LinearLayout(ctx);
@@ -545,6 +549,7 @@ abstract class LibraryWidget extends HomeWidgetView {
 		count = text(ROLE_TERTIARY, 12.5f, false);
 		count.setPadding(px(8), 0, px(4), 0);
 		head.addView(count, Math.max(0, head.getChildCount() - 1));
+		addHeaderExtras(head);
 		column.addView(head, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(34)));
 
 		backChip = chip(me.aap.utils.R.drawable.back, "", this::backOut);

@@ -2,6 +2,10 @@ package me.aap.fermata.ui.home.widget;
 
 import static me.aap.utils.async.Completed.completedVoid;
 
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
@@ -11,11 +15,13 @@ import java.util.List;
 import me.aap.fermata.R;
 import me.aap.fermata.addon.music.MusicPlayer;
 import me.aap.fermata.addon.music.MusicQueue;
+import me.aap.fermata.addon.music.QueueSave;
 import me.aap.fermata.addon.music.MusicTrackItem;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
 import me.aap.fermata.media.service.FermataServiceUiBinder;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.home.HomeHost;
+import me.aap.fermata.ui.home.HomeOption;
 import me.aap.fermata.ui.home.HomePlay;
 import me.aap.fermata.ui.home.HomeWidgetType;
 import me.aap.fermata.ui.view.ShareSheet;
@@ -36,6 +42,52 @@ final class QueueWidget extends LibraryWidget {
 	@Nullable
 	private MusicQueue watched;
 	private final MusicQueue.Listener queueListener = q -> post(() -> refresh(true));
+
+	/** Below this width the Save chip is only its icon (the title and count take the room). */
+	private static final int SAVE_TEXT_DP = 260;
+	private TextView saveChip;
+
+	/** Save queue as playlist: a chip at the header's right end, in the options it can be hidden. */
+	@Override
+	protected void addHeaderExtras(LinearLayout head) {
+		saveChip = chip(R.drawable.playlist_add, ctx.getString(R.string.queue_save), this::saveQueue);
+		head.addView(saveChip, Math.max(0, head.getChildCount() - 1));
+		applySaveChip();
+	}
+
+	private void saveQueue() {
+		MainActivityDelegate a = act();
+		MusicQueue q = MusicPlayer.getQueue(a);
+		if (q != null) QueueSave.saveAsPlaylist(a, q);
+	}
+
+	private void applySaveChip() {
+		TextView c = saveChip;
+		if (c == null) return;
+		c.setVisibility(optBool("saveChip", true) ? View.VISIBLE : View.GONE);
+		boolean iconOnly = widthPx() < px(SAVE_TEXT_DP);
+		c.setText(iconOnly ? "" : ctx.getString(R.string.queue_save));
+		c.setContentDescription(ctx.getString(R.string.queue_save));
+	}
+
+	@Override
+	protected List<HomeOption> getOptions() {
+		List<HomeOption> l = new ArrayList<>(super.getOptions());
+		l.add(HomeOption.sw("saveChip", ctx.getString(R.string.queue_save_chip_opt), true));
+		return l;
+	}
+
+	@Override
+	protected void onBind() {
+		super.onBind();
+		applySaveChip();
+	}
+
+	@Override
+	protected void onResized(int w, int h) {
+		super.onResized(w, h);
+		applySaveChip();
+	}
 
 	@Override
 	protected boolean supportsFullWidth() {

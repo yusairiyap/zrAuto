@@ -414,6 +414,7 @@ public class MusicPlayerFragment extends MainActivityFragment implements
 		// Clear, a long press there would empty the queue.
 		me.aap.fermata.action.CarNav.markScope(queuePanel, () -> showQueue(false));
 		me.aap.fermata.action.CarNav.skip(view.findViewById(R.id.music_queue_clear));
+		me.aap.fermata.action.CarNav.skip(view.findViewById(R.id.music_queue_save));
 		queue = MusicPlayer.getQueue(a);
 
 		// Like every other tab: tool_bar/nav_bar are drawn over the fragment, so the content has to
@@ -439,6 +440,9 @@ public class MusicPlayerFragment extends MainActivityFragment implements
 		updateTimerChip();
 		videoButton.setOnClickListener(v -> onVideo());
 		view.findViewById(R.id.music_queue_close).setOnClickListener(v -> showQueue(false));
+		view.findViewById(R.id.music_queue_save).setOnClickListener(v -> {
+			if (queue != null) me.aap.fermata.addon.music.QueueSave.saveAsPlaylist(a, queue);
+		});
 		view.findViewById(R.id.music_queue_clear).setOnClickListener(v -> {
 			if (queue != null) queue.clear();
 		});

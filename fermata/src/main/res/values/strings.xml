@@ -1832,4 +1832,8 @@
     <string name="device_sync_added">Added %1$d song(s) from %2$s.</string>
     <string name="device_sync_none">No phone in range has a playlist named “%1$s”.</string>
     <string name="device_sync_up_to_date">Already up to date with %1$s.</string>
+    <string name="queue_save">Save as playlist</string>
+    <string name="queue_save_chip_opt">Save as playlist button</string>
+    <string name="queue_save_empty">The queue is empty, nothing to save.</string>
+    <string name="queue_saved">Saved %1$d song(s) to “%2$s”.</string>
 </resources>
