@@ -70,6 +70,8 @@ public final class AutoSync {
 		public long spotifyAt;
 		public long deviceAt;
 		public String deviceFrom = "";
+		/** Off: kept with its sources and frequency, but not checked on its own. */
+		public boolean enabled = true;
 
 		Entry(String name) {
 			this.name = name;
@@ -93,6 +95,7 @@ public final class AutoSync {
 					e.spotifyAt = o.optLong("spotifyAt");
 					e.deviceAt = o.optLong("deviceAt");
 					e.deviceFrom = o.optString("deviceFrom");
+					e.enabled = o.optBoolean("enabled", true);
 					entries.add(e);
 				}
 			} catch (JSONException ex) {
@@ -114,6 +117,7 @@ public final class AutoSync {
 				o.put("spotifyAt", e.spotifyAt);
 				o.put("deviceAt", e.deviceAt);
 				o.put("deviceFrom", e.deviceFrom);
+				o.put("enabled", e.enabled);
 				arr.put(o);
 			}
 		} catch (JSONException ex) {
@@ -133,7 +137,7 @@ public final class AutoSync {
 
 	/** Makes exactly {@code names} auto-synced with these settings; keeps the times of the ones already there. */
 	public static synchronized void setSelection(List<String> names, boolean spotify, boolean devices,
-																							 int period) {
+																							 int period, boolean enabled) {
 		List<Entry> list = all();
 		list.removeIf(e -> !names.contains(e.name));
 		for (String n : names) {
@@ -145,6 +149,7 @@ public final class AutoSync {
 			e.spotify = spotify;
 			e.devices = devices;
 			e.period = period;
+			e.enabled = enabled;
 		}
 		save();
 	}
@@ -214,6 +219,7 @@ public final class AutoSync {
 		List<Task> tasks = new ArrayList<>();
 		synchronized (AutoSync.class) {
 			for (Entry e : all()) {
+				if (!e.enabled) continue;
 				long gap = intervalMs(e.period);
 				if (e.spotify && (now - lastTry(e.name, e.spotifyAt, true) >= gap)) {
 					tasks.add(new Task(e, false));

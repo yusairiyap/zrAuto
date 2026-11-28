@@ -44,7 +44,7 @@ final class QueueWidget extends LibraryWidget {
 	private final MusicQueue.Listener queueListener = q -> post(() -> refresh(true));
 
 	/** Below this width the Save chip is only its icon (the title and count take the room). */
-	private static final int SAVE_TEXT_DP = 260;
+	private static final int SAVE_TEXT_DP = 340;
 	private TextView saveChip;
 	private android.widget.ImageView saveIcon;
 	private LinearLayout saveHead;
@@ -63,8 +63,10 @@ final class QueueWidget extends LibraryWidget {
 		head.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
 			if ((r - l) != (or - ol)) v.post(this::applySaveChip);
 		});
-		head.addView(saveChip, Math.max(0, head.getChildCount() - 1));
-		head.addView(saveIcon, Math.max(0, head.getChildCount() - 1));
+		// Children are: icon, title, count, arrow. The save button goes before the count, so the count sits by the arrow.
+		int beforeCount = Math.max(0, head.getChildCount() - 2);
+		head.addView(saveChip, beforeCount);
+		head.addView(saveIcon, beforeCount);
 		applySaveChip();
 	}
 

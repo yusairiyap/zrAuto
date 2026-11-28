@@ -58,6 +58,8 @@ public final class AutoSyncCard {
 	private final Set<String> picked = new LinkedHashSet<>();
 	private boolean spotify = true;
 	private boolean devices = true;
+	private boolean autoOn = true;
+	private LinearLayout autoRow;
 	private int period = AutoSync.PERIOD_AUTO;
 	private FrameLayout overlay;
 	private LinearLayout card;
@@ -113,6 +115,7 @@ public final class AutoSyncCard {
 				spotify = first.spotify;
 				devices = first.devices;
 				period = first.period;
+				autoOn = first.enabled;
 			}
 		}
 
@@ -137,6 +140,11 @@ public final class AutoSyncCard {
 		tiles = new LinearLayout(ctx);
 		tiles.setOrientation(LinearLayout.VERTICAL);
 		card.addView(tiles, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
+
+		card.addView(label(R.string.auto_sync_state));
+		autoRow = new LinearLayout(ctx);
+		autoRow.setOrientation(LinearLayout.HORIZONTAL);
+		card.addView(autoRow, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
 
 		card.addView(label(R.string.auto_sync_sources));
 		sources = new LinearLayout(ctx);
@@ -201,6 +209,16 @@ public final class AutoSyncCard {
 			}
 			tiles.addView(row, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
 		}
+
+		autoRow.removeAllViews();
+		autoRow.addView(choice(R.string.auto_sync_on, autoOn, () -> {
+			autoOn = true;
+			refresh();
+		}));
+		autoRow.addView(choice(R.string.auto_sync_off, !autoOn, () -> {
+			autoOn = false;
+			refresh();
+		}));
 
 		sources.removeAllViews();
 		sources.addView(choice(R.string.auto_sync_source_spotify, spotify, () -> {
@@ -275,7 +293,7 @@ public final class AutoSyncCard {
 	private void saveAndClose() {
 		if (!(spotify || devices)) return;
 		List<String> chosen = new ArrayList<>(picked);
-		AutoSync.setSelection(chosen, spotify, devices, period);
+		AutoSync.setSelection(chosen, spotify, devices, period, autoOn);
 		me.aap.fermata.ui.view.TopToast.show(R.drawable.refresh, R.string.auto_sync_saved, chosen.size());
 		dismiss();
 		// Anything due now (the new playlists have never been synced) is brought up to date at once.

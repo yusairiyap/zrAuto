@@ -1836,4 +1836,7 @@
     <string name="queue_save_chip_opt">Save as playlist button</string>
     <string name="queue_save_empty">The queue is empty, nothing to save.</string>
     <string name="queue_saved">Saved %1$d song(s) to “%2$s”.</string>
+    <string name="auto_sync_state">Automatic sync</string>
+    <string name="auto_sync_on">On</string>
+    <string name="auto_sync_off">Off</string>
 </resources>
