@@ -27,6 +27,7 @@ import me.aap.fermata.R;
 import me.aap.fermata.media.lib.MediaLib;
 import me.aap.fermata.media.lib.MediaLib.BrowsableItem;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
+import me.aap.fermata.sync.AutoSync;
 import me.aap.fermata.media.lib.MediaLib.Playlist;
 import me.aap.fermata.media.lib.MediaLib.Playlists;
 import me.aap.fermata.media.pref.BrowsableItemPrefs;
@@ -111,6 +112,11 @@ public class PlaylistsFragment extends MediaLibFragment {
 		}
 
 		b.addItem(R.id.spotify_import, R.drawable.playlist_import, R.string.spotify_import);
+		b.addItem(R.id.auto_sync, R.drawable.refresh, R.string.auto_sync)
+				.setHandler(i -> {
+					me.aap.fermata.ui.view.AutoSyncCard.show(getMainActivity());
+					return true;
+				});
 	}
 
 	/**
@@ -169,14 +175,19 @@ public class PlaylistsFragment extends MediaLibFragment {
 
 		// Long-pressing a playlist offers the import too, next to Rename/Remove.
 		if (handler.getItem() instanceof Playlist pl) {
-			builder.addItem(R.id.spotify_sync, R.drawable.refresh, R.string.spotify_sync)
+			builder.addItem(R.id.spotify_sync, R.drawable.refresh, AutoSync.manualLabel(pl.getName()))
 					.setHandler(i -> {
-						syncWithSpotify(getMainActivity(), pl);
+						AutoSync.syncNow(getMainActivity(), pl);
 						return true;
 					});
 			builder.addItem(R.id.spotify_import, R.drawable.playlist_import, R.string.spotify_import)
 					.setHandler(i -> {
 						SpotifyImportFragment.open(getMainActivity());
+						return true;
+					});
+			builder.addItem(R.id.auto_sync, R.drawable.refresh, R.string.auto_sync)
+					.setHandler(i -> {
+						me.aap.fermata.ui.view.AutoSyncCard.show(getMainActivity());
 						return true;
 					});
 		}

@@ -38,6 +38,8 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
+
+import me.aap.fermata.sync.DeviceSync;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -69,6 +71,8 @@ public final class ShareManager {
 	private static final String MAGIC = "ZRSHARE1";
 	/** Asked by a phone looking for this one on a network that has no service discovery (a hotspot). */
 	private static final String PROBE = "ZRPROBE1";
+	/** Auto Sync: another phone asks for its playlist of a name, and gets the songs back. */
+	private static final String PULL = "ZRPULL1";
 	/**
 	 * The port the receiver listens on when it is free. A phone with its hotspot on, and the phones joined to
 	 * it, often cannot see each other through mDNS, so the others are found by trying this port on the
@@ -567,6 +571,53 @@ public final class ShareManager {
 		return is;
 	}
 
+	/** Another phone asks for its playlist called like this one (Auto Sync): the songs, or "none". */
+	private void answerPull(DataInputStream in, DataOutputStream out) throws IOException {
+		int len = in.readInt();
+		if ((len <= 0) || (len > 64 * 1024)) return;
+		byte[] req = new byte[len];
+		in.readFully(req);
+		String json = SharePrefs.isReceiving() ? DeviceSync.playlistJson(new String(req, UTF_8)) : null;
+		if (json == null) {
+			out.writeByte(0);
+			out.flush();
+			return;
+		}
+		byte[] body = json.getBytes(UTF_8);
+		out.writeByte(1);
+		out.writeInt(body.length);
+		out.write(body);
+		out.flush();
+	}
+
+	/**
+	 * Asks {@code peer} for its playlist called {@code name} (Auto Sync). Blocks, so not on the main
+	 * thread. Null when the peer has no such playlist or cannot be reached.
+	 */
+	@Nullable
+	public String requestPlaylist(Peer peer, String name) {
+		try (Socket s = new Socket()) {
+			s.connect(new InetSocketAddress(peer.host, peer.port), CONNECT_TIMEOUT);
+			s.setSoTimeout(IO_TIMEOUT);
+			DataOutputStream out = new DataOutputStream(new BufferedOutputStream(s.getOutputStream()));
+			DataInputStream in = new DataInputStream(new BufferedInputStream(s.getInputStream()));
+			byte[] req = name.getBytes(UTF_8);
+			out.writeUTF(PULL);
+			out.writeInt(req.length);
+			out.write(req);
+			out.flush();
+			if (in.readByte() != 1) return null;
+			int len = in.readInt();
+			if ((len <= 0) || (len > MAX_HEADER)) return null;
+			byte[] body = new byte[len];
+			in.readFully(body);
+			return new String(body, UTF_8);
+		} catch (Exception ex) {
+			Log.w("Auto sync: no answer from " + peer.name + ": ", ex);
+			return null;
+		}
+	}
+
 	// ---- Receiving ----
 
 	private void receive(Socket s) {
@@ -577,7 +628,12 @@ public final class ShareManager {
 			s.setSoTimeout(IO_TIMEOUT);
 			DataInputStream in = new DataInputStream(new BufferedInputStream(s.getInputStream(), 65536));
 			DataOutputStream out = new DataOutputStream(new BufferedOutputStream(s.getOutputStream()));
-			if (!MAGIC.equals(in.readUTF())) return;
+			String magic = in.readUTF();
+			if (PULL.equals(magic)) {
+				answerPull(in, out);
+				return;
+			}
+			if (!MAGIC.equals(magic)) return;
 			int len = in.readInt();
 			if ((len <= 0) || (len > MAX_HEADER)) return;
 			byte[] head = new byte[len];

@@ -152,8 +152,13 @@ public class MediaItemMenuHandler implements OverlayMenu.SelectionHandler {
 			// A playlist's row on a Home card: Sync with Spotify as in the Playlists tab (which adds it itself).
 			if (listItem && (view == null) && (item instanceof Playlist pl) &&
 					!(f instanceof me.aap.fermata.ui.fragment.PlaylistsFragment)) {
-				builder.addItem(R.id.spotify_sync, R.drawable.refresh, R.string.spotify_sync).setHandler(i -> {
-					me.aap.fermata.ui.fragment.PlaylistsFragment.syncWithSpotify(a, pl);
+				builder.addItem(R.id.spotify_sync, R.drawable.refresh, me.aap.fermata.sync.AutoSync.manualLabel(pl.getName()))
+						.setHandler(i -> {
+							me.aap.fermata.sync.AutoSync.syncNow(a, pl);
+							return true;
+						});
+				builder.addItem(R.id.auto_sync, R.drawable.refresh, R.string.auto_sync).setHandler(i -> {
+					me.aap.fermata.ui.view.AutoSyncCard.show(a);
 					return true;
 				});
 			}
