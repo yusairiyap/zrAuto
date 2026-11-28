@@ -127,8 +127,6 @@ public final class AutoSyncCard {
 		card = new LinearLayout(ctx);
 		card.setOrientation(LinearLayout.VERTICAL);
 		card.setPadding(dp(16), dp(16), dp(16), dp(14));
-		card.setBackground(MenuStyle.panel(card, color(R.attr.musicPanelFill), dp(24)));
-		card.setElevation(dp(12));
 		card.setClickable(true);
 
 		card.addView(text(ctx.getString(R.string.auto_sync_title), 20, primary, true));
@@ -136,11 +134,9 @@ public final class AutoSyncCard {
 		hintLp.bottomMargin = dp(12);
 		card.addView(text(ctx.getString(R.string.auto_sync_hint), 13, secondary, false), hintLp);
 
-		ScrollView scroll = new ScrollView(ctx);
 		tiles = new LinearLayout(ctx);
 		tiles.setOrientation(LinearLayout.VERTICAL);
-		scroll.addView(tiles);
-		card.addView(scroll, new LinearLayout.LayoutParams(MATCH_PARENT, dp(300)));
+		card.addView(tiles, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
 
 		card.addView(label(R.string.auto_sync_sources));
 		sources = new LinearLayout(ctx);
@@ -166,9 +162,13 @@ public final class AutoSyncCard {
 		footer.addView(save);
 		card.addView(footer, footLp);
 
-		FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.CENTER);
-		lp.setMargins(dp(12), 0, dp(12), 0);
-		overlay.addView(card, lp);
+		// The card scrolls as a whole, and sits where the other pickers do (clear of the side bar).
+		ScrollView outer = new ScrollView(ctx);
+		outer.setClickable(true);
+		outer.setBackground(MenuStyle.panel(outer, color(R.attr.musicPanelFill), dp(24)));
+		outer.setElevation(dp(12));
+		outer.addView(card);
+		overlay.addView(outer, OverlayCard.params(a, host, dp(640)));
 		host.addView(overlay, new ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT));
 
 		refresh();

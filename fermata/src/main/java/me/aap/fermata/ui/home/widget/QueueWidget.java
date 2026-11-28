@@ -46,12 +46,18 @@ final class QueueWidget extends LibraryWidget {
 	/** Below this width the Save chip is only its icon (the title and count take the room). */
 	private static final int SAVE_TEXT_DP = 260;
 	private TextView saveChip;
+	private android.widget.ImageView saveIcon;
 
 	/** Save queue as playlist: a chip at the header's right end, in the options it can be hidden. */
 	@Override
 	protected void addHeaderExtras(LinearLayout head) {
 		saveChip = chip(R.drawable.playlist_add, ctx.getString(R.string.queue_save), this::saveQueue);
+		saveChip.setMinHeight(px(28));
+		saveChip.setPadding(px(10), 0, px(12), 0);
+		saveIcon = iconButton(R.drawable.playlist_add, 28, ROLE_ACCENT, R.string.queue_save, this::saveQueue);
+		// Both sit after the count, before the open arrow; applySaveChip shows one of them.
 		head.addView(saveChip, Math.max(0, head.getChildCount() - 1));
+		head.addView(saveIcon, Math.max(0, head.getChildCount() - 1));
 		applySaveChip();
 	}
 
@@ -62,12 +68,11 @@ final class QueueWidget extends LibraryWidget {
 	}
 
 	private void applySaveChip() {
-		TextView c = saveChip;
-		if (c == null) return;
-		c.setVisibility(optBool("saveChip", true) ? View.VISIBLE : View.GONE);
-		boolean iconOnly = widthPx() < px(SAVE_TEXT_DP);
-		c.setText(iconOnly ? "" : ctx.getString(R.string.queue_save));
-		c.setContentDescription(ctx.getString(R.string.queue_save));
+		if (saveChip == null || saveIcon == null) return;
+		boolean on = optBool("saveChip", true);
+		boolean wide = widthPx() >= px(SAVE_TEXT_DP);
+		saveChip.setVisibility(on && wide ? View.VISIBLE : View.GONE);
+		saveIcon.setVisibility(on && !wide ? View.VISIBLE : View.GONE);
 	}
 
 	@Override
