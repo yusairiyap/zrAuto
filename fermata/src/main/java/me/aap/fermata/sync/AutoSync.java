@@ -42,7 +42,6 @@ public final class AutoSync {
 	public static final int PERIOD_HOUR = 2;
 	public static final int PERIOD_DAY = 3;
 
-	private static final long AUTO_GAP_MS = 10 * 60_000L;
 	private static final long TICK_MS = 60_000L;
 	private static final Pref<Supplier<String>> CONFIG = Pref.s("AUTO_SYNC_PLAYLISTS", "");
 	private static final Handler main = new Handler(Looper.getMainLooper());
@@ -58,6 +57,8 @@ public final class AutoSync {
 	/** When a source was last tried (also the ones that failed), so a failing one is not retried each minute. */
 	private static final Map<String, Long> tried = new HashMap<>();
 	private static boolean busy;
+	/** Auto playlists already checked since the app started (keys "s:name" / "d:name"). */
+	private static final java.util.Set<String> launchChecked = new java.util.HashSet<>();
 	/** Set by Cancel: the queue run stops after the sync that was cancelled. */
 	private static volatile boolean queueStop;
 
@@ -203,7 +204,7 @@ public final class AutoSync {
 			case PERIOD_DAY:
 				return 86_400_000L;
 			default:
-				return AUTO_GAP_MS;
+				return 3_600_000L;
 		}
 	}
 
@@ -225,19 +226,29 @@ public final class AutoSync {
 		synchronized (AutoSync.class) {
 			for (Entry e : all()) {
 				if (!e.enabled) continue;
-				long gap = intervalMs(e.period);
-				if (e.spotify && (now - lastTry(e.name, e.spotifyAt, true) >= gap)) {
-					tasks.add(new Task(e, false));
-				}
-				if (e.devices && (now - lastTry(e.name, e.deviceAt, false) >= gap)) {
-					tasks.add(new Task(e, true));
-				}
+				if (e.spotify && isDue(e, false, now)) tasks.add(new Task(e, false));
+				if (e.devices && isDue(e, true, now)) tasks.add(new Task(e, true));
 			}
 		}
 		if (tasks.isEmpty()) return;
 		busy = true;
 		queueStop = false;
 		next(a, tasks, 0);
+	}
+
+	/**
+	 * Auto: once, when the app starts. The other periods: when their time since the last try is up.
+	 * Marks an Auto check as done when it is returned as due.
+	 */
+	private static synchronized boolean isDue(Entry e, boolean devices, long now) {
+		String key = (devices ? "d:" : "s:") + e.name;
+		if (e.period == PERIOD_AUTO) {
+			if (launchChecked.contains(key)) return false;
+			launchChecked.add(key);
+			return true;
+		}
+		long at = devices ? e.deviceAt : e.spotifyAt;
+		return (now - lastTry(e.name, at, !devices)) >= intervalMs(e.period);
 	}
 
 	private static synchronized long lastTry(String name, long at, boolean spotify) {
