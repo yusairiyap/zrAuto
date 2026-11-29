@@ -40,9 +40,9 @@ import me.aap.fermata.ui.activity.MainActivityDelegate;
  */
 public final class AutoSyncCard {
 	private static final int[] PERIOD_CHIPS = {
-			AutoSync.PERIOD_AUTO, AutoSync.PERIOD_MINUTE, AutoSync.PERIOD_HOUR, AutoSync.PERIOD_DAY};
+			AutoSync.PERIOD_AUTO, AutoSync.PERIOD_HOUR, AutoSync.PERIOD_DAY};
 	private static final int[] PERIOD_LABELS = {
-			R.string.auto_sync_auto, R.string.auto_sync_minute, R.string.auto_sync_hour, R.string.auto_sync_day};
+			R.string.auto_sync_auto, R.string.auto_sync_hour, R.string.auto_sync_day};
 	private static AutoSyncCard open;
 
 	private final MainActivityDelegate a;

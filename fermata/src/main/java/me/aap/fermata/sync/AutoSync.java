@@ -95,6 +95,8 @@ public final class AutoSync {
 					e.spotify = o.optBoolean("spotify");
 					e.devices = o.optBoolean("devices");
 					e.period = o.optInt("period", PERIOD_AUTO);
+					// "Every minute" is no longer offered; saved ones check every hour.
+					if (e.period == PERIOD_MINUTE) e.period = PERIOD_HOUR;
 					e.spotifyAt = o.optLong("spotifyAt");
 					e.deviceAt = o.optLong("deviceAt");
 					e.deviceFrom = o.optString("deviceFrom");
