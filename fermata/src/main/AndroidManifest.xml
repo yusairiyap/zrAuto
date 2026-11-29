@@ -951,6 +951,10 @@
         </receiver>
 
         <receiver
+            android:name=".sync.SyncReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".addon.sleep.SleepReminderReceiver"
             android:exported="false">
             <intent-filter>

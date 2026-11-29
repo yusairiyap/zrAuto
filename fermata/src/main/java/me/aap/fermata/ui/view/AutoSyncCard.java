@@ -60,6 +60,7 @@ public final class AutoSyncCard {
 	private boolean devices = true;
 	private boolean autoOn = true;
 	private LinearLayout autoRow;
+	private TextView warn;
 	private int period = AutoSync.PERIOD_AUTO;
 	private FrameLayout overlay;
 	private LinearLayout card;
@@ -145,16 +146,23 @@ public final class AutoSyncCard {
 		autoRow = new LinearLayout(ctx);
 		autoRow.setOrientation(LinearLayout.HORIZONTAL);
 		card.addView(autoRow, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
+		card.addView(caption(R.string.auto_sync_auto_caption));
 
 		card.addView(label(R.string.auto_sync_sources));
+		card.addView(caption(R.string.auto_sync_sources_caption));
 		sources = new LinearLayout(ctx);
 		sources.setOrientation(LinearLayout.HORIZONTAL);
 		card.addView(sources, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
 
 		card.addView(label(R.string.auto_sync_period));
+		card.addView(caption(R.string.auto_sync_period_caption));
 		periods = new LinearLayout(ctx);
 		periods.setOrientation(LinearLayout.HORIZONTAL);
 		card.addView(periods, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
+
+		warn = caption(R.string.auto_sync_need_source);
+		warn.setTextColor(0xFFFF8A80);
+		card.addView(warn);
 
 		LinearLayout footer = new LinearLayout(ctx);
 		footer.setOrientation(LinearLayout.HORIZONTAL);
@@ -210,15 +218,15 @@ public final class AutoSyncCard {
 			tiles.addView(row, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
 		}
 
+		// One toggle that says what it does now; the sources and frequency below stay as they are.
 		autoRow.removeAllViews();
-		autoRow.addView(choice(R.string.auto_sync_on, autoOn, () -> {
-			autoOn = true;
+		TextView toggle = chip(ctx.getString(autoOn ? R.string.auto_sync_checks_on : R.string.auto_sync_checks_off), autoOn);
+		toggle.setLayoutParams(new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
+		toggle.setOnClickListener(v -> {
+			autoOn = !autoOn;
 			refresh();
-		}));
-		autoRow.addView(choice(R.string.auto_sync_off, !autoOn, () -> {
-			autoOn = false;
-			refresh();
-		}));
+		});
+		autoRow.addView(toggle);
 
 		sources.removeAllViews();
 		sources.addView(choice(R.string.auto_sync_source_spotify, spotify, () -> {
@@ -241,6 +249,7 @@ public final class AutoSyncCard {
 
 		boolean ok = spotify || devices;
 		save.setAlpha(ok ? 1f : 0.4f);
+		warn.setVisibility(ok ? View.GONE : View.VISIBLE);
 		save.setEnabled(ok);
 	}
 
@@ -267,6 +276,9 @@ public final class AutoSyncCard {
 		t.addView(title);
 
 		AutoSync.Entry e = AutoSync.find(name);
+		if (e != null && !e.enabled) {
+			t.addView(info(ctx.getString(R.string.auto_sync_paused)));
+		}
 		if (e != null && e.spotify) {
 			t.addView(info(ctx.getString(R.string.auto_sync_last_spotify, when(e.spotifyAt))));
 		}
@@ -298,6 +310,15 @@ public final class AutoSyncCard {
 		dismiss();
 		// Anything due now (the new playlists have never been synced) is brought up to date at once.
 		AutoSync.onAppVisible();
+	}
+
+	private TextView caption(int res) {
+		TextView tv = text(ctx.getString(res), 12, secondary, false);
+		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
+		lp.topMargin = dp(2);
+		lp.bottomMargin = dp(4);
+		tv.setLayoutParams(lp);
+		return tv;
 	}
 
 	private TextView label(int res) {

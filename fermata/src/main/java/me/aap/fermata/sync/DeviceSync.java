@@ -19,6 +19,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
+import me.aap.fermata.R;
 import me.aap.fermata.addon.AddonManager;
 import me.aap.fermata.addon.VideoTitleCache;
 import me.aap.fermata.media.lib.MediaLib;
@@ -58,8 +59,14 @@ public final class DeviceSync {
 
 	/** Asks the phones in range for their playlist named like {@code pl}, then adds what is missing. */
 	public static void pull(MediaLib lib, Playlist pl, Callback cb) {
+		pull(lib, pl, null, cb);
+	}
+
+	/** As {@link #pull(MediaLib, Playlist, Callback)}, with progress and Cancel through {@code job}. */
+	public static void pull(MediaLib lib, Playlist pl, @Nullable SyncJob job, Callback cb) {
 		ShareManager m = ShareManager.get();
 		String name = pl.getName();
+		if (job != null) job.update(lib.getContext().getString(R.string.sync_notif_phones), 0, 0);
 		m.startDiscovery();
 		main.postDelayed(() -> {
 			List<ShareManager.Peer> peers = new ArrayList<>(m.getPeers());
@@ -68,6 +75,7 @@ public final class DeviceSync {
 				String json = null;
 				String from = null;
 				for (ShareManager.Peer p : peers) {
+					if ((job != null) && job.isCancelled()) break;
 					String answer = m.requestPlaylist(p, name);
 					if (answer != null) {
 						json = answer;
@@ -75,13 +83,15 @@ public final class DeviceSync {
 						break;
 					}
 				}
-				if (json == null) {
-					main.post(() -> cb.onDone(0, null, false));
+				if ((json == null) || ((job != null) && job.isCancelled())) {
+					String none = null;
+					boolean found = (json != null) && !((job != null) && job.isCancelled());
+					main.post(() -> cb.onDone(0, none, found));
 					return;
 				}
 				String body = json;
 				String peer = from;
-				main.post(() -> merge(lib, pl, body, peer, cb));
+				main.post(() -> merge(lib, pl, body, peer, job, cb));
 			});
 		}, FIND_MS);
 	}
@@ -120,7 +130,8 @@ public final class DeviceSync {
 		return arr.toString();
 	}
 
-	private static void merge(MediaLib lib, Playlist pl, String json, @Nullable String from, Callback cb) {
+	private static void merge(MediaLib lib, Playlist pl, String json, @Nullable String from,
+														@Nullable SyncJob job, Callback cb) {
 		pl.getPlayableChildren(true).main().onSuccess(local -> {
 			Set<String> have = new HashSet<>();
 			for (PlayableItem pi : local) {
@@ -138,10 +149,11 @@ public final class DeviceSync {
 			} catch (JSONException ex) {
 				Log.e(ex, "Device sync: bad answer");
 			}
-			if (want.isEmpty()) {
+			if (want.isEmpty() || ((job != null) && job.isCancelled())) {
 				cb.onDone(0, from, true);
 				return;
 			}
+			if (job != null) job.update(lib.getContext().getString(R.string.sync_notif_adding), 0, want.size());
 
 			List<PlayableItem> items = new ArrayList<>();
 			AddonManager.get().getOrInstallAddon(VideoTitleCache.YOUTUBE_ADDON_CLASS).main()

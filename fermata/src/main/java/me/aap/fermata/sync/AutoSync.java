@@ -1,5 +1,6 @@
 package me.aap.fermata.sync;
 
+import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -14,7 +15,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import me.aap.utils.function.Supplier;
 
 import me.aap.fermata.FermataApplication;
 import me.aap.fermata.R;
@@ -26,14 +26,15 @@ import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.fragment.MediaLibFragment;
 import me.aap.fermata.ui.fragment.PlaylistsFragment;
 import me.aap.fermata.ui.view.TopToast;
+import me.aap.utils.function.Supplier;
 import me.aap.utils.log.Log;
 import me.aap.utils.pref.PreferenceStore.Pref;
 
 /**
  * Playlists kept up to date from Spotify and/or the other phones on the network. There is no
- * background job: a check runs when the app opens, and every minute while it is in front. How
+ * background job: a check runs when the app opens and every minute while it is in front. How
  * often a playlist is checked is its period: Auto (on opening, at most every 10 minutes), every
- * minute, every hour or every day.
+ * minute, every hour or every day. Each sync shows a notification with Cancel (see {@link SyncJob}).
  */
 public final class AutoSync {
 	public static final int PERIOD_AUTO = 0;
@@ -57,6 +58,8 @@ public final class AutoSync {
 	/** When a source was last tried (also the ones that failed), so a failing one is not retried each minute. */
 	private static final Map<String, Long> tried = new HashMap<>();
 	private static boolean busy;
+	/** Set by Cancel: the queue run stops after the sync that was cancelled. */
+	private static volatile boolean queueStop;
 
 	private AutoSync() {
 	}
@@ -231,6 +234,7 @@ public final class AutoSync {
 		}
 		if (tasks.isEmpty()) return;
 		busy = true;
+		queueStop = false;
 		next(a, tasks, 0);
 	}
 
@@ -244,11 +248,12 @@ public final class AutoSync {
 	}
 
 	private static void next(MainActivityDelegate a, List<Task> tasks, int i) {
-		if (i >= tasks.size()) {
+		if (queueStop || (i >= tasks.size())) {
 			busy = false;
 			return;
 		}
 		Task t = tasks.get(i);
+		Context ctx = a.getContext();
 		MediaLib lib = a.getLib();
 		lib.getPlaylists().getUnsortedChildren().main().onCompletion((children, err) -> {
 			Playlist pl = (err == null) ? findPlaylist(children, t.entry.name) : null;
@@ -261,9 +266,11 @@ public final class AutoSync {
 				pullDevices(a, pl, false, () -> next(a, tasks, i + 1));
 			} else {
 				markTried(t.entry.name, true);
-				SpotifyPlaylistSync.start(lib, pl, new SpotifyPlaylistSync.Callback() {
+				SyncJob job = SyncJob.start(ctx, ctx.getString(R.string.sync_notif_auto, t.entry.name));
+				SpotifyPlaylistSync s = SpotifyPlaylistSync.start(lib, pl, new SpotifyPlaylistSync.Callback() {
 					@Override
 					public void onProgress(String text, int done, int total) {
+						job.update(text, done, total);
 					}
 
 					@Override
@@ -275,10 +282,18 @@ public final class AutoSync {
 								if (e != null) e.spotifyAt = System.currentTimeMillis();
 								save();
 							}
-							if (r.added > 0) announce(a, t.entry.name, r.added, null);
+							if (r.added > 0) {
+								TopToast.show(R.drawable.refresh, R.string.auto_sync_added, r.added, t.entry.name);
+								reload(a);
+							}
+							job.finish(r.getMessage(ctx, t.entry.name));
 							next(a, tasks, i + 1);
 						});
 					}
+				});
+				job.onCancel(() -> {
+					queueStop = true;
+					s.cancel();
 				});
 			}
 		});
@@ -293,39 +308,42 @@ public final class AutoSync {
 		return null;
 	}
 
-	/** Pulls from the phones in range; {@code then} runs once it is done (also when nothing was found). */
+	/**
+	 * Pulls from the phones in range, with a notification. {@code then} runs once it is done, also
+	 * when nothing was found or it was cancelled. Only an automatic pull stops the queue on Cancel.
+	 */
 	private static void pullDevices(MainActivityDelegate a, Playlist pl, boolean report, @Nullable Runnable then) {
 		String name = pl.getName();
-		DeviceSync.pull(a.getLib(), pl, (added, from, found) -> {
+		Context ctx = a.getContext();
+		SyncJob job = SyncJob.start(ctx, report ? ctx.getString(R.string.sync_notif_manual, name)
+				: ctx.getString(R.string.sync_notif_auto, name));
+		if (!report) job.onCancel(() -> queueStop = true);
+		DeviceSync.pull(a.getLib(), pl, job, (added, from, found) -> {
 			Entry e = find(name);
 			if (found && (e != null)) {
 				e.deviceAt = System.currentTimeMillis();
 				e.deviceFrom = (from == null) ? "" : from;
 				save();
 			}
+			String msg;
+			if (job.isCancelled()) {
+				msg = ctx.getString(R.string.spotify_sync_cancelled);
+			} else if (!found) {
+				msg = ctx.getString(R.string.device_sync_none, name);
+			} else if (added == 0) {
+				msg = ctx.getString(R.string.device_sync_up_to_date, from);
+			} else {
+				msg = ctx.getString(R.string.device_sync_added, added, from);
+			}
+			job.finish(msg);
 			if (report) {
-				if (!found) {
-					TopToast.show(R.drawable.refresh, R.string.device_sync_none, name);
-				} else if (added == 0) {
-					TopToast.show(R.drawable.refresh, R.string.device_sync_up_to_date, from);
-				} else {
-					TopToast.show(R.drawable.refresh, R.string.device_sync_added, added, from);
-				}
+				TopToast.show(R.drawable.refresh, msg);
 			} else if (added > 0) {
-				announce(a, name, added, from);
+				TopToast.show(R.drawable.refresh, R.string.device_sync_added, added, from);
 			}
 			if (added > 0) reload(a);
 			if (then != null) then.run();
 		});
-	}
-
-	private static void announce(MainActivityDelegate a, String name, int added, @Nullable String from) {
-		if (from == null) {
-			TopToast.show(R.drawable.refresh, R.string.auto_sync_added, added, name);
-		} else {
-			TopToast.show(R.drawable.refresh, R.string.device_sync_added, added, from);
-		}
-		reload(a);
 	}
 
 	private static void reload(MainActivityDelegate a) {

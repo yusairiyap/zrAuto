@@ -1839,4 +1839,20 @@
     <string name="auto_sync_state">Automatic sync</string>
     <string name="auto_sync_on">On</string>
     <string name="auto_sync_off">Off</string>
+    <string name="sync_channel">Playlist sync</string>
+    <string name="sync_notif_reading">Reading the playlist…</string>
+    <string name="sync_notif_cancelling">Cancelling…</string>
+    <string name="sync_notif_cancel">Cancel</string>
+    <string name="sync_notif_auto">Auto sync: %1$s</string>
+    <string name="sync_notif_manual">Syncing “%1$s”</string>
+    <string name="sync_notif_phones">Looking for phones on Wi-Fi…</string>
+    <string name="sync_notif_adding">Adding songs from phones…</string>
+    <string name="auto_sync_checks_on">Automatic checks: On</string>
+    <string name="auto_sync_checks_off">Automatic checks: Off</string>
+    <string name="auto_sync_auto_caption">Off keeps your playlists, sources and schedule, and only stops the automatic checks. Sync still works from the playlist menu.</string>
+    <string name="auto_sync_sources_caption">Spotify: the playlist with the same name in your Spotify account. Phones: the same name on phones running zrAuto on this Wi-Fi.</string>
+    <string name="auto_sync_period_caption">Auto: when you open the app. The other choices also check while the app stays open.</string>
+    <string name="auto_sync_paused">Paused</string>
+    <string name="auto_sync_picked">%1$d picked</string>
+    <string name="auto_sync_need_source">Choose Spotify, phones on Wi-Fi, or both to save.</string>
 </resources>

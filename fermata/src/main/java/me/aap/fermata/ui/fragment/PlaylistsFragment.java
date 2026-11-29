@@ -218,12 +218,16 @@ public class PlaylistsFragment extends MediaLibFragment {
 			if (popup[0] != null) popup[0].setProgress(last[0], prog[0], prog[1]);
 		};
 
+		// The same sync with a notification (progress, Cancel), so it shows when the app is in the background.
+		me.aap.fermata.sync.SyncJob job = me.aap.fermata.sync.SyncJob.start(ctx,
+				ctx.getString(me.aap.fermata.R.string.sync_notif_manual, name));
 		sync[0] = SpotifyPlaylistSync.start(a.getLib(), pl, new SpotifyPlaylistSync.Callback() {
 			@Override
 			public void onProgress(String text, int done, int total) {
 				last[0] = text;
 				prog[0] = done;
 				prog[1] = total;
+				job.update(text, done, total);
 				if (popup[0] != null) popup[0].setProgress(text, done, total);
 			}
 
@@ -236,6 +240,7 @@ public class PlaylistsFragment extends MediaLibFragment {
 				String msg = r.getMessage(ctx, name);
 				boolean ok = (r.status == SpotifyPlaylistSync.Result.DONE) ||
 						(r.status == SpotifyPlaylistSync.Result.UP_TO_DATE);
+				job.finish(msg);
 				if (popup[0] != null) popup[0].showResult(msg, ok, r.songs);
 				else TopToast.show(R.drawable.playlist_import, msg);
 				if (r.added > 0) {
@@ -243,6 +248,9 @@ public class PlaylistsFragment extends MediaLibFragment {
 					if (f != null) f.reload();
 				}
 			}
+		});
+		job.onCancel(() -> {
+			if (sync[0] != null) sync[0].cancel();
 		});
 		a.getHandler().postDelayed(showPopup, 500);
 	}
