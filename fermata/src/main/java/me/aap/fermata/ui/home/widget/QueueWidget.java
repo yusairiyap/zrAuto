@@ -2,6 +2,10 @@ package me.aap.fermata.ui.home.widget;
 
 import static me.aap.utils.async.Completed.completedVoid;
 
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
@@ -11,11 +15,13 @@ import java.util.List;
 import me.aap.fermata.R;
 import me.aap.fermata.addon.music.MusicPlayer;
 import me.aap.fermata.addon.music.MusicQueue;
+import me.aap.fermata.addon.music.QueueSave;
 import me.aap.fermata.addon.music.MusicTrackItem;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
 import me.aap.fermata.media.service.FermataServiceUiBinder;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.home.HomeHost;
+import me.aap.fermata.ui.home.HomeOption;
 import me.aap.fermata.ui.home.HomePlay;
 import me.aap.fermata.ui.home.HomeWidgetType;
 import me.aap.fermata.ui.view.ShareSheet;
@@ -36,6 +42,67 @@ final class QueueWidget extends LibraryWidget {
 	@Nullable
 	private MusicQueue watched;
 	private final MusicQueue.Listener queueListener = q -> post(() -> refresh(true));
+
+	/** Below this width the Save chip is only its icon (the title and count take the room). */
+	private static final int SAVE_TEXT_DP = 340;
+	private TextView saveChip;
+	private android.widget.ImageView saveIcon;
+	private LinearLayout saveHead;
+
+	/** Save queue as playlist: a chip at the header's right end, in the options it can be hidden. */
+	@Override
+	protected void addHeaderExtras(LinearLayout head) {
+		saveChip = chip(R.drawable.playlist_add, ctx.getString(R.string.queue_save), this::saveQueue);
+		saveChip.setMinHeight(px(28));
+		saveChip.setPadding(px(10), 0, px(12), 0);
+		saveIcon = iconButton(R.drawable.playlist_add, 28, ROLE_ACCENT, R.string.queue_save, this::saveQueue);
+		// Both sit after the count, before the open arrow; applySaveChip shows one of them.
+		saveHead = head;
+		// The width is only known once the row is laid out (on app start it was not, so the icon showed
+		// until a resize); when it changes, look again after the layout pass, not inside it.
+		head.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+			if ((r - l) != (or - ol)) v.post(this::applySaveChip);
+		});
+		// Children are: icon, title, count, arrow. The save button goes before the count, so the count sits by the arrow.
+		int beforeCount = Math.max(0, head.getChildCount() - 2);
+		head.addView(saveChip, beforeCount);
+		head.addView(saveIcon, beforeCount);
+		applySaveChip();
+	}
+
+	private void saveQueue() {
+		MainActivityDelegate a = act();
+		MusicQueue q = MusicPlayer.getQueue(a);
+		if (q != null) QueueSave.saveAsPlaylist(a, q);
+	}
+
+	private void applySaveChip() {
+		if (saveChip == null || saveIcon == null) return;
+		boolean on = optBool("saveChip", true);
+		int w = ((saveHead != null) && (saveHead.getWidth() > 0)) ? saveHead.getWidth() : widthPx();
+		boolean wide = w >= px(SAVE_TEXT_DP);
+		saveChip.setVisibility(on && wide ? View.VISIBLE : View.GONE);
+		saveIcon.setVisibility(on && !wide ? View.VISIBLE : View.GONE);
+	}
+
+	@Override
+	protected List<HomeOption> getOptions() {
+		List<HomeOption> l = new ArrayList<>(super.getOptions());
+		l.add(HomeOption.sw("saveChip", ctx.getString(R.string.queue_save_chip_opt), true));
+		return l;
+	}
+
+	@Override
+	protected void onBind() {
+		super.onBind();
+		applySaveChip();
+	}
+
+	@Override
+	protected void onResized(int w, int h) {
+		super.onResized(w, h);
+		applySaveChip();
+	}
 
 	@Override
 	protected boolean supportsFullWidth() {

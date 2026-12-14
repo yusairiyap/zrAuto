@@ -728,6 +728,7 @@ public class MainActivityDelegate extends ActivityDelegate
 	public void onActivityResume() {
 		super.onActivityResume();
 		me.aap.fermata.share.ShareManager.get().onUiVisible(true);
+		me.aap.fermata.sync.AutoSync.onAppVisible();
 		refreshContentInsets();
 		checkMirroringMode(true);
 		for (FermataAddon addon : AddonManager.get().getAddons()) {
@@ -740,6 +741,7 @@ public class MainActivityDelegate extends ActivityDelegate
 	public void onActivityPause() {
 		super.onActivityPause();
 		me.aap.fermata.share.ShareManager.get().onUiVisible(false);
+		me.aap.fermata.sync.AutoSync.onAppHidden();
 		for (FermataAddon addon : AddonManager.get().getAddons()) {
 			if (addon instanceof FermataActivityAddon)
 				((FermataActivityAddon) addon).onActivityPause(this);
@@ -2942,6 +2944,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		if (me.aap.fermata.ui.view.WebLoginCard.dismissOpen()) return;
 		if (me.aap.fermata.ui.transition.TransitionController.dismissOpen(this)) return;
 		if (PlaylistPicker.dismissOpen()) return;
+		if (me.aap.fermata.ui.view.AutoSyncCard.dismissOpen()) return;
 		if (me.aap.fermata.ui.view.SleepGuide.dismissOpen()) return;
 		if (me.aap.fermata.ui.view.YoutubeAlternativesPicker.dismissOpen()) return;
 		if (me.aap.fermata.ui.view.SidePanel.dismissOpen()) return;

@@ -27,6 +27,7 @@ import me.aap.fermata.R;
 import me.aap.fermata.media.lib.MediaLib;
 import me.aap.fermata.media.lib.MediaLib.BrowsableItem;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
+import me.aap.fermata.sync.AutoSync;
 import me.aap.fermata.media.lib.MediaLib.Playlist;
 import me.aap.fermata.media.lib.MediaLib.Playlists;
 import me.aap.fermata.media.pref.BrowsableItemPrefs;
@@ -111,6 +112,11 @@ public class PlaylistsFragment extends MediaLibFragment {
 		}
 
 		b.addItem(R.id.spotify_import, R.drawable.playlist_import, R.string.spotify_import);
+		b.addItem(R.id.auto_sync, R.drawable.refresh, R.string.auto_sync)
+				.setHandler(i -> {
+					me.aap.fermata.ui.view.AutoSyncCard.show(getMainActivity());
+					return true;
+				});
 	}
 
 	/**
@@ -169,14 +175,19 @@ public class PlaylistsFragment extends MediaLibFragment {
 
 		// Long-pressing a playlist offers the import too, next to Rename/Remove.
 		if (handler.getItem() instanceof Playlist pl) {
-			builder.addItem(R.id.spotify_sync, R.drawable.refresh, R.string.spotify_sync)
+			builder.addItem(R.id.spotify_sync, R.drawable.refresh, AutoSync.manualLabel(pl.getName()))
 					.setHandler(i -> {
-						syncWithSpotify(getMainActivity(), pl);
+						AutoSync.syncNow(getMainActivity(), pl);
 						return true;
 					});
 			builder.addItem(R.id.spotify_import, R.drawable.playlist_import, R.string.spotify_import)
 					.setHandler(i -> {
 						SpotifyImportFragment.open(getMainActivity());
+						return true;
+					});
+			builder.addItem(R.id.auto_sync, R.drawable.refresh, R.string.auto_sync)
+					.setHandler(i -> {
+						me.aap.fermata.ui.view.AutoSyncCard.show(getMainActivity());
 						return true;
 					});
 		}
@@ -207,12 +218,16 @@ public class PlaylistsFragment extends MediaLibFragment {
 			if (popup[0] != null) popup[0].setProgress(last[0], prog[0], prog[1]);
 		};
 
+		// The same sync with a notification (progress, Cancel), so it shows when the app is in the background.
+		me.aap.fermata.sync.SyncJob job = me.aap.fermata.sync.SyncJob.start(ctx,
+				ctx.getString(me.aap.fermata.R.string.sync_notif_manual, name));
 		sync[0] = SpotifyPlaylistSync.start(a.getLib(), pl, new SpotifyPlaylistSync.Callback() {
 			@Override
 			public void onProgress(String text, int done, int total) {
 				last[0] = text;
 				prog[0] = done;
 				prog[1] = total;
+				job.update(text, done, total);
 				if (popup[0] != null) popup[0].setProgress(text, done, total);
 			}
 
@@ -225,6 +240,7 @@ public class PlaylistsFragment extends MediaLibFragment {
 				String msg = r.getMessage(ctx, name);
 				boolean ok = (r.status == SpotifyPlaylistSync.Result.DONE) ||
 						(r.status == SpotifyPlaylistSync.Result.UP_TO_DATE);
+				job.finish(msg);
 				if (popup[0] != null) popup[0].showResult(msg, ok, r.songs);
 				else TopToast.show(R.drawable.playlist_import, msg);
 				if (r.added > 0) {
@@ -232,6 +248,9 @@ public class PlaylistsFragment extends MediaLibFragment {
 					if (f != null) f.reload();
 				}
 			}
+		});
+		job.onCancel(() -> {
+			if (sync[0] != null) sync[0].cancel();
 		});
 		a.getHandler().postDelayed(showPopup, 500);
 	}
