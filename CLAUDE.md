@@ -1515,6 +1515,16 @@ Built into `fermata` like Ambience (order 10, `hasSettings`), package `addon/sle
 - **Log retention**: 1000 entries in memory (`MAX_ENTRIES`); `zrauto-diagnostics.log` mirrors them and is rewritten to the newest 500 once past
   ~250 KB; no age limit; Clear deletes both; the file is reloaded when recording is switched on.
 
+## Android Auto look (rim light, rounded window, lit bars)
+
+- **Switch**: Settings > Layout > Car screen > "Android Auto look" (`AA_GOOGLE_STYLE`, on by default, car screen only; `AutoLook.on(..)` is false
+  on the phone whatever the pref says). `ui/view/AutoLook` holds everything: `sync(delegate)` (from `MainActivityDelegate#init` and the pref
+  listener) adds/removes the `Frame` view (the rim light round the window, elevation 20dp, takes no touches) and turns the rounded clip of
+  `main_activity` (`WINDOW_RADIUS_DP`, an outline provider with `clipToOutline`) on or off.
+- **Bars**: `FloatingBarsView#drawPill` (nav bar, control panel) and `ToolBarPill` (tool bar) call `AutoLook.paintPill`: a dark panel with a slight lift at
+  the top, a faint bloom and a hairline edge lit diagonally (bright top left and bottom right), corners up to `PILL_RADIUS_DP`, no drop shadow. The glass
+  UI style wins when it is on the bars. **Never run on a car**, so the colours (`AutoLook#rim`) are first guesses from a photo of the new Android Auto screen.
+
 ## When in doubt, ask
 
 This is someone's personal Android project (not a work codebase) with real users on the release
