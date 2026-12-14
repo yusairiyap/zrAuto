@@ -33,6 +33,8 @@ public final class AutoLook {
 	private static final String FRAME_TAG = "zrauto_frame";
 	/** The rounded corner of the whole window, dp. */
 	static final int WINDOW_RADIUS_DP = 26;
+	/** The gap above and below the app's window, dp: the map shows through it, as around Android Auto's own bar. */
+	static final int WINDOW_MARGIN_DP = 12;
 	/** The largest corner of a floating bar, dp (the nav bar's ends are fully round below this). */
 	public static final int PILL_RADIUS_DP = 40;
 
@@ -71,15 +73,19 @@ public final class AutoLook {
 						ViewGroup.LayoutParams.MATCH_PARENT));
 			}
 			float radius = toPx(g.getContext(), WINDOW_RADIUS_DP);
+			int margin = Math.round(toPx(g.getContext(), WINDOW_MARGIN_DP));
+			// The content is laid out inside the margin; the background, the clip and the rim follow the same rectangle.
+			g.setPadding(0, margin, 0, margin);
 			g.setOutlineProvider(new ViewOutlineProvider() {
 				@Override
 				public void getOutline(View view, Outline outline) {
-					outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radius);
+					outline.setRoundRect(0, margin, view.getWidth(), view.getHeight() - margin, radius);
 				}
 			});
 			g.setClipToOutline(true);
 		} else {
 			if (frame != null) g.removeView(frame);
+			g.setPadding(0, 0, 0, 0);
 			g.setClipToOutline(false);
 			g.setOutlineProvider(ViewOutlineProvider.BACKGROUND);
 		}
