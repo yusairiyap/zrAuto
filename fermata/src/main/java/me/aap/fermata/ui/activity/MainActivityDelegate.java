@@ -3045,6 +3045,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			});
 		}
 		veilBars();
+		me.aap.fermata.ui.view.AutoLook.sync(this);
 		me.aap.fermata.ui.view.ArtAccent.init(this);
 		Runnable[] glide = new Runnable[1];
 		glide[0] = () -> {
@@ -3150,6 +3151,10 @@ public class MainActivityDelegate extends ActivityDelegate
 			me.aap.fermata.ui.view.ArtAccent.onSwitched();
 			// The whole window is looked at at once (the settings page you are on too), then as the colour glides.
 			scheduleArtRecolor(0);
+		}
+		if (AUTO && prefs.contains(MainActivityPrefs.AA_GOOGLE_STYLE)) {
+			// The Android Auto look switched on or off: the window frame, the rounded clip and the bars.
+			me.aap.fermata.ui.view.AutoLook.sync(this);
 		}
 		if (me.aap.fermata.ui.view.Glass.touches(prefs)) {
 			// The UI style (glass): read again now, whichever listener hears of it first, and every glass

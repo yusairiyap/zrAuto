@@ -479,6 +479,9 @@ public interface MainActivityPrefs
 	Pref<BooleanSupplier> FULLSCREEN_AA = AUTO ? Pref.b("FULLSCREEN_AA", false) : null;
 	// The car screen's own "Hide bars while scrolling", see SCROLL_HIDE_BARS.
 	Pref<BooleanSupplier> SCROLL_HIDE_BARS_AA = AUTO ? Pref.b("SCROLL_HIDE_BARS_AA", true) : null;
+	// Android Auto's redesigned look (ui/view/AutoLook): a rim light around the rounded screen and the
+	// floating bars drawn as dark rim-lit panels, like the new Android Auto system bar. Car screen only.
+	Pref<BooleanSupplier> AA_GOOGLE_STYLE = AUTO ? Pref.b("AA_GOOGLE_STYLE", true) : null;
 	Pref<BooleanSupplier> SHOW_PG_UP_DOWN_AA = AUTO ? Pref.b("SHOW_PG_UP_DOWN_AA", true) : null;
 	Pref<IntSupplier> TAP_ACTION_AA = AUTO ? Pref.i("TAP_ACTION_AA", 0) : null;
 	Pref<IntSupplier> NAV_BAR_POS_AA =

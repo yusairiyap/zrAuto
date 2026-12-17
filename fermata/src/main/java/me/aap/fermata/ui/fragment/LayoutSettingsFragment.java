@@ -88,7 +88,8 @@ public class LayoutSettingsFragment extends ReorderListFragment {
 						MainActivityPrefs.NAV_BAR_SIZE_AA, MainActivityPrefs.TOOL_BAR_SIZE_AA,
 						MainActivityPrefs.CONTROL_PANEL_SIZE_AA, MainActivityPrefs.TEXT_ICON_SIZE_AA,
 						MainActivityPrefs.ICON_SIZE_AA, MainActivityPrefs.SCROLL_HIDE_BARS_AA,
-						MainActivityPrefs.TAP_ACTION_AA, MainActivityPrefs.USE_DPAD_CURSOR}) {
+						MainActivityPrefs.TAP_ACTION_AA, MainActivityPrefs.USE_DPAD_CURSOR,
+							MainActivityPrefs.AA_GOOGLE_STYLE}) {
 					e.removePref(x);
 				}
 			}
@@ -227,6 +228,9 @@ public class LayoutSettingsFragment extends ReorderListFragment {
 			carOnly = new LinearLayout(palette);
 			carOnly.setOrientation(LinearLayout.VERTICAL);
 			section(carOnly, R.string.layout_section_car_only);
+			addSwitchRow(carOnly, R.string.aa_google_style, R.string.aa_google_style_sub,
+					() -> p.getBooleanPref(MainActivityPrefs.AA_GOOGLE_STYLE),
+					on -> p.applyBooleanPref(MainActivityPrefs.AA_GOOGLE_STYLE, on), null);
 			addChoiceRow(carOnly, R.string.tap_action, R.string.tap_action_hint,
 					new int[]{R.string.tap_action_play, R.string.tap_action_menu},
 					() -> p.getIntPref(MainActivityPrefs.TAP_ACTION_AA),

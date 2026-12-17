@@ -46,10 +46,11 @@ public final class ToolBarPill {
 					return;
 				}
 				outline.setRoundRect(Math.round(r.left), Math.round(r.top), Math.round(r.right),
-						Math.round(r.bottom), radius(r, maxRadius));
+						Math.round(r.bottom), radius(r, AutoLook.on(view) ?
+							toPx(view.getContext(), AutoLook.PILL_RADIUS_DP) : maxRadius));
 				// A soft shadow, like the one FloatingBarsView paints under the nav bar's pill -- none
 				// under a see-through pill (see setTranslucent()), where it would show as a smudge.
-				boolean clear = Glass.onBars() ||
+				boolean clear = Glass.onBars() || AutoLook.on(view) ||
 						((view.getBackground() instanceof PillDrawable d) && (d.translucent || d.merged));
 				outline.setAlpha(clear ? 0f : 0.35f);
 			}
@@ -138,7 +139,13 @@ public final class ToolBarPill {
 				Glass.notDrawn(lens);
 				return;
 			}
-			float radius = radius(rect, maxRadius);
+			boolean auto = !Glass.onBars() && AutoLook.on(view);
+			float radius = radius(rect, auto ? toPx(view.getContext(), AutoLook.PILL_RADIUS_DP) : maxRadius);
+			if (auto) {
+				AutoLook.paintPill(canvas, rect, radius, color, alpha / 255f,
+						view.getResources().getDisplayMetrics().density, paint);
+				return;
+			}
 			if (Glass.onBars()) {
 				// Glass: the content behind it blurred (Android 12+), under the bar's colour as a tint.
 				Glass.Look l = Glass.look();

@@ -292,7 +292,15 @@ public class FloatingBarsView extends View implements ViewTreeObserver.OnPreDraw
 			Glass.notDrawn((r == main) ? mainLens : auxLens);
 			return;
 		}
-		float radius = Math.min(maxRadius, Math.min(r.width(), r.height()) / 2f);
+		boolean auto = !Glass.onBars() && AutoLook.on(this);
+		float radius = Math.min(auto ? toPx(getContext(), AutoLook.PILL_RADIUS_DP) : maxRadius,
+				Math.min(r.width(), r.height()) / 2f);
+		if (auto) {
+			// Android Auto look: a dark panel with a lit edge, no drop shadow.
+			AutoLook.paintPill(canvas, r, radius, pillColor, alpha,
+					getResources().getDisplayMetrics().density, pillPaint);
+			return;
+		}
 		if (Glass.onBars()) {
 			// Glass: the content behind the pill blurred (Android 12+), the pill's colour as a tint over it.
 			Glass.Look l = Glass.look();
