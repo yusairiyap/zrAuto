@@ -12,6 +12,7 @@ import me.aap.fermata.media.lib.DefaultMediaLib;
 import me.aap.fermata.media.lib.MediaLib;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
+import me.aap.fermata.ytbrowse.YtChannelMenu;
 import me.aap.fermata.ytdl.YtDownloadMenu;
 import me.aap.utils.ui.menu.OverlayMenu;
 
@@ -27,6 +28,12 @@ final class YoutubeVideoActions {
 	/** Adds the entries to {@code b}; nothing if the YouTube addon isn't there. */
 	static void addTo(MainActivityDelegate a, OverlayMenu.Builder b, String videoId,
 										@Nullable String title) {
+		addTo(a, b, videoId, title, null, null);
+	}
+
+	/** @param channelId its channel, when known: saves looking it up */
+	static void addTo(MainActivityDelegate a, OverlayMenu.Builder b, String videoId,
+										@Nullable String title, @Nullable String channelId, @Nullable String channel) {
 		YoutubeAddon addon = AddonManager.get().getAddon(YoutubeAddon.class);
 		if ((addon == null) || !(a.getLib() instanceof DefaultMediaLib lib)) return;
 
@@ -55,5 +62,6 @@ final class YoutubeVideoActions {
 
 		a.addPlaylistMenu(b, completed(selection));
 		YtDownloadMenu.addTo(b, a, selection);
+		YtChannelMenu.addTo(b, a, channelId, videoId, channel);
 	}
 }

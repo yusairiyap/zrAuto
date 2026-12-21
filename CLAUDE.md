@@ -21,6 +21,7 @@ tested on a device) is in `docs/notes/`. **Before changing an area, read its not
 | `glass-and-ui.md` | UI style (glass, real-time blur), hide cover, **Material 3 Expressive look** (Android Auto rim light), All in One, side panels, reorderable settings |
 | `ambience-sleep-power.md` | Ambience, Sleep and Power usage addons, lyrics page, power saver |
 | `youtube-playback.md` | YouTube engine and fullscreen, local-video pitfalls (SurfaceView etc.), captions/lyrics, comments, offline mode, downloads, PLAY log, **open issues list** |
+| `youtube-native.md` | Native YouTube screens (browse, channel, watch page), `ytbrowse` data layer, Go to channel, app-made fullscreen |
 | `share-transition-backup.md` | Share (Wi-Fi/hotspot, app sharing), Spotify import, transition screen, backup and restore |
 | `new-tab-addon.md` | Step by step: adding a nav-bar tab (addon), bars collapsing on scroll |
 

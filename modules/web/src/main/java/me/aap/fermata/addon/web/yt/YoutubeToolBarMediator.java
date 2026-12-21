@@ -68,7 +68,7 @@ public class YoutubeToolBarMediator extends WebToolBarMediator {
 		// Labels double as the entries of the toolbar's "more" menu on a narrow screen (see
 		// ToolBarView#onMeasure()); the priorities decide which go there first.
 		ImageButton home = addButton(tb, R.drawable.browser_home,
-				v -> yt.loadUrl(YoutubeFragment.DEFAULT_URL), R.id.browser_home, RIGHT);
+				v -> yt.showYoutubeHome(), R.id.browser_home, RIGHT);
 		home.setContentDescription(tb.getContext().getString(me.aap.fermata.R.string.youtube_home));
 		ImageButton favBtn = addButton(tb, me.aap.fermata.R.drawable.favorite,
 				v -> yt.toggleCurrentVideoFavorite(), me.aap.fermata.R.id.favorites, RIGHT);

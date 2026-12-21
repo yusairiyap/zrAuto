@@ -104,12 +104,24 @@ public class YoutubeAddon extends WebBrowserAddon
 	 * What the player reported for recently played videos (channel, duration), so adding the one
 	 * playing to Favorites/a Playlist can keep that too -- see {@link #recordAddedVideo}.
 	 */
-	private final Map<String, VideoInfo> liveInfo = new LinkedHashMap<>(16, 0.75f, true) {
+	private final Map<String, VideoInfo> liveInfo = Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, true) {
 		@Override
 		protected boolean removeEldestEntry(Map.Entry<String, VideoInfo> eldest) {
 			return size() > 256;
 		}
-	};
+	});
+	/**
+	 * {@link #YT_VIDEO_TITLES} and {@link #YT_VIDEO_INFO} as maps, read once: they're looked up for every row of every list,
+	 * and going through the stored arrays each time grew with every video ever played. Guarded by {@link #storedLock}.
+	 */
+	@Nullable
+	private Map<String, String> storedTitles;
+	@Nullable
+	private Map<String, String[]> storedInfo;
+	private final Object storedLock = new Object();
+	/** A backup restored over the settings: read again. A field, listeners are only held weakly. */
+	@Nullable
+	private PreferenceStore.Listener storedListener;
 	private static final Pref<BooleanSupplier> YT_EQ_ENABLED = Pref.b("YT_EQ_ENABLED", false);
 	static final Pref<IntSupplier> YT_EQ_PRESET = Pref.i("YT_EQ_PRESET", 0);
 	private static final Pref<Supplier<int[]>> YT_EQ_BANDS = Pref.ia("YT_EQ_BANDS", () -> null);
@@ -431,6 +443,16 @@ public class YoutubeAddon extends WebBrowserAddon
 		@Override
 		public void searchInPanel(MainActivityDelegate a, String query) {
 			YoutubeFragment.searchFor(a.getContext(), query);
+		}
+
+		@Override
+		public void openChannel(MainActivityDelegate a, @Nullable String channelId, @Nullable String videoId,
+														@Nullable String name) {
+			ActivityFragment f = a.getFragment(getFragmentId());
+			if (f == null) f = a.preloadFragment(getFragmentId());
+			if (!(f instanceof YoutubeFragment yt)) return;
+			yt.showKeepingMusicMode(a);
+			yt.openChannel(channelId, videoId, name);
 		}
 
 		@Override
@@ -764,11 +786,46 @@ public class YoutubeAddon extends WebBrowserAddon
 
 	@NonNull
 	String getVideoTitle(String videoId) {
-		String[] p = getPreferenceStore().getStringArrayPref(YT_VIDEO_TITLES);
-		for (int i = 0; i < p.length - 1; i += 2) {
-			if (p[i].equals(videoId)) return p[i + 1];
+		synchronized (storedLock) {
+			String t = storedTitles().get(videoId);
+			return (t != null) ? t : videoId;
 		}
-		return videoId;
+	}
+
+	/** Call with {@link #storedLock} held. */
+	private Map<String, String> storedTitles() {
+		Map<String, String> m = storedTitles;
+		if (m != null) return m;
+		listenToStored();
+		String[] p = getPreferenceStore().getStringArrayPref(YT_VIDEO_TITLES);
+		m = new LinkedHashMap<>(p.length);
+		for (int i = 0; i < p.length - 1; i += 2) m.put(p[i], p[i + 1]);
+		return storedTitles = m;
+	}
+
+	/** By video id: channel, album, duration. Call with {@link #storedLock} held. */
+	private Map<String, String[]> storedInfo() {
+		Map<String, String[]> m = storedInfo;
+		if (m != null) return m;
+		listenToStored();
+		String[] p = getPreferenceStore().getStringArrayPref(YT_VIDEO_INFO);
+		m = new LinkedHashMap<>(p.length);
+		for (int i = 0; i <= p.length - VIDEO_INFO_FIELDS; i += VIDEO_INFO_FIELDS) {
+			m.put(p[i], new String[]{p[i + 1], p[i + 2], p[i + 3]});
+		}
+		return storedInfo = m;
+	}
+
+	private void listenToStored() {
+		if (storedListener != null) return;
+		// The app's own changes too: they are read back from what was just written, which costs one more read.
+		storedListener = (store, prefs) -> {
+			synchronized (storedLock) {
+				if (prefs.contains(YT_VIDEO_TITLES)) storedTitles = null;
+				if (prefs.contains(YT_VIDEO_INFO)) storedInfo = null;
+			}
+		};
+		getPreferenceStore().addBroadcastListener(storedListener);
 	}
 
 	/**
@@ -800,18 +857,22 @@ public class YoutubeAddon extends WebBrowserAddon
 	@Override
 	public void cacheVideoTitles(Map<String, String> titles) {
 		if (titles.isEmpty()) return;
-		String[] p = getPreferenceStore().getStringArrayPref(YT_VIDEO_TITLES);
-		Map<String, String> m = new LinkedHashMap<>(p.length / 2 + titles.size() + 1);
-		for (int i = 0; i < p.length - 1; i += 2) m.put(p[i], p[i + 1]);
-		m.putAll(titles);
-
-		String[] a = new String[m.size() * 2];
-		int i = 0;
-		for (Map.Entry<String, String> e : m.entrySet()) {
-			a[i++] = e.getKey();
-			a[i++] = e.getValue();
+		synchronized (storedLock) {
+			Map<String, String> m = storedTitles();
+			boolean changed = false;
+			for (Map.Entry<String, String> e : titles.entrySet()) {
+				if (!e.getValue().equals(m.put(e.getKey(), e.getValue()))) changed = true;
+			}
+			// Most calls bring a title that is already there: writing every one of them again is what took the time.
+			if (!changed) return;
+			String[] a = new String[m.size() * 2];
+			int i = 0;
+			for (Map.Entry<String, String> e : m.entrySet()) {
+				a[i++] = e.getKey();
+				a[i++] = e.getValue();
+			}
+			getPreferenceStore().applyStringArrayPref(YT_VIDEO_TITLES, a);
 		}
-		getPreferenceStore().applyStringArrayPref(YT_VIDEO_TITLES, a);
 	}
 
 	@Nullable
@@ -823,55 +884,53 @@ public class YoutubeAddon extends WebBrowserAddon
 	/** What's stored about {@code videoId}, or null if nothing is. */
 	@Nullable
 	VideoInfo getVideoInfo(String videoId) {
-		String[] p = getPreferenceStore().getStringArrayPref(YT_VIDEO_INFO);
-		for (int i = 0; i <= p.length - VIDEO_INFO_FIELDS; i += VIDEO_INFO_FIELDS) {
-			if (!p[i].equals(videoId)) continue;
-			long dur;
-			try {
-				dur = Long.parseLong(p[i + 3]);
-			} catch (NumberFormatException ex) {
-				dur = -1;
-			}
-			return new VideoInfo(null, emptyToNull(p[i + 1]), emptyToNull(p[i + 2]), dur);
+		String[] f;
+		synchronized (storedLock) {
+			f = storedInfo().get(videoId);
 		}
-		return null;
+		if (f == null) return null;
+		long dur;
+		try {
+			dur = Long.parseLong(f[2]);
+		} catch (NumberFormatException ex) {
+			dur = -1;
+		}
+		return new VideoInfo(null, emptyToNull(f[0]), emptyToNull(f[1]), dur);
 	}
 
 	@Override
 	public void cacheVideoInfo(Map<String, VideoInfo> info) {
 		if (info.isEmpty()) return;
 		Map<String, String> titles = new LinkedHashMap<>();
-		String[] p = getPreferenceStore().getStringArrayPref(YT_VIDEO_INFO);
-		Map<String, String[]> m = new LinkedHashMap<>(p.length / VIDEO_INFO_FIELDS + info.size() + 1);
-		for (int i = 0; i <= p.length - VIDEO_INFO_FIELDS; i += VIDEO_INFO_FIELDS) {
-			m.put(p[i], new String[]{p[i + 1], p[i + 2], p[i + 3]});
-		}
-		boolean changed = false;
+		synchronized (storedLock) {
+			Map<String, String[]> m = storedInfo();
+			boolean changed = false;
 
-		for (Map.Entry<String, VideoInfo> e : info.entrySet()) {
-			VideoInfo vi = e.getValue();
-			if ((vi.title != null) && !vi.title.isEmpty()) titles.put(e.getKey(), vi.title);
-			String[] v = m.get(e.getKey());
-			if (v == null) v = new String[]{"", "", "-1"};
-			String[] nv = v.clone();
-			if ((vi.artist != null) && !vi.artist.isEmpty()) nv[0] = vi.artist;
-			if ((vi.album != null) && !vi.album.isEmpty()) nv[1] = vi.album;
-			if (vi.durationMs > 0) nv[2] = String.valueOf(vi.durationMs);
-			if (nv[0].isEmpty() && nv[1].isEmpty() && "-1".equals(nv[2])) continue;
-			if (Arrays.equals(v, nv) && m.containsKey(e.getKey())) continue;
-			m.put(e.getKey(), nv);
-			changed = true;
-		}
+			for (Map.Entry<String, VideoInfo> e : info.entrySet()) {
+				VideoInfo vi = e.getValue();
+				if ((vi.title != null) && !vi.title.isEmpty()) titles.put(e.getKey(), vi.title);
+				String[] v = m.get(e.getKey());
+				String[] nv = (v == null) ? new String[]{"", "", "-1"} : v.clone();
+				if ((vi.artist != null) && !vi.artist.isEmpty()) nv[0] = vi.artist;
+				if ((vi.album != null) && !vi.album.isEmpty()) nv[1] = vi.album;
+				if (vi.durationMs > 0) nv[2] = String.valueOf(vi.durationMs);
+				if (nv[0].isEmpty() && nv[1].isEmpty() && "-1".equals(nv[2])) continue;
+				if (Arrays.equals(v, nv)) continue;
+				m.put(e.getKey(), nv);
+				changed = true;
+			}
 
+			if (changed) {
+				String[] a = new String[m.size() * VIDEO_INFO_FIELDS];
+				int i = 0;
+				for (Map.Entry<String, String[]> e : m.entrySet()) {
+					a[i++] = e.getKey();
+					for (String f : e.getValue()) a[i++] = f;
+				}
+				getPreferenceStore().applyStringArrayPref(YT_VIDEO_INFO, a);
+			}
+		}
 		if (!titles.isEmpty()) cacheVideoTitles(titles);
-		if (!changed) return;
-		String[] a = new String[m.size() * VIDEO_INFO_FIELDS];
-		int i = 0;
-		for (Map.Entry<String, String[]> e : m.entrySet()) {
-			a[i++] = e.getKey();
-			for (String f : e.getValue()) a[i++] = f;
-		}
-		getPreferenceStore().applyStringArrayPref(YT_VIDEO_INFO, a);
 	}
 
 	/** See {@link #liveInfo}; fed by YoutubeMediaEngine as a video plays. */

@@ -25,6 +25,7 @@ import me.aap.fermata.ui.home.HomeOption;
 import me.aap.fermata.ui.home.HomePlay;
 import me.aap.fermata.ui.home.HomeWidgetType;
 import me.aap.fermata.ui.view.ShareSheet;
+import me.aap.fermata.ytbrowse.YtChannelMenu;
 import me.aap.fermata.ytdl.YtDownloadMenu;
 
 /**
@@ -158,6 +159,7 @@ final class QueueWidget extends LibraryWidget {
 						return true;
 					});
 			YtDownloadMenu.addTo(b, a, Collections.singletonList(t));
+			YtChannelMenu.addTo(b, a, t);
 			b.addItem(R.id.queue_row_share, R.drawable.share, R.string.share)
 					.setHandler(i -> {
 						ShareSheet.share(a, t);

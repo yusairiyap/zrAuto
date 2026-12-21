@@ -1711,6 +1711,7 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 				return true;
 			});
 		}
+		me.aap.fermata.ytbrowse.YtChannelMenu.addTo(b, MainActivityDelegate.get(web.getContext()), null, id, null);
 		b.addItem(me.aap.fermata.R.id.youtube_search,
 				ResourcesCompat.getDrawable(r, me.aap.fermata.R.drawable.search, ctx.getTheme()),
 				r.getString(me.aap.fermata.R.string.search)).setHandler(i -> {

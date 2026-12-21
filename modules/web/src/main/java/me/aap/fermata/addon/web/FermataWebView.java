@@ -329,7 +329,13 @@ public class FermataWebView extends WebView
 					if (m instanceof WebToolBarMediator wm) {
 						ToolBarView tb = a.getToolBar();
 						wm.setAddress(tb, uri);
-						wm.setButtonsVisibility(tb, canGoBack(), canGoForward());
+						// The YouTube tab's back is its own screens' while they're up, not the page's.
+						if (f instanceof me.aap.fermata.addon.web.yt.YoutubeFragment) {
+							WebBrowserFragment bf = (WebBrowserFragment) f;
+							wm.setButtonsVisibility(tb, bf.canGoBackInBrowser(), bf.canGoForwardInBrowser());
+						} else {
+							wm.setButtonsVisibility(tb, canGoBack(), canGoForward());
+						}
 					}
 				}
 			}

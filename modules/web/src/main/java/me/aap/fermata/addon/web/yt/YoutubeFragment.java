@@ -47,6 +47,7 @@ import me.aap.fermata.media.service.MediaSessionCallback;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.activity.MainActivityPrefs;
 import me.aap.fermata.ui.view.ControlPanelView;
+import me.aap.fermata.ytbrowse.YtBrowse;
 import me.aap.fermata.ytdl.YtDownloadMenu;
 import me.aap.fermata.ytdl.YtDownloads;
 import me.aap.fermata.ui.view.VideoView;
@@ -141,6 +142,19 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 	/** See {@link #getWebView()}. */
 	@Nullable
 	private YoutubeWebView webView;
+	/** The app's own YouTube screens over the page, null while the page itself is what's shown. */
+	@Nullable
+	private YoutubeNativeView nativeView;
+	/** They're only up for a channel, with the native YouTube setting off (or its web version asked for). */
+	private boolean nativeOverlay;
+	/** The web version was asked for: the native screens stay away until they're asked for again. */
+	private boolean webShown;
+	/** A video was picked on a channel opened over the page: it may go fullscreen over it. */
+	private boolean overlayPicked;
+	/** See {@link #showKeepingMusicMode}. */
+	private boolean keepMusicMode;
+	/** The page shows nothing but its player under the native screens, until one of them says where it goes. */
+	private static final float[] PLAYER_ONLY = {0f, 0f, 1f, 1f};
 	private static final long[] PIP_RESUME_CHECK_DELAYS_MS = {800L, 2000L, 4000L};
 	private long pipResumeOperation;
 
@@ -194,6 +208,7 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 			}
 			webView.loadUrl(DEFAULT_URL);
 			if (!DEFAULT_URL.equals(url)) a.post(() -> webView.loadUrl(url));
+			updateNativeView();
 			if (pause) {
 				a.postDelayed(() -> {
 					MediaSessionCallback cb = a.getMediaSessionCallback();
@@ -250,6 +265,8 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 		if (panelOpen) coverControlPanel(false);
 		searchPanel = null;
 		panelOpen = false;
+		if (nativeView != null) nativeView.closeAll();
+		nativeView = null;
 		super.onDestroyView();
 	}
 
@@ -270,6 +287,15 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 		YoutubeWebClient webClient = new YoutubeWebClient();
 		YoutubeChromeClient chromeClient = new YoutubeChromeClient(yt, videoView);
 		yt.init(addon, webClient, chromeClient);
+		YoutubeNativeView n = nativeView;
+		if (n == null) return;
+		// Private Mode switched: a new page, and nothing of the other account's stays on screen.
+		if (!nativeOverlay) yt.setInlineFill(PLAYER_ONLY);
+		n.post(() -> {
+			if (nativeView != n) return;
+			if (nativeOverlay) closeNativeView();
+			else n.accountChanged();
+		});
 	}
 
 	@Override
@@ -857,7 +883,196 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 
 	public void loadUrl(String url) {
 		FermataWebView v = getWebView();
-		if (v != null) v.loadUrl(url);
+		if (v == null) return;
+		YoutubeNativeView n = nativeView;
+		if (n != null) {
+			String id = YoutubeVideoItem.extractVideoId(url);
+			if (id != null) {
+				// From Favorites, a playlist, a link: its page comes up with it, unless it only plays as music.
+				if (isNativeInline() && !isHidden() && !MusicPlayer.isYoutubeAudioMode()) n.openWatch(id, null, true);
+			} else if (!DEFAULT_URLS.contains(url)) {
+				Uri u = Uri.parse(url);
+				String q = u.isHierarchical() ? u.getQueryParameter("search_query") : null;
+				if ((q != null) && !q.isEmpty() && !nativeOverlay) {
+					n.search(q);
+					return;
+				}
+				// Signing in, a pasted link: only the page can show it.
+				webShown |= !nativeOverlay;
+				closeNativeView();
+			}
+		}
+		v.loadUrl(url);
+	}
+
+	// ---------------------------------------------------------------------------------------------
+	// The native YouTube screens, see YoutubeNativeView
+
+	/** Puts the native screens up, or takes them down, as the setting says. */
+	private void updateNativeView() {
+		YoutubeAddon addon = (YoutubeAddon) getAddon();
+		if ((addon == null) || (getView() == null)) return;
+		boolean want = addon.isNativeUi() && !webShown;
+		if (want && ((nativeView == null) || nativeOverlay)) {
+			closeNativeView();
+			YoutubeNativeView n = createNativeView();
+			if (n == null) return;
+			nativeOverlay = false;
+			YoutubeWebView w = getWebView();
+			if (w != null) w.setInlineFill(PLAYER_ONLY);
+			n.home();
+		} else if (!want && (nativeView != null) && !nativeOverlay) {
+			closeNativeView();
+		}
+	}
+
+	@Nullable
+	private YoutubeNativeView createNativeView() {
+		if (!(getView() instanceof ViewGroup root)) return null;
+		YoutubeNativeView n = new YoutubeNativeView(root.getContext(), this, MainActivityDelegate.get(root.getContext()));
+		root.addView(n, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+				ViewGroup.LayoutParams.MATCH_PARENT));
+		return nativeView = n;
+	}
+
+	private void closeNativeView() {
+		YoutubeNativeView n = nativeView;
+		if (n == null) return;
+		nativeView = null;
+		nativeOverlay = false;
+		n.closeAll();
+		if (n.getParent() instanceof ViewGroup p) p.removeView(n);
+		YoutubeWebView w = getWebView();
+		if (w != null) w.setInlineFill(null);
+		nativeScreenChanged();
+	}
+
+	/** Videos play on their own page, with the details and suggestions, rather than straight in fullscreen. */
+	private boolean isNativeInline() {
+		if ((nativeView == null) || nativeOverlay) return false;
+		YoutubeAddon addon = (YoutubeAddon) getAddon();
+		Context ctx = getContext();
+		return (addon != null) && (ctx != null) && !addon.isNativeFullscreen() &&
+				!MainActivityDelegate.get(ctx).isCarActivity();
+	}
+
+	/** The toolbar's back button and the bars follow the screen now on top. */
+	void nativeScreenChanged() {
+		Context ctx = getContext();
+		if (ctx == null) return;
+		MainActivityDelegate a = MainActivityDelegate.get(ctx);
+		if (a.getActiveFragment() != this) return;
+		// The picture is under a hole that stays where it is: the bars stay too.
+		if (!collapsesBarsOnScroll() && (a.getScrollBars() != null)) a.getScrollBars().reset(true);
+		YoutubeToolBarMediator.getInstance().setButtonsVisibility(a.getToolBar(), canGoBackInBrowser(),
+				canGoForwardInBrowser());
+	}
+
+	@Override
+	public boolean collapsesBarsOnScroll() {
+		return ((nativeView == null) || !nativeView.isWatchShown()) && super.collapsesBarsOnScroll();
+	}
+
+	/** The toolbar's YouTube home button. */
+	void showYoutubeHome() {
+		YoutubeAddon addon = (YoutubeAddon) getAddon();
+		hideSearchPanel();
+		if ((addon != null) && addon.isNativeUi()) {
+			webShown = false;
+			updateNativeView();
+			if (nativeView != null) nativeView.home();
+			return;
+		}
+		closeNativeView();
+		loadUrl(DEFAULT_URL);
+	}
+
+	/** The website instead of the native screens, at {@code url} or where it is, until they're asked for again. */
+	void showWebVersion(@Nullable String url) {
+		webShown |= !nativeOverlay;
+		closeNativeView();
+		if (url != null) loadUrl(url);
+	}
+
+	/** Shows this tab without ending music mode, which showing it otherwise does: only a list is looked at. */
+	void showKeepingMusicMode(MainActivityDelegate a) {
+		keepMusicMode = true;
+		try {
+			a.showFragment(getFragmentId());
+		} finally {
+			keepMusicMode = false;
+		}
+	}
+
+	/** See {@link MusicPlayer.YoutubeHooks#openChannel}. */
+	void openChannel(@Nullable String channelId, @Nullable String videoId, @Nullable String name) {
+		YoutubeWebView w = getWebView();
+		if ((w != null) && (w.getWebChromeClient() != null) && w.getWebChromeClient().isFullScreen()) {
+			w.getWebChromeClient().exitFullScreen();
+		}
+		hideSearchPanel();
+		overlayPicked = false;
+		YoutubeNativeView n = nativeView;
+		if (n == null) {
+			n = createNativeView();
+			if (n == null) return;
+			nativeOverlay = true;
+		}
+		if (channelId != null) n.openChannel(channelId, name);
+		else if (videoId != null) n.openChannelOf(videoId, name);
+	}
+
+	/** A video picked on a native screen. */
+	void playFromNative(String videoId, @Nullable String title) {
+		Context ctx = getContext();
+		if (ctx == null) return;
+		boolean car = MainActivityDelegate.get(ctx).isPlaybackOnCar();
+		boolean same = !car && videoId.equals(getPlayingVideoId()) && !MusicPlayer.isYoutubeAudioMode();
+		overlayPicked = true;
+		if (!same) playVideoNow(videoId, title);
+		if (car) return;
+		if (isNativeInline() && (nativeView != null)) nativeView.openWatch(videoId, title, !same);
+		else if (same) enterVideoFullScreen();
+	}
+
+	/** The video the page plays, or has paused; null when it isn't what the app is playing. */
+	@Nullable
+	String getPlayingVideoId() {
+		YoutubeWebView w = getWebView();
+		YoutubeMediaEngine eng = (w == null) ? null : w.getEngine();
+		return ((eng != null) && eng.isActive()) ? getCurrentVideoId() : null;
+	}
+
+	/** Whether the page has {@code videoId} on screen; {@code playing}: and it's running. */
+	boolean isPageVideoReady(String videoId, boolean playing) {
+		Context ctx = getContext();
+		return (ctx != null) && videoId.equals(getPlayingVideoId()) &&
+				(!playing || MainActivityDelegate.get(ctx).getMediaSessionCallback().isPlaying());
+	}
+
+	/** The title of {@code videoId} if it was seen before. */
+	@Nullable
+	String getKnownTitle(String videoId) {
+		YoutubeAddon addon = (YoutubeAddon) getAddon();
+		if (addon == null) return null;
+		String t = addon.getDisplayTitle(videoId);
+		return videoId.equals(t) ? null : t;
+	}
+
+	@Override
+	public void onRefresh(me.aap.utils.function.BooleanConsumer refreshing) {
+		if (nativeView != null) nativeView.refresh(refreshing);
+		else super.onRefresh(refreshing);
+	}
+
+	@Override
+	public boolean menuItemSelected(OverlayMenuItem item) {
+		if ((nativeView != null) && (item.getItemId() == me.aap.fermata.R.id.refresh)) {
+			nativeView.refresh(b -> {
+			});
+			return true;
+		}
+		return super.menuItemSelected(item);
 	}
 
 	/**
@@ -867,7 +1082,7 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 	@Override
 	public void switchingFrom(@Nullable ActivityFragment currentFragment) {
 		super.switchingFrom(currentFragment);
-		MusicPlayer.setYoutubeAudioMode(false);
+		if (!keepMusicMode) MusicPlayer.setYoutubeAudioMode(false);
 	}
 
 	/** Shows what this tab's page is playing as fullscreen video (the Music tab's "Video"). */
@@ -901,6 +1116,9 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 				return;
 			}
 
+			// Native YouTube: the video's own page follows, and fullscreen is up to the user.
+			if (nativeView != null) nativeView.playableChanged();
+			if (isNativeInline() && !chrome.isFullScreen()) return;
 			if (!DEFAULT_URLS.contains(getUrl())) chrome.enterFullScreen();
 		} else if (YoutubeMediaEngine.isYoutubeItem(oldItem)) {
 			FermataWebView v = getWebView();
@@ -917,7 +1135,9 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 
 	@Override
 	public boolean isRootPage() {
-		return !isSearchPanelShown() && super.isRootPage();
+		if (isSearchPanelShown()) return false;
+		if (nativeView == null) return super.isRootPage();
+		return !nativeOverlay && !nativeView.canGoBack() && !isFullScreen();
 	}
 
 	@Override
@@ -927,7 +1147,22 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 		// to avoid.
 		// The system back closes a search the same way as the toolbar's back and the X.
 		if (closeSearchOrPanel()) return true;
+		// Never on to the page's own back while the native screens are up: it stops what plays.
+		if ((nativeView != null) && !isFullScreen()) return backInNativeView();
 		return super.onBackPressed();
+	}
+
+	private boolean isFullScreen() {
+		FermataWebView v = getWebView();
+		FermataChromeClient chrome = (v != null) ? v.getWebChromeClient() : null;
+		return (chrome != null) && chrome.isFullScreen();
+	}
+
+	private boolean backInNativeView() {
+		if ((nativeView == null) || nativeView.back()) return nativeView != null;
+		if (!nativeOverlay) return false;
+		closeNativeView();
+		return true;
 	}
 
 	boolean isSearchPanelShown() {
@@ -1046,7 +1281,8 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 	@Override
 	protected void goBackInBrowser() {
 		if (closeSearchOrPanel()) return;
-		super.goBackInBrowser();
+		if (nativeView != null) backInNativeView();
+		else super.goBackInBrowser();
 	}
 
 	private boolean closeSearchOrPanel() {
@@ -1066,7 +1302,13 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 
 	@Override
 	protected boolean canGoBackInBrowser() {
-		return isSearchPanelShown() || super.canGoBackInBrowser();
+		if (isSearchPanelShown()) return true;
+		return (nativeView != null) ? (nativeOverlay || nativeView.canGoBack()) : super.canGoBackInBrowser();
+	}
+
+	@Override
+	protected boolean canGoForwardInBrowser() {
+		return (nativeView == null) && super.canGoForwardInBrowser();
 	}
 
 	/** The toolbar's clear button: drops the search text and the results, keeps Up next. */
@@ -1136,6 +1378,14 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 
 	/** Searches YouTube natively, in the panel -- the page and its playback are left untouched. */
 	void search(String query) {
+		if ((nativeView != null) && !nativeOverlay) {
+			// Videos, channels and playlists on a screen of their own; the panel is for typing it.
+			hideSearchPanel();
+			YoutubeAddon addon = (YoutubeAddon) getAddon();
+			if (addon != null) addon.addSearchHistory(query);
+			nativeView.search(query);
+			return;
+		}
 		YoutubeSearchPanel p = showSearchPanel();
 		if (p != null) p.search(query);
 		// The field shows the search now on screen rather than the video's title.
@@ -1165,6 +1415,7 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 	public void onHiddenChanged(boolean hidden) {
 		super.onHiddenChanged(hidden);
 		if (hidden) hideSearchPanel();
+		else updateNativeView(); // The setting may have changed meanwhile.
 	}
 
 	/**
@@ -1250,7 +1501,7 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 
 	/** Whether the search panel is open or about to be: no automatic fullscreen over it. */
 	private boolean holdsFullScreen() {
-		return isSearchPanelShown() || (android.os.SystemClock.uptimeMillis() < searchPendingUntil);
+		return isSearchPanelShown() || (nativeOverlay && (nativeView != null) && !overlayPicked) || (android.os.SystemClock.uptimeMillis() < searchPendingUntil);
 	}
 
 	static void searchFor(Context ctx, String query) {
@@ -1376,6 +1627,12 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 
 	/** Play now / Play next / Add to Up next, for a video long-pressed on the page or in the panel. */
 	void showVideoActions(String videoId, @Nullable String title) {
+		showVideoActions(videoId, title, null, null);
+	}
+
+	/** @param channelId the channel it's from, when known: "Go to channel" then doesn't have to ask */
+	void showVideoActions(String videoId, @Nullable String title, @Nullable String channelId,
+												@Nullable String channel) {
 		Context ctx = getContext();
 		if (ctx == null) return;
 		MainActivityDelegate.get(ctx).getContextMenu().show(b -> {
@@ -1396,7 +1653,7 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 				return true;
 			});
 			// Add to favorites / playlist and the downloads, same as in the lists.
-			YoutubeVideoActions.addTo(MainActivityDelegate.get(ctx), b, videoId, title);
+			YoutubeVideoActions.addTo(MainActivityDelegate.get(ctx), b, videoId, title, channelId, channel);
 		});
 	}
 
@@ -1421,6 +1678,7 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 	public boolean canScrollUp() {
 		// Never pull-to-refresh from the search panel: that reloads the page, stopping playback.
 		if (isSearchPanelShown()) return true;
+		if (nativeView != null) return isFullScreen() || nativeView.canScrollUp();
 		FermataWebView v = getWebView();
 		if (v == null) return false;
 		FermataChromeClient chrome = v.getWebChromeClient();
@@ -1474,6 +1732,25 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 				me.aap.fermata.R.string.playlists)
 				.setFutureSubmenu(sb -> playlistsMenu(sb, lib, current));
 
+		YoutubeAddon yta = (YoutubeAddon) getAddon();
+		if (yta != null) {
+			b.addItem(R.id.yt_native_ui, me.aap.fermata.R.drawable.youtube, R.string.yt_native_ui)
+					.setChecked(yta.isNativeUi()).setHandler(i -> {
+				yta.setNativeUi(!yta.isNativeUi());
+				webShown = false;
+				updateNativeView();
+				return true;
+			});
+			if (yta.isNativeUi()) {
+				b.addItem(R.id.yt_native_web, me.aap.fermata.R.drawable.web,
+						webShown ? R.string.yt_native_back : R.string.yt_native_open_web).setHandler(i -> {
+					if (webShown) showYoutubeHome();
+					else showWebVersion(null);
+					return true;
+				});
+			}
+		}
+
 		// Signing in: in a window over the app (the account is the one this tab then uses), or in the tab itself.
 		boolean priv = me.aap.fermata.ui.activity.MainActivityPrefs.get().isPrivateModeEnabled();
 		b.addItem(me.aap.fermata.R.id.youtube_sign_in, me.aap.fermata.R.drawable.account,
@@ -1505,8 +1782,10 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 		me.aap.fermata.ui.view.WebLoginCard.show(MainActivityDelegate.get(ctx),
 				ctx.getString(me.aap.fermata.R.string.youtube_sign_in_title), me.aap.fermata.R.drawable.account,
 				SIGN_IN_URL, "youtube.com", ua, () -> {
+					YtBrowse.clearCache();
 					YoutubeWebView v = getWebView();
 					if (v != null) v.reload();
+					if ((nativeView != null) && !nativeOverlay) nativeView.accountChanged();
 				});
 	}
 

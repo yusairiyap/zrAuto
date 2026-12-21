@@ -256,6 +256,7 @@
     <item name="youtube_sign_in_window" type="id" />
     <item name="youtube_sign_in_tab" type="id" />
     <item name="youtube_play_next" type="id" />
+    <item name="youtube_go_to_channel" type="id" />
     <item name="youtube_add_to_up_next" type="id" />
     <item name="fuel_range_7_days" type="id" />
     <item name="fuel_range_30_days" type="id" />

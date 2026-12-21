@@ -1234,6 +1234,8 @@
     <string name="youtube_up_next_count">Up next (%1$d)</string>
     <string name="youtube_up_next_clear">Clear</string>
     <string name="youtube_up_next_remove">Remove from Up next</string>
+    <string name="youtube_not_started">The YouTube video didn\'t start</string>
+    <string name="youtube_go_to_channel">Go to channel</string>
     <string name="youtube_play_now">Play now</string>
     <string name="youtube_sign_in">Sign in to YouTube</string>
     <string name="youtube_sign_in_window">In a window over the app</string>

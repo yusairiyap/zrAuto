@@ -63,6 +63,7 @@ import me.aap.fermata.ui.view.BodyLayout;
 import me.aap.fermata.ui.view.EffectsUi;
 import me.aap.fermata.ui.view.ShareSheet;
 import me.aap.fermata.ytdl.DownloadsAddon;
+import me.aap.fermata.ytbrowse.YtChannelMenu;
 import me.aap.fermata.ytdl.YtDownloadMenu;
 import me.aap.fermata.ytdl.YtDownloads;
 import me.aap.fermata.ytdl.YtDownloads.Entry;
@@ -697,6 +698,7 @@ public class DownloadsFragment extends MainActivityFragment implements YtDownloa
 				}
 				a.addPlaylistMenu(b, completed(Collections.singletonList(pi)));
 				YtDownloadMenu.addTo(b, a, Collections.singletonList(pi));
+				YtChannelMenu.addTo(b, a, pi);
 				b.addItem(R.id.share_item, R.drawable.share, R.string.share).setHandler(i -> {
 					ShareSheet.share(a, pi);
 					return true;

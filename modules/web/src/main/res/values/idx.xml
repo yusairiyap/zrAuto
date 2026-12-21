@@ -5,6 +5,8 @@
     <item name="browser_forward" type="id" />
     <item name="browser_home" type="id" />
     <item name="desktop_version" type="id" />
+    <item name="yt_native_ui" type="id" />
+    <item name="yt_native_web" type="id" />
     <item name="fullscreen" type="id" />
     <item name="fullscreen_exit" type="id" />
     <item name="video_scaling_fill_proportional" type="id" />

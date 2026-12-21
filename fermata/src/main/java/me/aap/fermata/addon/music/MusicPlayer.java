@@ -170,6 +170,14 @@ public final class MusicPlayer {
 		/** Opens the YouTube tab with {@code query} searched in its search panel, over whatever is playing. */
 		default void searchInPanel(MainActivityDelegate a, String query) {
 		}
+
+		/**
+		 * Opens the native page of a YouTube channel in the YouTube tab; what plays (as music or as a video) plays on.
+		 * Either the channel is known ({@code channelId}) or a video of it ({@code videoId}), whose channel is then looked up.
+		 */
+		default void openChannel(MainActivityDelegate a, @Nullable String channelId, @Nullable String videoId,
+														 @Nullable String name) {
+		}
 	}
 
 	public static void setYoutubeHooks(@Nullable YoutubeHooks hooks) {
@@ -203,6 +211,13 @@ public final class MusicPlayer {
 	public static void searchYoutube(MainActivityDelegate a, String query) {
 		YoutubeHooks h = youtube;
 		if (h != null) h.searchInPanel(a, query);
+	}
+
+	/** See {@link YoutubeHooks#openChannel}; a no-op without the YouTube addon. */
+	public static void openYoutubeChannel(MainActivityDelegate a, @Nullable String channelId, @Nullable String videoId,
+																				@Nullable String name) {
+		YoutubeHooks h = youtube;
+		if ((h != null) && ((channelId != null) || (videoId != null))) h.openChannel(a, channelId, videoId, name);
 	}
 
 	/** See {@link YoutubeHooks#pageCaptions}; null without the YouTube addon or the app's window. */

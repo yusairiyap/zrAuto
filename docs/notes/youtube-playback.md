@@ -112,9 +112,7 @@ Moved verbatim out of CLAUDE.md so it is only read when a task touches this area
   which also restarted that marquee each second (`fixCountdownWidth`).
 - **Grid vs list** for media lists comes from the grid preference, never from `isGridView()` (which
   asks the active tab and is wrong while tabs switch).
-- Known open items: a YouTube hand-over
-  whose page never starts leaves the local engine muted with no error.
-  **Open: an occasional micro stutter at the start of a YouTube song on the Music tab** (play, tiny
+- **Open: an occasional micro stutter at the start of a YouTube song on the Music tab** (play, tiny
   pause, play; never seen in fullscreen video, seeking is fine; see open issue 6 for the latest lead: the media
   clock running ~80 ms ahead in the first second, i.e. the WebView's sound output starting late). Already ruled out or fixed: router
   navigation (Music swaps in the player), quality switched while the song starts (now set before the
@@ -285,7 +283,8 @@ Items marked resolved were tested OK on the device; the numbers are kept so refe
 3. ~~**The search widget and the keyboard**~~ **Resolved: tested OK on device** (`HomeHost#followKeyboard` lifts the page layer with the keyboard;
    `HOME keyboard lift` lines say what it computed).
 4. ~~**Media card art looks blocky on One UI**~~ **Resolved: not seen any more on the device.**
-5. **A YouTube hand-over whose page never starts leaves the local engine muted with no error.**
+5. ~~**A YouTube hand-over whose page never starts leaves the local engine muted with no error.**~~ `MediaSessionCallback#watchHandOver`
+   gives the sound back and says so after 15 s (`TRANSPORT hand-over failed: YouTube did not start`). Not seen on a device yet.
 6. **A micro-stutter at the start of a YouTube song** (play, tiny pause, play; also on the very first play after an app start). Not solved;
    the best lead so far, from the device log of Oct 28:
    - **Ruled out**: the app's own work (`STATE start load` small: main thread late at most ~20 ms, no blocking GC; the one bad case,

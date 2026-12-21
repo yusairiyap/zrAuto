@@ -1123,7 +1123,28 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		boolean onYoutube = (eng != null) && (eng.getId() == MediaPrefs.MEDIA_ENG_YT);
 		if (onYoutube && !YtOffline.isDownloadedYoutube(i)) return false;
 		DiagnosticLog.log(LogCat.TRANSPORT, "next is a YouTube video: handed to the UI", "item=" + i, "downloaded=" + YtOffline.isDownloadedYoutube(i), "fromYoutube=" + onYoutube);
-		return a.playExternal(i, pos);
+		if (!a.playExternal(i, pos)) return false;
+		if ((eng != null) && !onYoutube) watchHandOver(eng);
+		return true;
+	}
+
+	private static final long HAND_OVER_TIMEOUT_MS = 15_000;
+	private int handOvers;
+
+	/**
+	 * {@code eng} was faded out for the YouTube page to take over, which closes it. A page that never starts (no network, the
+	 * video is gone) left it there, silent and with no word of why.
+	 */
+	private void watchHandOver(MediaEngine eng) {
+		int n = ++handOvers;
+		me.aap.utils.app.App.get().getHandler().postDelayed(() -> {
+			if ((n != handOvers) || (getEngine() != eng)) return;
+			DiagnosticLog.w(LogCat.TRANSPORT, "hand-over failed: YouTube did not start", "playing=" + isPlaying());
+			BufferingIndicator.setBuffering(false);
+			eng.restoreVolume();
+			me.aap.fermata.ui.view.TopToast.show(me.aap.fermata.R.drawable.network_weak,
+					me.aap.fermata.R.string.youtube_not_started);
+		}, HAND_OVER_TIMEOUT_MS);
 	}
 
 	@Override

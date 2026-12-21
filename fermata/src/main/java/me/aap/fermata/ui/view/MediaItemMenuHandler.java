@@ -52,6 +52,7 @@ import me.aap.fermata.media.pref.MediaLibPrefs;
 import me.aap.fermata.media.pref.MediaPrefs;
 import me.aap.fermata.media.pref.PlayableItemPrefs;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
+import me.aap.fermata.ytbrowse.YtChannelMenu;
 import me.aap.fermata.ytdl.YtDownloadMenu;
 import me.aap.fermata.ytdl.YtThumbnails;
 import me.aap.fermata.ytdl.YtOffline;
@@ -237,6 +238,7 @@ public class MediaItemMenuHandler implements OverlayMenu.SelectionHandler {
 			}
 
 			YtDownloadMenu.addTo(b, a, Collections.singletonList(pi));
+			YtChannelMenu.addTo(b, a, pi);
 			if (!(pi instanceof StreamItem) && !(pi instanceof ArchiveItem)) {
 				b.addItem(R.id.share_item, R.drawable.share, R.string.share);
 			}
