@@ -1,21 +1,17 @@
 package me.aap.fermata.ytcomments;
 
-import android.webkit.CookieManager;
-
 import androidx.annotation.Nullable;
 
 import org.json.JSONArray;
-import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.IOException;
-import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import me.aap.fermata.spotify.Http;
+import me.aap.fermata.ytbrowse.YtApi;
 
 /**
  * The comments of a YouTube video, read and posted through the same public "InnerTube" endpoints
@@ -30,10 +26,6 @@ import me.aap.fermata.spotify.Http;
  * All methods block -- call them on a background thread.
  */
 public final class YtComments {
-	private static final String ORIGIN = "https://www.youtube.com";
-	private static final String API = ORIGIN + "/youtubei/v1/";
-	private static final String CLIENT_VERSION = "2.20250101.00.00";
-
 	private YtComments() {
 	}
 
@@ -112,62 +104,7 @@ public final class YtComments {
 	 * Mode, which uses a browser profile of its own that nothing is signed in to).
 	 */
 	public static boolean isLoggedIn() {
-		return sapisid(cookies()) != null;
-	}
-
-	private static String cookies() {
-		try {
-			String c = CookieManager.getInstance().getCookie(ORIGIN);
-			return (c == null) ? "" : c;
-		} catch (Throwable ex) {
-			// No WebView on this device.
-			return "";
-		}
-	}
-
-	@Nullable
-	private static String cookie(String all, String name) {
-		for (String part : all.split(";")) {
-			String p = part.trim();
-			if (p.startsWith(name + "=") && (p.length() > name.length() + 1)) {
-				return p.substring(name.length() + 1);
-			}
-		}
-		return null;
-	}
-
-	@Nullable
-	private static String sapisid(String all) {
-		String s = cookie(all, "SAPISID");
-		return (s != null) ? s : cookie(all, "__Secure-3PAPISID");
-	}
-
-	/** The "Authorization" value YouTube's page sends: hashes of the account's SAPISID cookies. */
-	@Nullable
-	private static String authorization(String all) {
-		long ts = System.currentTimeMillis() / 1000;
-		StringBuilder sb = new StringBuilder();
-		String[][] names = {{"SAPISIDHASH", "SAPISID"}, {"SAPISID1PHASH", "__Secure-1PAPISID"},
-				{"SAPISID3PHASH", "__Secure-3PAPISID"}};
-		for (String[] n : names) {
-			String v = cookie(all, n[1]);
-			if ((v == null) && n[1].equals("SAPISID")) v = cookie(all, "__Secure-3PAPISID");
-			if (v == null) continue;
-			if (sb.length() > 0) sb.append(' ');
-			sb.append(n[0]).append(' ').append(ts).append('_').append(sha1(ts + " " + v + " " + ORIGIN));
-		}
-		return (sb.length() == 0) ? null : sb.toString();
-	}
-
-	private static String sha1(String s) {
-		try {
-			byte[] d = MessageDigest.getInstance("SHA-1").digest(s.getBytes("UTF-8"));
-			StringBuilder sb = new StringBuilder(d.length * 2);
-			for (byte b : d) sb.append(String.format("%02x", b & 0xff));
-			return sb.toString();
-		} catch (Exception ex) {
-			throw new IllegalStateException(ex);
-		}
+		return YtApi.isLoggedIn();
 	}
 
 	// ---------------------------------------------------------------------------------------------
@@ -411,50 +348,9 @@ public final class YtComments {
 	// ---------------------------------------------------------------------------------------------
 	// The request
 
-	private interface Body {
-		void fill(JSONObject body) throws JSONException;
-	}
-
-	private static JSONObject call(String endpoint, Body fill) throws IOException {
-		String cookies = cookies();
-		boolean in = sapisid(cookies) != null;
-		try {
-			JSONObject client = new JSONObject();
-			client.put("clientName", "WEB");
-			client.put("clientVersion", CLIENT_VERSION);
-			client.put("hl", "en");
-			JSONObject ctx = new JSONObject();
-			ctx.put("client", client);
-			JSONObject body = new JSONObject();
-			body.put("context", ctx);
-			fill.fill(body);
-
-			Map<String, String> h = new HashMap<>();
-			h.put("X-YouTube-Client-Name", "1");
-			h.put("X-YouTube-Client-Version", CLIENT_VERSION);
-			h.put("Origin", ORIGIN);
-			h.put("X-Origin", ORIGIN);
-			h.put("Referer", ORIGIN + "/");
-			String cookie = cookies;
-			if (cookie.isEmpty() || !cookie.contains("SOCS=")) {
-				cookie = (cookie.isEmpty() ? "" : cookie + "; ") + "SOCS=CAI";
-			}
-			h.put("Cookie", cookie);
-			if (in) {
-				String auth = authorization(cookies);
-				if (auth != null) h.put("Authorization", auth);
-				h.put("X-Goog-AuthUser", "0");
-			}
-
-			Http.Response r = Http.post(API + endpoint + "?prettyPrint=false", body.toString(), h);
-			if (!r.isOk()) throw new IOException("YouTube returned HTTP " + r.code);
-			JSONObject json = new JSONObject(r.body);
-			JSONObject err = json.optJSONObject("error");
-			if (err != null) throw new IOException("YouTube: " + err.optString("message", "error"));
-			return json;
-		} catch (JSONException ex) {
-			throw new IOException("Unexpected YouTube response", ex);
-		}
+	/** In English: the numbers and the "other people" of its like button are read out of the text. */
+	private static JSONObject call(String endpoint, YtApi.Body fill) throws IOException {
+		return YtApi.call(endpoint, "en", null, fill);
 	}
 
 	// ---------------------------------------------------------------------------------------------

@@ -78,6 +78,12 @@ public class YoutubeAddon extends WebBrowserAddon
 	private static final Pref<BooleanSupplier> YT_START_WARMUP = Pref.b("YT_START_WARMUP", true);
 	// Android 17: the page refuses a fullscreen the app asks for by itself, see YoutubeWebView#requestFullScreen().
 	private static final Pref<BooleanSupplier> YT_FULLSCREEN_TAP = Pref.b("YT_FULLSCREEN_TAP", true);
+	// The way round that refusal: the app shows the page itself fullscreen, with only the player on it.
+	private static final Pref<BooleanSupplier> YT_FULLSCREEN_APP = Pref.b("YT_FULLSCREEN_APP", true);
+	/** The YouTube tab in the app's own views, see {@link YoutubeNativeView}. */
+	static final Pref<BooleanSupplier> YT_NATIVE_UI = Pref.b("YT_NATIVE_UI", false);
+	/** With those: a video opens fullscreen rather than on its page. Always on the car's screen. */
+	static final Pref<BooleanSupplier> YT_NATIVE_FULLSCREEN = Pref.b("YT_NATIVE_FULLSCREEN", false);
 	/** How many of the videos on the user's YouTube feed float around on the suggestions tab. */
 	static final Pref<IntSupplier> BUBBLES_COUNT = Pref.i("YT_BUBBLES_COUNT", 12);
 	static final int BUBBLES_TAP_AUTO = 0;
@@ -736,6 +742,22 @@ public class YoutubeAddon extends WebBrowserAddon
 		return getPreferenceStore().getBooleanPref(YT_FULLSCREEN_TAP);
 	}
 
+	boolean appFullscreen() {
+		return getPreferenceStore().getBooleanPref(YT_FULLSCREEN_APP);
+	}
+
+	boolean isNativeUi() {
+		return getPreferenceStore().getBooleanPref(YT_NATIVE_UI);
+	}
+
+	void setNativeUi(boolean on) {
+		getPreferenceStore().applyBooleanPref(YT_NATIVE_UI, on);
+	}
+
+	boolean isNativeFullscreen() {
+		return getPreferenceStore().getBooleanPref(YT_NATIVE_FULLSCREEN);
+	}
+
 	boolean warmupChanged(List<Pref<?>> prefs) {
 		return prefs.contains(YT_START_WARMUP);
 	}
@@ -916,6 +938,22 @@ public class YoutubeAddon extends WebBrowserAddon
 		MainActivityPrefs.get().addBroadcastListener(this);
 		FermataApplication.get().getPreferenceStore().addBroadcastListener(this);
 
+		set.addBooleanPref(o -> {
+			o.store = getPreferenceStore();
+			o.pref = YT_NATIVE_UI;
+			o.title = R.string.yt_native_ui;
+			o.subtitle = R.string.yt_native_ui_sub;
+			o.visibility = visibility;
+		});
+
+		set.addBooleanPref(o -> {
+			o.store = getPreferenceStore();
+			o.pref = YT_NATIVE_FULLSCREEN;
+			o.title = R.string.yt_native_fullscreen;
+			o.subtitle = R.string.yt_native_fullscreen_sub;
+			o.visibility = visibility;
+		});
+
 		set.addListPref(o -> {
 			String[] labels = QUALITY_LABELS.clone();
 			labels[0] = ctx.getString(me.aap.fermata.R.string.auto);
@@ -942,6 +980,14 @@ public class YoutubeAddon extends WebBrowserAddon
 			o.pref = YT_START_WARMUP;
 			o.title = R.string.yt_start_warmup;
 			o.subtitle = R.string.yt_start_warmup_sub;
+			o.visibility = visibility;
+		});
+
+		set.addBooleanPref(o -> {
+			o.store = getPreferenceStore();
+			o.pref = YT_FULLSCREEN_APP;
+			o.title = R.string.yt_fullscreen_app;
+			o.subtitle = R.string.yt_fullscreen_app_sub;
 			o.visibility = visibility;
 		});
 

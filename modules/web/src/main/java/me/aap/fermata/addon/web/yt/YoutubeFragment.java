@@ -138,6 +138,9 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 	@Nullable
 	private Consumer<PictureInPictureModeChangedInfo> pipListener;
 	private static boolean inPip;
+	/** See {@link #getWebView()}. */
+	@Nullable
+	private YoutubeWebView webView;
 	private static final long[] PIP_RESUME_CHECK_DELAYS_MS = {800L, 2000L, 4000L};
 	private long pipResumeOperation;
 
@@ -235,6 +238,12 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 		// against an already-destroyed Activity.
 		MediaSessionCallback cb = a.getMediaSessionCallback();
 		if (cb.getEngine() instanceof YoutubeMediaEngine) cb.onStop();
+		// The app's own fullscreen has the page's WebView in the overlay removed below: back here first.
+		YoutubeWebView w = getWebView();
+		if ((w != null) && (w.getWebChromeClient() instanceof YoutubeChromeClient c) && c.isAppFullScreen()) {
+			c.exitFullScreen();
+		}
+		webView = null;
 		unregisterListeners(a);
 		onPipModeChanged(false);
 		removeVideoViewOverlay(a);
@@ -255,6 +264,7 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 	protected void initWebView(FermataWebView webView, WebBrowserAddon addon, View root) {
 		applyProfile(webView);
 		YoutubeWebView yt = (YoutubeWebView) webView;
+		this.webView = yt;
 		MainActivityDelegate a = MainActivityDelegate.get(root.getContext());
 		VideoView videoView = getOrCreateVideoViewOverlay(a);
 		YoutubeWebClient webClient = new YoutubeWebClient();
@@ -672,9 +682,16 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 		if (pipFreeze != null) return;
 		ConstraintLayout root = a.findViewById(me.aap.fermata.R.id.main_activity);
 		if ((root == null) || (root.getWidth() == 0) || (root.getHeight() == 0)) return;
-		PipFreeze f = new PipFreeze(root, root.findViewWithTag(YT_VIDEO_VIEW_TAG), getWebView());
+		PipFreeze f = new PipFreeze(root, root.findViewWithTag(YT_VIDEO_VIEW_TAG),
+				// Part of the overlay already in the app's own fullscreen: scaled with it.
+				isAppFullScreen() ? null : getWebView());
 		f.freeze(UiUtils.toPx(root.getContext(), 50));
 		pipFreeze = f;
+	}
+
+	private boolean isAppFullScreen() {
+		YoutubeWebView w = getWebView();
+		return (w != null) && (w.getWebChromeClient() instanceof YoutubeChromeClient c) && c.isAppFullScreen();
 	}
 
 	private void unfreezeVideoAfterPip() {
@@ -1420,7 +1437,9 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 	@Nullable
 	protected YoutubeWebView getWebView() {
 		View v = getView();
-		return (v != null) ? v.findViewById(R.id.ytWebView) : null;
+		YoutubeWebView w = (v != null) ? v.findViewById(R.id.ytWebView) : null;
+		// Not in this view while the app shows the page itself fullscreen (YoutubeChromeClient#enterAppFullScreen).
+		return ((w == null) && (v != null)) ? webView : w;
 	}
 
 	protected boolean isDesktopVersionSupported() {

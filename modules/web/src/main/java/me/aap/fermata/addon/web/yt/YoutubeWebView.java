@@ -263,6 +263,8 @@ public class YoutubeWebView extends FermataWebView {
 
 	@Override
 	protected void pageLoaded(String uri) {
+		// The page is a new document: the picture goes back to where the app has it (see syncFill()).
+		if (currentFill() != null) evaluateJavascript(fillJs(), null);
 		injectFade();
 		injectScrollWatch();
 		pinPageBars();
@@ -863,7 +865,9 @@ public class YoutubeWebView extends FermataWebView {
 				    '.ytp-fullscreen-grid', '.ytp-ce-element'];
 				  var st = document.createElement('style');
 				  st.id = '__fermataFsControlsCss';
-				  st.textContent = hidden.map(function(s) { return ':fullscreen ' + s; }).join(', ') +
+				  // The same while the app itself has stretched the player over the screen (youtube_fill.js).
+				  st.textContent = hidden.map(function(s) {
+				    return ':fullscreen ' + s + ', html[data-fermata-fill-on] ' + s; }).join(', ') +
 				    ' { display: none !important; }';
 				  (document.head || document.documentElement).appendChild(st);
 				})();
@@ -1353,9 +1357,24 @@ public class YoutubeWebView extends FermataWebView {
 		// swallows the tap (capture phase on window), so YouTube's player never sees it. Once a refusal was seen
 		// (fullScreenNeedsTap) the tap comes first, without the failed try. Refusals and the outcome are traced
 		// (YT "media fullscreen").
-		boolean tap = getAddon().fullscreenTap();
+		//
+		// With the app's own fullscreen allowed (YoutubeAddon#appFullscreen, the default) none of that is needed: once the
+		// page's was refused, or didn't come, the app stretches the player over the page and shows the page itself
+		// fullscreen (YoutubeChromeClient#enterAppFullScreen), which asks the browser for nothing. After the first refusal,
+		// and with the native YouTube screens (whose picture is placed that way already), straight away.
+		boolean app = getAddon().appFullscreen();
+		if ((app && fullScreenRefused) || (inlineFill != null)) {
+			if (getWebChromeClient() instanceof YoutubeChromeClient c) c.enterAppFullScreen();
+			return true;
+		}
+		boolean tap = !app && getAddon().fullscreenTap();
 		loadUrl("javascript:(function() {\n" +
-				"  var canTap = " + tap + ", tapFirst = " + (tap && fullScreenNeedsTap) + ";\n" +
+				"  var app = " + app + ", canTap = " + tap + ", tapFirst = " + (tap && fullScreenNeedsTap) + ";\n" +
+				"  function giveUp(why) {\n" +
+				"    if (window.__fermataFsWait) clearTimeout(window.__fermataFsWait);\n" +
+				"    window.__fermataFsWait = 0;\n" +
+				"    " + JS_EVENT + "(" + YoutubeJsInterface.JS_FULLSCREEN_REFUSED + ", why);\n" +
+				"  }\n" +
 				"  function trace(m) { try { " + JS_EVENT + "(" + JS_AUDIO_TRACE + ", 'fullscreen: ' + m); } catch (e) {} }\n" +
 				"  function fsEl() { return document.fullscreenElement || document.webkitFullscreenElement; }\n" +
 				"  function ask(v) {\n" +
@@ -1405,9 +1424,15 @@ public class YoutubeWebView extends FermataWebView {
 				"        if (t && (Date.now() > t.until + 1000)) t = window.__fermataFsTap = null;\n" +
 				"        if (t && t.asked) { if (t.asked === 1) trace('refused with the tap too'); return; }\n" +
 				"        if (t) return;\n" +
+				"        if (app) { giveUp('refused'); return; }\n" +
 				"        trace('refused' + (canTap ? ', waiting for a tap' : ''));\n" +
 				"        if (canTap) waitForTap(v);\n" +
 				"      };\n" +
+				"      if (app) {\n" +
+				"        if (window.__fermataFsWait) clearTimeout(window.__fermataFsWait);\n" +
+				"        window.__fermataFsWait = setTimeout(function() { if (!fsEl()) giveUp('no answer'); }, " +
+				FULLSCREEN_ANSWER_MS + ");\n" +
+				"      }\n" +
 				"      if (tapFirst) waitForTap(v);\n" +
 				"      else ask(v);\n" +
 				"    } else if (attempt < 25) {\n" +
@@ -1419,6 +1444,79 @@ public class YoutubeWebView extends FermataWebView {
 				"  tryFullscreen(0);\n" +
 				"})();");
 		return true;
+	}
+
+	/** How long the page has to go fullscreen, or to be refused, before the app makes its own. */
+	private static final int FULLSCREEN_ANSWER_MS = 1500;
+	/** The page's fullscreen was refused in this process: the app's own is used at once from then on. */
+	private static boolean fullScreenRefused;
+	/** The player covers the whole page: the app's own fullscreen. */
+	private boolean fullFill;
+	/** Where the native YouTube screens have the picture (left, top, width, height as fractions), null without them. */
+	@Nullable
+	private float[] inlineFill;
+	@Nullable
+	private ScriptHandler earlyFill;
+	private static final float[] FULL = {0f, 0f, 1f, 1f};
+
+	/** See {@link YoutubeJsInterface#JS_FULLSCREEN_REFUSED}. */
+	void fullScreenRefused(@Nullable String why) {
+		if (!(getWebChromeClient() instanceof YoutubeChromeClient c)) return;
+		me.aap.fermata.util.DiagnosticLog.w(me.aap.fermata.util.LogCat.YT, "page fullscreen refused", "why=" + why,
+				"wanted=" + c.isFullScreenRequested(), "shown=" + isShown());
+		// Silence may be a slow page, but a refusal won't change until the WebView does.
+		if ("refused".equals(why)) fullScreenRefused = true;
+		if (c.isFullScreenRequested() && isShown()) c.enterAppFullScreen();
+	}
+
+	/** See {@link YoutubeJsInterface#JS_FILL_LOST}. */
+	void fillLost() {
+		if (!(getWebChromeClient() instanceof YoutubeChromeClient c) || !c.isAppFullScreen()) return;
+		me.aap.fermata.util.DiagnosticLog.log(me.aap.fermata.util.LogCat.YT, "app fullscreen left", "why=\"no video\"");
+		c.exitFullScreen();
+	}
+
+	/** Stretches the player over the whole page, or puts it back; {@code done} runs once the page has done it. */
+	void setFullFill(boolean full, @Nullable Runnable done) {
+		fullFill = full;
+		syncFill(done);
+	}
+
+	/** Puts the player where the native YouTube screens want it, null gives the page back its own layout. */
+	void setInlineFill(@Nullable float[] box) {
+		if (java.util.Arrays.equals(box, inlineFill)) return;
+		inlineFill = box;
+		if (!fullFill) syncFill(null);
+	}
+
+	@Nullable
+	private float[] currentFill() {
+		return fullFill ? FULL : inlineFill;
+	}
+
+	private String fillJs() {
+		float[] b = currentFill();
+		if (b == null) return "if (window.FermataFill) window.FermataFill.off();";
+		return YoutubeFillScript.getScript(getContext()) + "\nwindow.FermataFill.lost = function() { " + JS_EVENT + "(" +
+				YoutubeJsInterface.JS_FILL_LOST + ", null); };\n" +
+				String.format(java.util.Locale.ROOT, "window.FermataFill.on(%.5f, %.5f, %.5f, %.5f);", b[0], b[1], b[2], b[3]);
+	}
+
+	private void syncFill(@Nullable Runnable done) {
+		String js = fillJs();
+		// Also from the very start of any page loaded meanwhile, or its own layout would show until it has loaded.
+		try {
+			if (earlyFill != null) earlyFill.remove();
+			earlyFill = null;
+			if ((currentFill() != null) && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+				earlyFill = WebViewCompat.addDocumentStartJavaScript(this, js, FADE_ORIGINS);
+			}
+		} catch (RuntimeException ex) {
+			Log.e(ex, "Failed to add the fill script at document start");
+		}
+		evaluateJavascript(js, r -> {
+			if (done != null) done.run();
+		});
 	}
 
 	/** A fullscreen request was refused in this process: the tap comes first from then on (see requestFullScreen()). */
@@ -1868,7 +1966,10 @@ public class YoutubeWebView extends FermataWebView {
 	}
 
 	private void prevNextByClick(FermataChromeClient chrome, boolean next) {
-		chrome.exitFullScreen().thenRun(() -> evaluateJavascript("""
+		// In the app's own fullscreen the page's buttons are only hidden, and can be clicked where they are.
+		FutureSupplier<Void> ready = ((chrome instanceof YoutubeChromeClient c) && c.isAppFullScreen()) ?
+				me.aap.utils.async.Completed.completedVoid() : chrome.exitFullScreen();
+		ready.thenRun(() -> evaluateJavascript("""
 				function prevNextVideo() {
 				  const buttons = document.querySelectorAll('button.player-middle-controls-prev-next-button');
 				  console.log('Prev/Next buttons:', buttons);

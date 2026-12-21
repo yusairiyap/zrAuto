@@ -1,5 +1,6 @@
 package me.aap.fermata.addon.web.yt;
 
+import android.annotation.SuppressLint;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -13,6 +14,8 @@ import me.aap.fermata.media.service.MediaSessionCallback;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.view.BodyLayout;
 import me.aap.fermata.ui.view.VideoView;
+import me.aap.fermata.util.DiagnosticLog;
+import me.aap.fermata.util.LogCat;
 import me.aap.utils.async.FutureSupplier;
 
 import static android.support.v4.media.session.PlaybackStateCompat.STATE_PAUSED;
@@ -28,6 +31,11 @@ public class YoutubeChromeClient extends FermataChromeClient {
 	/** Going fullscreen puts the video over everything: the search/Up next panel goes away. */
 	@Override
 	public void onShowCustomView(View view, CustomViewCallback callback) {
+		if (isAppFullScreen()) {
+			// The page's own fullscreen came after all, too late: the app's is already up.
+			callback.onCustomViewHidden();
+			return;
+		}
 		layoutChanging();
 		super.onShowCustomView(view, callback);
 		YoutubeFragment.closeSearchPanel(getWebView());
@@ -37,6 +45,104 @@ public class YoutubeChromeClient extends FermataChromeClient {
 	public void onHideCustomView() {
 		layoutChanging();
 		super.onHideCustomView();
+	}
+
+	private static final long APP_FULLSCREEN_FADE_MS = 250L;
+	/** The page's WebView while the app shows it fullscreen itself, null otherwise. */
+	@Nullable
+	private PageHolder pageHolder;
+
+	/** Fullscreen made by the app (see {@link #enterAppFullScreen}), not by the page. */
+	boolean isAppFullScreen() {
+		return pageHolder != null;
+	}
+
+	/**
+	 * Fullscreen without the browser's: YouTube's player is stretched over its page ({@code youtube_fill.js}), and the WebView
+	 * itself moves into the fullscreen container, where the page's fullscreen view would have gone. From there on it is
+	 * the same as that one: the same controls, gestures, covers and way out. Chromium only lets a page go fullscreen from a
+	 * user's touch on it, which since Android 17 leaves out everything the app starts by itself.
+	 */
+	void enterAppFullScreen() {
+		if (isFullScreen() || !(getWebView() instanceof YoutubeWebView web)) return;
+		// First the player over the page, so what moves over is already only the picture.
+		web.setFullFill(true, () -> {
+			if (isFullScreen()) {
+				if (!isAppFullScreen()) web.setFullFill(false, null);
+				return;
+			}
+			// Left again (another tab, music mode) while the page was at it.
+			if (!isFullScreenRequested() || MusicPlayer.isYoutubeAudioMode() || !web.isAttachedToWindow()) {
+				web.setFullFill(false, null);
+				return;
+			}
+			DiagnosticLog.log(LogCat.YT, "app fullscreen entered");
+			onShowCustomView(new PageHolder(web), () -> web.setFullFill(false, null));
+		});
+	}
+
+	/** Holds the page's WebView in the fullscreen container, and remembers where it came from. */
+	private final class PageHolder extends ViewGroup {
+		private final FermataWebView web;
+		@Nullable
+		private ViewGroup from;
+		private int index;
+		private ViewGroup.LayoutParams lp;
+
+		PageHolder(FermataWebView web) {
+			super(web.getContext());
+			this.web = web;
+		}
+
+		void take() {
+			from = (web.getParent() instanceof ViewGroup p) ? p : null;
+			lp = web.getLayoutParams();
+			web.animate().cancel();
+			web.setAlpha(1f);
+			web.setVisibility(VISIBLE);
+			// Slid up with the tool bar, see MainActivityDelegate#slideWebViews.
+			web.setTranslationY(0f);
+			if (from != null) {
+				index = from.indexOfChild(web);
+				from.removeView(web);
+			}
+			// Plain params, not margins: those are the room for the tool bar, which the app would put back here.
+			addView(web, new ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT));
+		}
+
+		void giveBack() {
+			if (web.getParent() != this) return;
+			removeView(web);
+			// Its size may be one frozen for picture-in-picture (YoutubeFragment#freezeVideoForPip), over by now.
+			lp.width = lp.height = MATCH_PARENT;
+			if (from != null) from.addView(web, Math.min(index, from.getChildCount()), lp);
+		}
+
+		@Override
+		protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+			super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+			int w = MeasureSpec.makeMeasureSpec(getMeasuredWidth(), MeasureSpec.EXACTLY);
+			int h = MeasureSpec.makeMeasureSpec(getMeasuredHeight(), MeasureSpec.EXACTLY);
+			for (int i = 0, n = getChildCount(); i < n; i++) getChildAt(i).measure(w, h);
+		}
+
+		@Override
+		protected void onLayout(boolean changed, int l, int t, int r, int b) {
+			for (int i = 0, n = getChildCount(); i < n; i++) getChildAt(i).layout(0, 0, r - l, b - t);
+		}
+
+		/** The touches are the app's gestures, never the page's. */
+		@Override
+		public boolean onInterceptTouchEvent(MotionEvent ev) {
+			return true;
+		}
+
+		@SuppressLint("ClickableViewAccessibility")
+		@Override
+		public boolean onTouchEvent(MotionEvent event) {
+			YoutubeChromeClient.this.onTouchEvent(this, event);
+			return true;
+		}
 	}
 
 	/** The player is about to be resized: a pause it makes while settling is not the user's. */
@@ -150,6 +256,17 @@ public class YoutubeChromeClient extends FermataChromeClient {
 	@Override
 	protected void exitFullScreenUi(MainActivityDelegate a, View removed) {
 		VideoView v = getFullScreenView();
+		if (removed instanceof PageHolder h) {
+			// The page goes back to its place at once, under the container, which fades out empty (black) over it. Never held
+			// back behind the transition cover: this fullscreen isn't the page's, so no switch of video ends it.
+			pageHolder = null;
+			h.giveBack();
+			removeCustomView(h);
+			v.animate().cancel();
+			v.animate().alpha(0f).setDuration(APP_FULLSCREEN_FADE_MS).withEndAction(() -> v.setVisibility(View.GONE)).start();
+			setFullScreen(a, false);
+			return;
+		}
 		if (!leavingForLocal && (v instanceof YoutubeVideoView yv) && yv.isTransitionCoverShowing()) {
 			// A previous deferral being superseded still owes its own view a detach -- do it now,
 			// under the cover, rather than leaving it stacked behind the next one.
@@ -175,6 +292,21 @@ public class YoutubeChromeClient extends FermataChromeClient {
 	@Override
 	protected void enterFullScreenUi(MainActivityDelegate a, View view) {
 		View stale = deferredExitView;
+		if (view instanceof PageHolder h) {
+			if (stale != null) {
+				clearDeferredExit();
+				removeCustomView(stale);
+			}
+			pageHolder = h;
+			h.take();
+			addCustomView(h);
+			VideoView v = getFullScreenView();
+			v.animate().cancel();
+			v.setAlpha(1f);
+			v.setVisibility(View.VISIBLE);
+			setFullScreen(a, true);
+			return;
+		}
 		if (stale == null) {
 			super.enterFullScreenUi(a, view);
 			return;

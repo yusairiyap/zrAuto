@@ -21,8 +21,14 @@
     <string name="try_to_skip_ad">Try to skip advertising</string>
     <string name="yt_start_warmup">Warm up the sound before a song starts</string>
     <string name="yt_start_warmup_sub">Each new video plays its first moment silently and starts again from the beginning, so the hiccup of the sound starting up is not heard. Songs start about half a second later</string>
+    <string name="yt_native_ui">Native YouTube (experimental)</string>
+    <string name="yt_native_ui_sub">Browse, search and watch YouTube with the app\'s own screens instead of the website. The website still plays the video underneath</string>
+    <string name="yt_native_fullscreen">Always open videos in fullscreen</string>
+    <string name="yt_native_fullscreen_sub">Skip the page with the details and suggested videos when a video starts</string>
+    <string name="yt_fullscreen_app">App fullscreen when the page refuses</string>
+    <string name="yt_fullscreen_app_sub">Newer Android versions can stop the YouTube page from going fullscreen without a touch on it. With this on the app stretches the player over the screen itself</string>
     <string name="yt_fullscreen_tap">Fullscreen workaround (Android 17, experimental)</string>
-    <string name="yt_fullscreen_tap_sub">Android 17 only lets a YouTube video go fullscreen after a touch on its page, so the fullscreen button, Play as video and picture-in-picture stayed on the page. With this on the app gives the page that touch itself. Turn it off if videos pause or open by themselves</string>
+    <string name="yt_fullscreen_tap_sub">Android 17 only lets a YouTube video go fullscreen after a touch on its page, so the fullscreen button, Play as video and picture-in-picture stayed on the page. With this on the app gives the page that touch itself. Only used while the app fullscreen above is off. Turn it off if videos pause or open by themselves</string>
     <string name="sponsorblock" translatable="false">SponsorBlock</string>
     <string name="sponsorblock_sub">Skip crowd-sourced segments while watching YouTube.</string>
     <string name="sponsorblock_enable">Enable SponsorBlock</string>

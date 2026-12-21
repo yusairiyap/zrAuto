@@ -40,6 +40,10 @@ public class YoutubeJsInterface extends FermataJsInterface {
 	 * of the page): see YoutubeWebView#requestFullScreen().
 	 */
 	public static final int JS_FULLSCREEN_TAP = JS_LAST + 16;
+	/** The page's fullscreen was refused, or never came: the app makes its own (data = why). */
+	public static final int JS_FULLSCREEN_REFUSED = JS_LAST + 17;
+	/** See {@code youtube_fill.js}: the page stretched over the screen has had no video for a while. */
+	public static final int JS_FILL_LOST = JS_LAST + 18;
 	private final YoutubeMediaEngine engine;
 	private Promise<String> result;
 
@@ -124,6 +128,12 @@ public class YoutubeJsInterface extends FermataJsInterface {
 				break;
 			case JS_FULLSCREEN_TAP:
 				if (getWebView() instanceof YoutubeWebView w) w.tapForFullScreen(data);
+				break;
+			case JS_FULLSCREEN_REFUSED:
+				if (getWebView() instanceof YoutubeWebView w) w.fullScreenRefused(data);
+				break;
+			case JS_FILL_LOST:
+				if (getWebView() instanceof YoutubeWebView w) w.fillLost();
 				break;
 			case JS_VIDEO_QUEUE:
 				Log.d("Video queued from the page's menu: ", data);

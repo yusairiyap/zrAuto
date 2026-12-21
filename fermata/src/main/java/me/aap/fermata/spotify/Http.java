@@ -44,9 +44,11 @@ public final class Http {
 		return request(url, formBody, "application/x-www-form-urlencoded", headers);
 	}
 
+	/** The connection goes back to the pool once its answer is read, so the next request to the same host skips the handshakes. */
 	private static Response request(String url, @Nullable String body, @Nullable String bodyType,
 																	@Nullable Map<String, String> headers) throws IOException {
 		HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+		boolean done = false;
 
 		try {
 			c.setConnectTimeout(TIMEOUT);
@@ -74,10 +76,11 @@ public final class Http {
 			int code = c.getResponseCode();
 			InputStream in = (code >= 400) ? c.getErrorStream() : c.getInputStream();
 			String text = (in == null) ? "" : readAll(in);
+			done = true;
 			return new Response(code, c.getURL().toString(), text,
 					c.getHeaderFieldInt("Retry-After", 0));
 		} finally {
-			c.disconnect();
+			if (!done) c.disconnect();
 		}
 	}
 
