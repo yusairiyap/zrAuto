@@ -172,7 +172,7 @@ public class FermataChromeClient extends WebChromeClient {
 	}
 
 	/** Fullscreen was asked for and hasn't come yet. */
-	protected boolean isFullScreenRequested() {
+	public boolean isFullScreenRequested() {
 		return fullScreenReq != null;
 	}
 
