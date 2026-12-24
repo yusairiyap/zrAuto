@@ -33,7 +33,7 @@
     <string name="power_minutes">%1$d min</string>
     <string name="power_session">This session</string>
     <string name="power_session_since">Since %1$s · %2$s drawn</string>
-    <string name="power_session_hint">Below zero the phone is drawing from the battery, above it the battery is charging.</string>
+    <string name="power_session_hint">Below zero: using the battery. Above zero: charging.</string>
     <string name="power_reset_session">Reset</string>
     <string name="power_reset_session_done">Session min and max reset</string>
     <string name="power_min">Min</string>
@@ -85,34 +85,34 @@
 
     <!-- Settings -->
     <string name="power_pref_log_interval">Background reading</string>
-    <string name="power_pref_log_interval_sub">How often the battery is read for the history while this tab is not open: %s</string>
+    <string name="power_pref_log_interval_sub">How often to read the battery in the background: %s</string>
     <string name="power_log_15">Every 15 seconds</string>
     <string name="power_log_30">Every 30 seconds</string>
     <string name="power_log_60">Every minute</string>
     <string name="power_pref_units">Current unit</string>
-    <string name="power_pref_units_sub">What the phone reports the current in. Automatic is right for nearly every phone: %s</string>
+    <string name="power_pref_units_sub">The unit the phone reports. Automatic is usually right: %s</string>
     <string name="power_units_auto">Automatic</string>
     <string name="power_units_micro">Microamperes (µA)</string>
     <string name="power_units_milli">Milliamperes (mA)</string>
     <string name="power_pref_sign">Charging reads</string>
-    <string name="power_pref_sign_sub">A few phones report charging as negative. Automatic works it out from the battery status: %s</string>
+    <string name="power_pref_sign_sub">Change this if charging shows as negative: %s</string>
     <string name="power_sign_auto">Automatic</string>
     <string name="power_sign_normal">Positive</string>
     <string name="power_sign_inverted">Negative</string>
     <string name="power_pref_reset_session">Reset session min and max</string>
-    <string name="power_pref_reset_session_sub">Starts the lowest, highest and average readings of this session over</string>
+    <string name="power_pref_reset_session_sub">Restart this session\'s lowest, highest and average</string>
     <string name="power_pref_reset_history">Reset power history</string>
-    <string name="power_pref_reset_history_sub">Forgets the hourly and daily record shown on the Power tab</string>
+    <string name="power_pref_reset_history_sub">Delete the hourly and daily history</string>
     <string name="power_reset_history_question">Forget everything the Power tab has recorded?</string>
     <string name="power_reset_history_done">Power history cleared</string>
     <string name="power_pref_saver_auto_level">Start power saver at battery level</string>
     <string name="power_pref_saver_auto_level_sub">When unplugged and at or below this level. 0 never</string>
     <string name="power_pref_saver_car">Start when Android Auto connects</string>
-    <string name="power_pref_saver_car_sub">The phone usually works harder, and its screen is not looked at</string>
+    <string name="power_pref_saver_car_sub">Turn on power saver while Android Auto is connected</string>
     <string name="power_pref_saver_system">Follow Android\'s Battery Saver</string>
     <string name="power_pref_saver_system_sub">Power saver is on whenever the system\'s own is</string>
     <string name="power_pref_saver_brightness">Phone screen brightness cap (%)</string>
-    <string name="power_pref_saver_brightness_sub">The most the app\'s window is bright while power saver is on</string>
+    <string name="power_pref_saver_brightness_sub">Highest screen brightness in power saver</string>
     <string name="power_pref_saver_car_screen">Phone screen at its lowest in the car</string>
     <string name="power_pref_saver_car_screen_sub">While Android Auto is connected and power saver is on</string>
     <string name="power_pref_saver_refresh">Hold the screen to 60 Hz</string>
@@ -121,7 +121,7 @@
     <string name="power_pref_saver_downloads_sub">They carry on when power saver ends</string>
     <string name="info_item_power">Power</string>
     <string name="info_overlay_show_power">Show power draw</string>
-    <string name="power_overlay_sub">The battery current, live, in the Info Overlay; its position is set under Interface > Info overlay</string>
+    <string name="power_overlay_sub">Show the live battery current in the info overlay</string>
     <string name="info_overlay_show_power_icon">Show the power icon</string>
     <string name="power_overlay_text">%1$s mA</string>
 
@@ -130,7 +130,7 @@
     <string name="power_addon_off">Switch on Power usage under Settings > Addons first</string>
 
     <!-- The Power settings page (PowerSettingsFragment) -->
-    <string name="power_settings_hint">Power saver and the power readings are set here, each in its own part.</string>
+    <string name="power_settings_hint">Set up power saver and the battery readings.</string>
     <string name="power_settings_tab_saver">Power saver</string>
     <string name="power_settings_tab_usage">Power usage</string>
     <string name="power_settings_reset">Reset power settings</string>
@@ -139,7 +139,7 @@
     <string name="power_section_does">What it does</string>
     <string name="power_section_battery">Battery</string>
     <string name="power_set_capacity">Battery size</string>
-    <string name="power_set_capacity_sub">The size on the battery\'s label, so the time to full or flat and the light, moderate and heavy colours fit it. Tap to type it.</string>
+    <string name="power_set_capacity_sub">Your battery\'s size, for better time estimates. Tap to type it.</string>
     <string name="power_capacity_value">%1$d mAh</string>
     <string name="power_capacity_auto_about">Auto, about %1$d mAh</string>
     <string name="power_capacity_auto">Auto</string>
@@ -152,7 +152,7 @@
     <string name="power_set_level_sub">When unplugged and at or below this level</string>
     <string name="power_set_off">Off</string>
     <string name="power_set_car">When Android Auto connects</string>
-    <string name="power_set_car_sub">The phone usually works harder in the car, and its screen is not looked at</string>
+    <string name="power_set_car_sub">Turn on power saver while Android Auto is connected</string>
     <string name="power_set_system">With Android\'s Battery Saver</string>
     <string name="power_set_system_sub">Power saver is on whenever the system\'s own is</string>
     <string name="power_set_dim">Lower the screen brightness</string>
@@ -160,7 +160,7 @@
     <string name="power_set_brightness">Brightness while saving</string>
     <string name="power_set_brightness_sub">The most the phone\'s screen is bright</string>
     <string name="power_set_car_screen">Darkest screen in the car</string>
-    <string name="power_set_car_screen_sub">While Android Auto is connected, whatever the brightness above</string>
+    <string name="power_set_car_screen_sub">While Android Auto is connected</string>
     <string name="power_set_refresh">Hold the screen to 60 Hz</string>
     <string name="power_set_refresh_sub">Instead of 90 or 120 Hz</string>
     <string name="power_set_downloads">Pause downloads</string>
@@ -168,7 +168,7 @@
     <string name="power_set_live">Live reading</string>
     <string name="power_set_live_sub">How often the Power tab and the info overlay refresh</string>
     <string name="power_set_background">Background reading</string>
-    <string name="power_set_background_sub">How often the history is read while nothing shows the live figure</string>
+    <string name="power_set_background_sub">How often to read the battery in the background</string>
     <string name="power_live_500">0.5 s</string>
     <string name="power_live_1000">1 s</string>
     <string name="power_live_2000">2 s</string>
@@ -177,17 +177,17 @@
     <string name="power_bg_30">30 s</string>
     <string name="power_bg_60">1 min</string>
     <string name="power_set_units">Current unit</string>
-    <string name="power_set_units_sub">What the phone reports the current in; automatic is right for nearly every phone</string>
+    <string name="power_set_units_sub">The unit the phone reports. Automatic is usually right</string>
     <string name="power_unit_auto">Automatic</string>
     <string name="power_unit_micro">µA</string>
     <string name="power_unit_milli">mA</string>
     <string name="power_set_sign">Charging reads</string>
-    <string name="power_set_sign_sub">A few phones report charging as negative; automatic works it out</string>
+    <string name="power_set_sign_sub">Change this if charging shows as negative</string>
     <string name="power_sign_auto_short">Automatic</string>
     <string name="power_sign_pos">Positive</string>
     <string name="power_sign_neg">Negative</string>
     <string name="power_set_overlay">Show the power draw in the info overlay</string>
-    <string name="power_set_overlay_sub">Its position, order and icon are set under Interface > Info overlay</string>
+    <string name="power_set_overlay_sub">Set its position and icon</string>
     <string name="power_set_reset_session">Reset session min and max</string>
     <string name="power_set_reset_session_sub">Starts the lowest, highest and average readings over</string>
     <string name="power_set_reset_history">Reset power history</string>
