@@ -410,6 +410,16 @@ the clock is under 2 s, the ad flag is set, or the clock is within 3 s of the le
 nothing that ends or repeats after this one) and `ExoPlayerEngine#setNext` puts it in the same player's list. The change is `onEngineMovedOn`: no fade, no new player.
 Streamed YouTube can't be gapless (the page has one player): the fades and the silent warm-up are left out between two songs in music mode, no more.
 
+**Gapless, second round** (the user still heard a slight pause between different local songs). Three causes, each reproduced in `DifferentSongsTest`:
+- Local files play with Android's own player as installed (`MediaPrefs.AUDIO_ENGINE` = `MEDIA_ENG_MP`), which can't join: the switch did nothing for them. With
+  gapless on `MediaEngineManager#getAudioEngine` gives ExoPlayer instead (VLC, if chosen, stays, and is not joined). Always ask that method, not the pref, which engine a file gets.
+- Another sample rate or channel count made ExoPlayer play the song out and open a new sound output. `JoinAudioProcessor` (first in the chain) keeps a run of joined
+  songs in the format of its first one (at least 44.1 kHz, stereo) and converts only the songs that differ; equal ones pass sample for sample.
+- Silence at the ends (encoder padding, mastering): below -60 dB, up to 2 s at the end and 1 s at the start are left out, only where two songs join. The player's clock
+  does not know what was left out at the start, `ExoPlayerEngine#pos` adds it (lyrics would be late otherwise).
+`StageAudioProcessor` keeps its filters going through a join and switches the YouTube equalizer per song there, so downloaded and local songs join too.
+`ENGINE songs joined` and `ENGINE songs not joined | why=` say what happened to each pair. Next pressed by hand still fades, on purpose.
+
 **Load the next song ahead** (`YoutubeAddon.YT_PRELOAD_NEXT`, YouTube settings, experimental, off): 15 s into a song the page's player is asked for the queue's next
 video (`preloadVideoById`, internal to YouTube's player; "unsupported" is logged if it goes away). Also near the end of a downloaded song followed by a streamed one.
 

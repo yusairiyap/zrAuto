@@ -31,7 +31,7 @@ public class Speaker extends ShadowAudioTrack {
 	@Override
 	protected synchronized int native_write_native_bytes(ByteBuffer b, int pos, int size, int fmt, boolean blocking) {
 		// Full: it takes what it has room for, as the real one does.
-		size = (int) Math.min(size, (BUFFER_MS * Rig.RATE / 1000 - (written() - position())) * 4);
+		size = (int) Math.min(size, (BUFFER_MS * track.getSampleRate() / 1000 - (written() - position())) * frame());
 		if (size <= 0) return 0;
 		ByteBuffer d = b.duplicate();
 		byte[] a = new byte[size];
@@ -44,13 +44,17 @@ public class Speaker extends ShadowAudioTrack {
 	}
 
 	private synchronized long written() {
-		return data.size() / 4;
+		return data.size() / frame();
+	}
+
+	private int frame() {
+		return 2 * track.getChannelCount();
 	}
 
 	synchronized long position() {
 		if (!playing) return playedFrames;
 		long now = SystemClock.uptimeMillis();
-		playedFrames = Math.min(written(), playedFrames + (now - since) * Rig.RATE / 1000);
+		playedFrames = Math.min(written(), playedFrames + (now - since) * track.getSampleRate() / 1000);
 		since = now;
 		return playedFrames;
 	}
@@ -62,7 +66,15 @@ public class Speaker extends ShadowAudioTrack {
 
 	/** Something comes out of it now, and how loud (0 to 1). */
 	synchronized float loudness() {
-		return (playing && (position() < written())) ? volume : 0f;
+		long at = position();
+		if (!playing || (at >= written())) return 0f;
+		// The loudest in the 10 ms from here, against the tests' own tone.
+		byte[] d = data.toByteArray();
+		int peak = 0;
+		for (int i = (int) at * frame(), end = Math.min(d.length - 1, i + track.getSampleRate() / 100 * frame()); i < end; i += 2) {
+			peak = Math.max(peak, Math.abs((short) ((d[i] & 0xFF) | (d[i + 1] << 8))));
+		}
+		return volume * Math.min(1f, peak / 19000f);
 	}
 
 	@Implementation

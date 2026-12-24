@@ -1176,7 +1176,7 @@
     <string name="prev_restarts">Previous starts the song over first</string>
     <string name="prev_restarts_sub">Car controls, media buttons and the Previous button on screen go to the start of the song once it has played for 3 seconds. Press again for the previous song. Off: always the previous song</string>
     <string name="gapless_playback">Gapless playback (experimental)</string>
-    <string name="gapless_playback_sub">Songs you listen to run into each other, like the tracks of an album. Downloaded and local songs (played by ExoPlayer) are joined with no pause; streamed YouTube songs change without the fade between them, with only the time YouTube needs to start the next one</string>
+    <string name="gapless_playback_sub">Songs you listen to run into each other, like the tracks of an album. Downloaded and local songs are joined with no pause, and the silence at their ends is left out; ExoPlayer plays them then, unless VLC is chosen. Streamed YouTube songs change without the fade between them, with only the time YouTube needs to start the next one</string>
     <string name="play_mode_video">Video</string>
     <string name="play_mode_music">Music</string>
     <string name="play_as_video">Play as video</string>

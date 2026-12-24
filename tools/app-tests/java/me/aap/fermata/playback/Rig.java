@@ -58,8 +58,7 @@ final class Rig {
 	/** One continuous tone cut into {@code n} files of {@code ms}, as the tracks of a live album are. */
 	List<PlayableItem> album(int n, int ms) {
 		files(n, ms);
-		BrowsableItem folder = (BrowsableItem) get(((me.aap.fermata.media.lib.MediaLib.Folders) lib.getFolders()).addItem(Uri.fromFile(dir)));
-		return get(folder.getPlayableChildren(false));
+		return folder();
 	}
 
 	/** Its files: track1.wav, track2.wav ... in {@link #dir}. */
@@ -80,6 +79,31 @@ final class Rig {
 		} catch (IOException ex) {
 			throw new AssertionError(ex);
 		}
+	}
+
+	/** track{@code n}.wav: a tone with silence before and after it, as an MP3 or a YouTube download has once decoded. */
+	void song(int n, int rate, int ch, int ms, int quietHead, int quietTail) {
+		int frames = (int) ((long) rate * ms / 1000), head = rate * quietHead / 1000, tail = rate * quietTail / 1000;
+		ByteBuffer b = ByteBuffer.allocate(44 + frames * 2 * ch).order(ByteOrder.LITTLE_ENDIAN);
+		b.put("RIFF".getBytes()).putInt(36 + frames * 2 * ch).put("WAVEfmt ".getBytes()).putInt(16).putShort((short) 1)
+				.putShort((short) ch).putInt(rate).putInt(rate * 2 * ch).putShort((short) (2 * ch)).putShort((short) 16)
+				.put("data".getBytes()).putInt(frames * 2 * ch);
+		for (int i = 0; i < frames; i++) {
+			// Not a digital zero: what an encoder leaves.
+			short v = ((i < head) || (i >= frames - tail)) ? (short) (i % 7 - 3) : (short) (20000 * Math.sin(i * 2 * Math.PI * 440 / rate));
+			for (int c = 0; c < ch; c++) b.putShort(v);
+		}
+		try {
+			Files.write(new File(dir, "track" + n + ".wav").toPath(), b.array());
+		} catch (IOException ex) {
+			throw new AssertionError(ex);
+		}
+	}
+
+	/** The files in {@link #dir}, as a folder of the library. */
+	List<PlayableItem> folder() {
+		BrowsableItem folder = (BrowsableItem) get(((me.aap.fermata.media.lib.MediaLib.Folders) lib.getFolders()).addItem(Uri.fromFile(dir)));
+		return get(folder.getPlayableChildren(false));
 	}
 
 	static short sample(long frame) {

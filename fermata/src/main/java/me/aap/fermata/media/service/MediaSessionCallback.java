@@ -1488,7 +1488,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	public void onEngineNearEnd(MediaEngine engine, long left) {
 		if ((engine != getEngine()) || !isPlaying()) return;
 		PlayableItem next = nextAhead(engine);
-		boolean join = (next != null) && canJoin(engine, engine.getSource(), next);
+		boolean join = canJoin(engine, engine.getSource(), next);
 		// Asked again each time, so a queue, Repeat or sleep timer changed meanwhile is followed. Not begun in the last
 		// moments, when the player may be done with this track already.
 		if (!join) engine.setNext(null);
@@ -1520,19 +1520,38 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		return src.isDoneNotFailed() ? next : null;
 	}
 
-	/** Whether {@code next} can follow {@code cur} in the same player without a gap: two files heard, not watched, set up alike. */
-	private boolean canJoin(MediaEngine engine, PlayableItem cur, PlayableItem next) {
-		if (!lib.getPrefs().getGaplessPref() || !engine.supportsNext() || hasCustomEngineProvider()) return false;
-		if (!isJoinable(cur) || !isJoinable(next) || (next.getParent() != cur.getParent())) return false;
+	/** Why {@code next} can't follow {@code cur} in the same player without a gap; null if it can: two files heard, not watched, set up alike. */
+	@Nullable
+	private String whyNotJoined(MediaEngine engine, PlayableItem cur, @Nullable PlayableItem next) {
+		if (!engine.supportsNext()) return "the player can't: " + engine.getClass().getSimpleName();
+		if (hasCustomEngineProvider()) return "cast";
+		if (next == null) return "no next song known";
+		if (!isJoinable(cur)) return "not a sound file: " + cur;
+		if (!isJoinable(next)) return "not a sound file: " + next;
+		if (next.getParent() != cur.getParent()) return "another folder";
 		boolean track = cur instanceof MusicTrackItem;
-		if (track != (next instanceof MusicTrackItem)) return false;
-		// The YouTube equalizer applies to downloaded songs only.
-		boolean dl = YtOffline.isDownloadedYoutube(next);
-		if (dl != YtOffline.isDownloadedYoutube(cur)) return false;
-		if (!dl && (next.getPrefs().getAudioEnginePref() != engine.getId())) return false;
+		if (track != (next instanceof MusicTrackItem)) return "another kind of item";
+		if (!YtOffline.isDownloadedYoutube(next) && (getEngineManager().getAudioEngine(next) != engine.getId())) return "another player is set for it";
 		if (!track && (cur.getPrefs().getBooleanPref(me.aap.fermata.addon.SubGenAddon.ENABLED) ||
-				next.getPrefs().getBooleanPref(me.aap.fermata.addon.SubGenAddon.ENABLED))) return false;
-		return ((next == cur) || (lib.getLastPlayedPosition(next) <= 0)) && (getSpeed(cur) == getSpeed(next));
+				next.getPrefs().getBooleanPref(me.aap.fermata.addon.SubGenAddon.ENABLED))) return "subtitles are generated";
+		if ((next != cur) && (lib.getLastPlayedPosition(next) > 0)) return "it goes on from where it was left";
+		return (getSpeed(cur) == getSpeed(next)) ? null : "another speed";
+	}
+
+	// What was last said about two songs that are not joined.
+	@Nullable
+	private String notJoinedLogged;
+
+	private boolean canJoin(MediaEngine engine, PlayableItem cur, @Nullable PlayableItem next) {
+		if (!lib.getPrefs().getGaplessPref()) return false;
+		String why = whyNotJoined(engine, cur, next);
+		if (why == null) return true;
+		String said = cur + "/" + next + "/" + why;
+		if (!said.equals(notJoinedLogged)) {
+			notJoinedLogged = said;
+			DiagnosticLog.log(LogCat.ENGINE, "songs not joined", "item=" + cur, "next=" + next, "why=" + why);
+		}
+		return false;
 	}
 
 	private static boolean isJoinable(PlayableItem i) {

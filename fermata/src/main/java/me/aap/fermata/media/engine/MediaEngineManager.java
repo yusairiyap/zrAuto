@@ -97,6 +97,16 @@ public class MediaEngineManager implements PreferenceStore.Listener {
 		return isExoPlayerSupported() || isVlcPlayerSupported();
 	}
 
+	/**
+	 * The engine that plays the sound of {@code i}. Gapless playback needs ExoPlayer: Android's own player, the default, can't
+	 * join two songs, so with the switch on ExoPlayer takes its place for files. VLC, if chosen, stays.
+	 */
+	public int getAudioEngine(PlayableItem i) {
+		int id = i.getPrefs().getAudioEnginePref();
+		return ((id == MEDIA_ENG_MP) && (exoPlayer != null) && lib.getPrefs().getGaplessPref() && !i.isStream() && !i.isNetResource()) ?
+				MEDIA_ENG_EXO : id;
+	}
+
 	public MediaEngine createEngine(MediaEngine current, PlayableItem i, Listener listener) {
 		var newEng = i.getMediaEngine(current, listener);
 		if (newEng != null) {
@@ -119,7 +129,7 @@ public class MediaEngineManager implements PreferenceStore.Listener {
 		if (pref.getBooleanPref(SubGenAddon.ENABLED) && isExoPlayerSupported()) {
 			id = MEDIA_ENG_EXO;
 		} else {
-			id = i.isVideo() ? pref.getVideoEnginePref() : pref.getAudioEnginePref();
+			id = i.isVideo() ? pref.getVideoEnginePref() : getAudioEngine(i);
 		}
 
 		if (current != null) {

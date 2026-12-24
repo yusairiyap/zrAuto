@@ -191,6 +191,22 @@ public class YoutubeAndOfflineTest extends QueueTest {
 		assertEquals(r.loudness(begin), 0, r.longestSilence(begin, 0.5f));
 	}
 
+	@Test
+	public void aDownloadedSongJoinsALocalOne() {
+		r.gapless(true);
+		PlayableItem dl = song(1);
+		PlayableItem local = r.folder().get(0);
+		t = r.queue(List.of(dl, local, song(1)));
+		assertTrue(t.get(0).isDownloaded() && !t.get(1).isDownloaded() && t.get(2).isDownloaded());
+		r.cb.playItem(t.get(0), 0);
+		r.until("the first song", 60_000, () -> r.cb.isPlaying());
+		long begin = SystemClock.uptimeMillis() + 1000;
+		untilSong(1);
+		untilSong(2);
+		r.run(2000);
+		assertEquals(r.loudness(begin), 0, r.longestSilence(begin, 0.5f));
+	}
+
 	/** A streamed video asked for while a file plays, and YouTube's page never gets to play it. */
 	private void handOverThatNeverStarts(Runnable ask) {
 		List<PlayableItem> handed = new ArrayList<>();

@@ -103,6 +103,9 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 	private final Timeline.Period period = new Timeline.Period();
 	private final PendingLoadAudioProcessor audioProc = new PendingLoadAudioProcessor(accessor);
 	private final StageAudioProcessor stageProc = new StageAudioProcessor();
+	private final JoinAudioProcessor joinProc = new JoinAudioProcessor();
+	// What was left out at the start of the song playing, which joined the one before (see JoinAudioProcessor).
+	private long headMs;
 	private final ExoPlayer player;
 	@Nullable
 	private AudioEffects audioEffects;
@@ -139,7 +142,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 								.setPcmBufferMultiplicationFactor(16)
 								.setOffloadBufferDurationUs(120_000_000).build())
 						.setAudioProcessorChain(
-								new DefaultAudioSink.DefaultAudioProcessorChain(audioProc, stageProc)).build();
+								new DefaultAudioSink.DefaultAudioProcessorChain(joinProc, audioProc, stageProc)).build();
 			}
 		}).setMediaSourceFactory(msFactory).setWakeMode(C.WAKE_MODE_LOCAL).build();
 		player.addListener(this);
@@ -187,6 +190,8 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		}
 		this.source = source;
 		ahead = null; // setMediaItem() below clears the player's list.
+		headMs = 0;
+		joinProc.start(!source.isVideo() && !source.isStream() && source.getLib().getPrefs().getGaplessPref());
 		// A Music tab track never shows subtitles (its tab does not, and its picture is off): generating
 		// them would only make its sound wait on the transcriptor.
 		boolean musicTrack = source instanceof me.aap.fermata.addon.music.MusicTrackItem;
@@ -195,7 +200,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 			DiagnosticLog.log(LogCat.ENGINE, "SubGen off for a Music tab track", "item=" + source);
 		}
 		// A downloaded YouTube video sounds as it does on YouTube: the page's equalizer applies.
-		stageProc.setFx(me.aap.fermata.ytdl.YtOffline.isDownloadedYoutube(source));
+		stageProc.start(me.aap.fermata.ytdl.YtOffline.isDownloadedYoutube(source));
 		accessor.sourceChanged(source);
 		// Keeps the CPU (and for a stream the network) awake while playing with the screen off.
 		player.setWakeMode(source.isNetResource() ? C.WAKE_MODE_NETWORK : C.WAKE_MODE_LOCAL);
@@ -263,6 +268,8 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		int i = player.getCurrentMediaItemIndex();
 		if (player.getMediaItemCount() > i + 1) player.removeMediaItems(i + 1, player.getMediaItemCount());
 		ahead = next;
+		stageProc.setNextFx((next == null) ? null : me.aap.fermata.ytdl.YtOffline.isDownloadedYoutube(next));
+		joinProc.setJoin(next != null);
 		DiagnosticLog.log(LogCat.ENGINE, "next track joined on", "next=" + next, "left=" + (player.getDuration() - player.getCurrentPosition()));
 		if (next != null) player.addMediaItem(MediaItem.fromUri(next.getLocation()));
 	}
@@ -279,6 +286,9 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		if ((next == null) || (from == null) || (reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)) return;
 		ahead = null;
 		source = next;
+		joinProc.setJoin(false);
+		headMs = joinProc.getHeadMs();
+		DiagnosticLog.log(LogCat.ENGINE, "songs joined", "item=" + next, "startTrimmed=" + headMs + "ms");
 		stallRetried = false;
 		stallNudged = false;
 		accessor.sourceChanged(next);
@@ -452,7 +462,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 				pos -= tl.getPeriod(player.getCurrentPeriodIndex(), period).getPositionInWindowMs();
 			}
 		}
-		return pos - source.getOffset();
+		return pos + headMs - source.getOffset();
 	}
 
 	protected long subSchedulerClock() {
@@ -467,6 +477,9 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 	public void setPosition(long position) {
 		if (source == null) return;
 		var pos = source.getOffset() + position;
+		headMs = 0;
+		joinProc.seeked();
+		stageProc.setFx(me.aap.fermata.ytdl.YtOffline.isDownloadedYoutube(source));
 		player.seekTo(pos);
 		// A seek is not a stall (a file with few key frames takes seconds to show the new position):
 		// what the watchdog was waiting on is dropped, and it watches on only well after the seek.
