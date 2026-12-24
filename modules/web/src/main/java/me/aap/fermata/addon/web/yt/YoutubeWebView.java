@@ -246,7 +246,12 @@ public class YoutubeWebView extends FermataWebView {
 	private String fadeConfigJs() {
 		return "if (window.FermataFade) window.FermataFade.configure({endingEvent: " + JS_VIDEO_ENDING +
 				", warmup: " + getAddon().startWarmup() + ", audioOnly: " + MusicPlayer.isYoutubeAudioMode() +
-				", gapless: " + isGapless() + "});";
+				", gapless: " + isGapless() + ", normalize: " + isNormalized() + "});";
+	}
+
+	/** Settings > Playback > "Same volume for all songs": the page's part of it is in youtube_fade.js (levelSong). */
+	private boolean isNormalized() {
+		return MainActivityDelegate.get(getContext()).getLib().getPrefs().getNormalizePref();
 	}
 
 	/** Settings > Playback > "Gapless playback": one song runs into the next, with no fade between them (youtube_fade.js). */
@@ -257,7 +262,7 @@ public class YoutubeWebView extends FermataWebView {
 	/** Music mode on or off: the page warms a new song up only while its video is not watched (youtube_fade.js startFade). */
 	void syncFadeAudioOnly() {
 		evaluateJavascript("if (window.FermataFade) window.FermataFade.configure({audioOnly: " +
-				MusicPlayer.isYoutubeAudioMode() + ", gapless: " + isGapless() + "});", null);
+				MusicPlayer.isYoutubeAudioMode() + ", gapless: " + isGapless() + ", normalize: " + isNormalized() + "});", null);
 	}
 
 	@Override

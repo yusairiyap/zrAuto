@@ -453,7 +453,7 @@ public interface MediaEngine extends Closeable {
 	}
 
 	/** See {@link Listener#onEngineNearEnd}. */
-	long NEAR_END_MS = 20_000L;
+	long NEAR_END_MS = 45_000L;
 
 	/** Whether the engine can play one track right after another without a gap, see {@link #setNext}. */
 	default boolean supportsNext() {

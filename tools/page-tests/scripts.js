@@ -119,7 +119,7 @@ function run(name, args = [], opts = {}) {
 /** Everything pageLoaded() injects that has to do with playback, in its order. */
 function pageScripts(opts = {}) {
   const fadeCfg = `window.FermataFade.configure(${JSON.stringify({endingEvent: EVENTS.JS_VIDEO_ENDING,
-    warmup: opts.warmup !== false, audioOnly: !!opts.audioOnly, gapless: !!opts.gapless})});`;
+    warmup: opts.warmup !== false, audioOnly: !!opts.audioOnly, gapless: !!opts.gapless, normalize: !!opts.normalize})});`;
   return [raw('youtube_fade.js') + '\n' + fadeCfg, run('attachListeners', [], opts), raw('youtube_equalizer.js'),
     run('hideAppPromoBanners', [], opts), run('attachAdObserver', [], opts), run('disableAutoplay', [], opts),
     run('disableVideoPreviews', [], opts)];

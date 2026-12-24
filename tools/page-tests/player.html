@@ -2,7 +2,7 @@
 <!-- A stand-in for YouTube's watch page: one player with the parts of its API the app uses, and the ways it was seen to misbehave
      (window.quirks), playing generated tones from the tests' own server. -->
 <html><head><title>Mock - YouTube</title></head><body>
-<div id="movie_player" class="html5-video-player"><video playsinline></video></div>
+<div id="movie_player" class="html5-video-player"><video playsinline crossorigin="anonymous"></video></div>
 <div id="feed"></div>
 <script>
   const MEDIA = '__MEDIA__';
@@ -25,6 +25,8 @@
       id = a; len = 0;
       setState(-1);
       v.src = url(a);
+      // YouTube turns a song louder than its reference down by itself (not with quirks.unleveled).
+      if (window.quirks.loudness && !window.quirks.unleveled) v.volume = Math.min(1, Math.pow(10, -(window.quirks.loudness[a] || 0) / 20));
       if (start) v.addEventListener('loadedmetadata', () => { v.currentTime = start; }, {once: true});
       const q = window.quirks.staysPaused;
       if (q) window.quirks.staysPaused = false;
@@ -33,6 +35,9 @@
     preloadVideoById(a, start) { window.calls.push(['preloadVideoById', a, start]); },
     getVideoData: () => ({video_id: id, title: 'Title ' + id, author: 'Channel ' + id}),
     getPlayerState: () => state,
+    getVolume: () => 100,
+    getPlayerResponse: () => ({videoDetails: {videoId: id},
+      playerConfig: {audioConfig: {loudnessDb: (window.quirks.loudness || {})[id]}}}),
     getDuration: () => window.quirks.length || v.duration || 0,
     getAvailableQualityLevels: () => ['hd720', 'large', 'tiny', 'auto'],
     getPlaybackQuality: () => 'large',

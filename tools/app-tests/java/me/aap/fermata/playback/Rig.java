@@ -83,6 +83,13 @@ final class Rig {
 
 	/** track{@code n}.wav: a tone with silence before and after it, as an MP3 or a YouTube download has once decoded. */
 	void song(int n, int rate, int ch, int ms, int quietHead, int quietTail) {
+		song(n, rate, ch, ms, quietHead, quietTail, 0);
+	}
+
+	/** One that dies away in its last {@code fade} ms (before the silence). */
+	void song(int n, int rate, int ch, int ms, int quietHead, int quietTail, int fade) {
+		// Each its own: two of the same would cancel each other out where they are mixed.
+		int tone = 440 + 170 * (n - 1);
 		int frames = (int) ((long) rate * ms / 1000), head = rate * quietHead / 1000, tail = rate * quietTail / 1000;
 		ByteBuffer b = ByteBuffer.allocate(44 + frames * 2 * ch).order(ByteOrder.LITTLE_ENDIAN);
 		b.put("RIFF".getBytes()).putInt(36 + frames * 2 * ch).put("WAVEfmt ".getBytes()).putInt(16).putShort((short) 1)
@@ -90,7 +97,8 @@ final class Rig {
 				.put("data".getBytes()).putInt(frames * 2 * ch);
 		for (int i = 0; i < frames; i++) {
 			// Not a digital zero: what an encoder leaves.
-			short v = ((i < head) || (i >= frames - tail)) ? (short) (i % 7 - 3) : (short) (20000 * Math.sin(i * 2 * Math.PI * 440 / rate));
+			short v = ((i < head) || (i >= frames - tail)) ? (short) (i % 7 - 3) : (short) (20000 * Math.sin(i * 2 * Math.PI * tone / rate) *
+					Math.min(1, (fade == 0) ? 1 : (frames - tail - i) * 1000. / rate / fade));
 			for (int c = 0; c < ch; c++) b.putShort(v);
 		}
 		try {
@@ -159,6 +167,13 @@ final class Rig {
 			if (since >= 0) longest = Math.max(longest, h[0] - since + 10);
 		}
 		return longest;
+	}
+
+	/** The loudness (0 to 1) heard {@code ms} ago, at its highest within 50 ms. */
+	float levelAgo(long ms) {
+		long at = SystemClock.uptimeMillis() - ms, max = 0;
+		for (long[] h : heard) if (Math.abs(h[0] - at) <= 25) max = Math.max(max, h[1]);
+		return max / 1000f;
 	}
 
 	/** Every change of the loudness since {@code from}, for a failed check. */

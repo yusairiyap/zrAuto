@@ -81,6 +81,60 @@ test('gapless leaves a video that is watched as it was', {audioOnly: false, gapl
   check(levelAt(await h.samples(), 8) < 0.15, 'the end was not faded');
 });
 
+// Songs 6 dB over YouTube's reference, at it, and 4 dB under it: what a file on the phone gets, Loudness.java gives by the same rule.
+const LOUDNESS = {aaaaaaaaaaa: 6, bbbbbbbbbbb: 0, ccccccccccc: -4};
+for (const unleveled of [false, true]) {
+  test('same volume: a loud song is turned down once, ' + (unleveled ? 'by the app if YouTube did not' : 'by YouTube'),
+    {audioOnly: true, normalize: true}, async (h) => {
+      await h.quirk({loudness: LOUDNESS, unleveled});
+      await h.load('aaaaaaaaaaa');
+      await h.until(`document.querySelector('video').currentTime > 1.5`);
+      await h.sleep(300);
+      const vol = () => h.js(`document.querySelector('video').volume`);
+      check(Math.abs(await vol() - 0.501) < 0.01, 'the loud song plays at ' + await vol());
+      check(biggestJump(afterStart(await h.samples()).filter((s) => s[3] && (s[1] > 0.6))).jump < 0.1, 'it jumps');
+      await h.quirk({unleveled: false});
+      await h.load('bbbbbbbbbbb');
+      await h.playingAt(1.5);
+      check(await vol() > 0.99, 'the next plays at ' + await vol());
+    });
+}
+test('same volume: what comes out with effects on, loud and quiet songs', {audioOnly: true, normalize: true}, async (h) => {
+  // The effects' last node also feeds a meter.
+  await h.js(`(() => {
+    const connect = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function(to, ...a) {
+      if (to === this.context.destination) {
+        const m = window.meter = this.context.createAnalyser();
+        m.fftSize = 8192;
+        connect.call(this, m);
+      }
+      return connect.call(this, to, ...a);
+    };
+    window.rms = () => {
+      const d = new Float32Array(8192);
+      window.meter.getFloatTimeDomainData(d);
+      return Math.sqrt(d.reduce((s, x) => s + x * x, 0) / d.length);
+    };
+  })()`);
+  await h.js(`FermataEqualizer.configure({bassEnabled: true, bassGain: 0.01})`);
+  await h.quirk({loudness: LOUDNESS});
+  const out = {};
+  for (const id of ['bbbbbbbbbbb', 'aaaaaaaaaaa', 'ccccccccccc']) {
+    await h.load(id);
+    await h.until(`document.querySelector('video').currentTime > 2.5`);
+    out[id] = await h.js('window.rms()');
+  }
+  const db = (id) => 20 * Math.log10(out[id] / out.bbbbbbbbbbb);
+  check(out.bbbbbbbbbbb > 0.1, 'nothing heard: ' + JSON.stringify(out));
+  check(Math.abs(db('aaaaaaaaaaa') + 6) < 0.5, 'the loud song is changed by ' + db('aaaaaaaaaaa'));
+  check(Math.abs(db('ccccccccccc') - 4) < 0.5, 'the quiet song is changed by ' + db('ccccccccccc'));
+  await h.js('FermataFade.configure({normalize: false})');
+  await h.sleep(600);
+  out.ccccccccccc = await h.js('window.rms()');
+  check(Math.abs(db('ccccccccccc')) < 0.5, 'switched off, it is still changed by ' + db('ccccccccccc'));
+});
+
 test('pause, play and skip fade', {audioOnly: true}, async (h) => {
   await h.load('aaaaaaaaaaa');
   await h.playingAt(1);

@@ -405,7 +405,7 @@ the clock is under 2 s, the ad flag is set, or the clock is within 3 s of the le
 - **Open issue 5, fixed**: a hand-over to YouTube whose page never starts. `watchHandOver` gives it `OfflineFallback.startMs()` (30 s by default), then the
   song that was faded out is heard again, the session says what is true and a top popup tells the user (`TRANSPORT hand-over never started`).
 
-**Gapless playback** (`MediaLibPrefs.GAPLESS`, Settings > Playback, experimental, off): `MediaEngineBase` reports `onEngineNearEnd` from 20 s before the end;
+**Gapless playback** (`MediaLibPrefs.GAPLESS`, Settings > Playback, experimental, off): `MediaEngineBase` reports `onEngineNearEnd` from 45 s before the end;
 `MediaSessionCallback#nextAhead/canJoin` decide each time whether the next item may be joined (both files on the phone, sound only, same engine, speed and effects,
 nothing that ends or repeats after this one) and `ExoPlayerEngine#setNext` puts it in the same player's list. The change is `onEngineMovedOn`: no fade, no new player.
 Streamed YouTube can't be gapless (the page has one player): the fades and the silent warm-up are left out between two songs in music mode, no more.
@@ -441,3 +441,23 @@ Car mode's own use of the key and key bindings still come first. Tested off the 
 - `xvfb-run -a node tools/page-tests/test.js [part of a name]`: the app's own page scripts, taken out of the Java source, in Chromium on a stand-in for YouTube's player.
 - They cannot show: YouTube's real page, a phone's sound output (open issue 6), Android Auto, how anything looks.
 - `tools/gw test` (the older unit tests): `SubtitlesTest.testScheduler` can wait for ever on a slow start, since it needs every 10 ms caption to be shown in time. Not caused by the app; run the others by name.
+
+### Crossfade and "Same volume for all songs" (Settings > Playback)
+
+- **Why a crossfade**: the Diagnostic log showed songs joined with next to nothing trimmed, and a gap was still heard: most songs die away.
+  `CROSSFADE` (seconds, 2, only with gapless playback, 0 is off) mixes the last seconds of such a song with the first of the next, in
+  `JoinAudioProcessor` (equal power). A song still loud in its last 50 ms (over about -32 dB) goes straight on, sample for sample: a live album.
+- **ExoPlayer ends the audio chain twice between two songs**, the second time with nothing in between (`flush, end, flush`). Everything held for
+  the next song has to survive that (`got`): at first the held end was dropped there, which was not a mix but a song cut off 2 s early, and a
+  test that only looked for a pause did not see it. `CrossfadeTest.theEndIsHeardUnderTheNextStart` looks for a drop of the level instead.
+- **The end is held back only once ExoPlayer has the next file open** (`ExoPlayerEngine#onTimelineChanged`, its window is no placeholder): with a
+  broken or slow file those seconds would be missing. The queue is looked at from 45 s before the end (`NEAR_END_MS`) for this.
+- **Same volume** (`NORMALIZE`, off by default): the reference is -14 LUFS, which YouTube's player levels to. Files: `Loudness` decodes each once in
+  the background (`LoudnessMeter`, BS.1770, within 0.1 dB of ffmpeg's ebur128), remembers it, and `JoinAudioProcessor` applies one gain for the
+  whole song (at most +6 dB, never over -1 dBFS); a song not measured yet starts at -5 dB and moves to its real gain in about a second.
+  Longer than 15 minutes: twelve parts of 15 s. ExoPlayer is used for it instead of Android's player; VLC is not levelled, nor is sound with more than two channels.
+- Streamed: YouTube turns loud videos down itself (`video.volume`) but never raises quiet ones. `levelSong` in `youtube_fade.js` reads the video's
+  `loudnessDb`, corrects the volume if the player did not, and raises a quiet song (up to 6 dB) **only when the page's effects are on**, as an element's
+  volume can't go over 1 and Web Audio only for this would bring back the choppy starts. Log: `level: loudness=.. want=.. boost=..`.
+- Streamed songs can't be crossfaded: the page has one player.
+- Not covered by the tests: decoding with the phone's own codecs (`Loudness#decode`); look for `loudness measured` / `loudness not measured`.

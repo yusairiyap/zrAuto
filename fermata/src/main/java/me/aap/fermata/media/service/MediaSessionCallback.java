@@ -1493,6 +1493,10 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		// moments, when the player may be done with this track already.
 		if (!join) engine.setNext(null);
 		else if (left > 2500) engine.setNext(next);
+		// Measured now, so that it starts at its right volume whether it is joined or not.
+		if ((next != null) && lib.getPrefs().getNormalizePref() && (!next.isVideo() || YtOffline.isDownloadedYoutube(next))) {
+			me.aap.fermata.media.engine.loudness.Loudness.get().prefetch(next);
+		}
 		// A streamed song after one from the phone: YouTube's page gets it ready (when its setting says so).
 		String id = ((next instanceof MusicTrackItem t) && !t.isDownloaded()) ? t.getVideoId() : null;
 		if ((id == null) || id.equals(preloadedId)) return;

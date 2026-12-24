@@ -689,6 +689,20 @@ public class SettingsFragment extends MainActivityFragment
 			o.title = R.string.gapless_playback;
 			o.subtitle = R.string.gapless_playback_sub;
 		});
+		sub1.addIntPref(o -> {
+			o.store = mediaPrefs;
+			o.pref = MediaLibPrefs.CROSSFADE;
+			o.title = R.string.crossfade;
+			o.subtitle = R.string.crossfade_sub;
+			o.seekMax = 12;
+			o.visibility = PrefCondition.create(mediaPrefs, MediaLibPrefs.GAPLESS);
+		});
+		sub1.addBooleanPref(o -> {
+			o.store = mediaPrefs;
+			o.pref = MediaLibPrefs.NORMALIZE;
+			o.title = R.string.normalize_volume;
+			o.subtitle = R.string.normalize_volume_sub;
+		});
 
 		sub1 = set.subSet(o -> {
 			o.title = R.string.playback_control;

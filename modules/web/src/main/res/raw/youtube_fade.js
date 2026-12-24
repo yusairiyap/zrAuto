@@ -52,7 +52,7 @@
   // happens while the song is still silent. The cost: each song is heard about WARM_S later.
   // gapless: a song listened to (not watched) runs into the next one: no fade out at its end, and the next starts at once,
   // with no warm-up and no fade in. Skips and pauses fade as ever.
-  const cfg = {endingEvent: 0, warmup: true, audioOnly: false, gapless: false};
+  const cfg = {endingEvent: 0, warmup: true, audioOnly: false, gapless: false, normalize: false};
   // When a song was last heard in its last moments, for the start of the one after it.
   let gaplessEndAt = 0;
   const GAPLESS_START_MS = 10000;
@@ -147,9 +147,56 @@
       (Math.abs(v.volume - s.applied) > 0.002);
   }
 
+  // "Same volume for all songs" (cfg.normalize). YouTube's player turns a song that is louder than its reference (-14 LUFS)
+  // down by itself, through the element's volume, and leaves a quieter one as it is. Files on the phone are brought to the same
+  // reference (Loudness.java). Here it is made sure of: the video's own loudness, as YouTube's player got it, says what the
+  // volume has to be; a player that did not apply it is corrected, and a quiet song is raised where the sound goes through the
+  // equalizer (an element's volume can't go over 1). Called often, does its work once per video.
+  const MAX_BOOST_DB = 6;
+  const leveled = {id: null, want: 0, tries: 0};
+  function levelSong(v) {
+    if (!cfg.normalize || isAd()) return;
+    try {
+      const p = document.querySelector('#movie_player') || document.querySelector('.html5-video-player');
+      if (!p || !p.contains(v) || !p.getVideoData || !p.getPlayerResponse) return;
+      const id = p.getVideoData().video_id;
+      if (!id) return;
+      if (leveled.id !== id) {
+        const r = p.getPlayerResponse();
+        if (!r || !r.videoDetails || (r.videoDetails.videoId !== id)) return;
+        const a = (r.playerConfig && r.playerConfig.audioConfig) || {};
+        const db = (typeof a.loudnessDb === 'number') ? a.loudnessDb : null;
+        const user = (typeof p.getVolume === 'function') ? Math.min(1, Math.max(0.01, p.getVolume() / 100)) : 1;
+        leveled.id = id;
+        leveled.tries = 0;
+        leveled.want = (db === null) ? 0 : user * Math.min(1, Math.pow(10, -db / 20));
+        leveled.boost = (db === null) ? 1 : Math.pow(10, Math.min(MAX_BOOST_DB, Math.max(0, -db)) / 20);
+        trace('level: loudness=' + ((db === null) ? '?' : db.toFixed(1)) + 'dB want=' + leveled.want.toFixed(2) +
+          ' boost=' + leveled.boost.toFixed(2) + ' vol=' + v.volume.toFixed(2));
+      }
+      const eq = window.FermataEqualizer;
+      if (eq && eq.setLevel) eq.setLevel(v, leveled.boost);
+      if (!leveled.want || (leveled.tries >= 5)) return;
+      const s = state(v);
+      const held = (s.level < 1) && !gainParam(v);
+      const now = held ? s.base : v.volume;
+      if (now <= leveled.want * 1.06) return;
+      leveled.tries++;
+      trace('level: ' + now.toFixed(2) + ' to ' + leveled.want.toFixed(2));
+      s.base = leveled.want;
+      if (held) applyElementLevel(v, s, s.level);
+      else v.volume = leveled.want;
+    } catch (err) { /* a player without these */ }
+  }
+
   function onVolumeChange(e) {
     const v = e.target;
     if (!v || (v.tagName !== 'VIDEO')) return;
+    followPlayerVolume(v);
+    levelSong(v);
+  }
+
+  function followPlayerVolume(v) {
     const s = state(v);
     if ((s.level >= 1) || gainParam(v) || !playerSetVolume(v, s)) return;
     s.base = v.volume;
@@ -443,6 +490,7 @@
     // A new video YouTube loaded into the same element may skip straight to 'playing' without a
     // fresh 'play' -- don't let the previous video's end fade keep it silent.
     if (s.ending && (remaining(v) > END_FADE_S)) s.ending = false;
+    levelSong(v);
     if (s.ending || s.pausing) return;
     const fresh = s.fresh;
     s.fresh = false;
@@ -480,6 +528,7 @@
     if (s.pausing) return;
     if (isAd()) ramp(v, 1, 0);
     else startFade(v);
+    levelSong(v);
   }
 
   function onPause(e) {
@@ -506,6 +555,7 @@
     const v = e.target;
     if (!v || (v.tagName !== 'VIDEO') || v.paused || isAd()) return;
     const s = state(v);
+    levelSong(v);
     if (s.step) s.step(); // the fade under way (a new video's warm-up included), when the page's timers lag
     if (s.ending || s.pausing) return;
     // Going again with no 'playing' to say so: never left at the low level.
@@ -545,7 +595,14 @@
 
   window.FermataFade = {
     configure(c) {
+      const was = cfg.normalize;
       Object.assign(cfg, c || {});
+      if (was && !cfg.normalize) {
+        // Back to what YouTube does by itself.
+        leveled.id = null;
+        const eq = window.FermataEqualizer;
+        if (eq && eq.setLevel) document.querySelectorAll('video').forEach((v) => eq.setLevel(v, 1));
+      }
     },
 
     // The next new video warms up as long as the first one of a fresh page (see WARM_FIRST_S).

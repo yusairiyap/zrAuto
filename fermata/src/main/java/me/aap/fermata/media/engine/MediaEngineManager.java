@@ -98,12 +98,13 @@ public class MediaEngineManager implements PreferenceStore.Listener {
 	}
 
 	/**
-	 * The engine that plays the sound of {@code i}. Gapless playback needs ExoPlayer: Android's own player, the default, can't
-	 * join two songs, so with the switch on ExoPlayer takes its place for files. VLC, if chosen, stays.
+	 * The engine that plays the sound of {@code i}. Gapless playback and "Same volume for all songs" need ExoPlayer: Android's own
+	 * player, the default, can do neither, so with one of them on ExoPlayer takes its place for files. VLC, if chosen, stays.
 	 */
 	public int getAudioEngine(PlayableItem i) {
 		int id = i.getPrefs().getAudioEnginePref();
-		return ((id == MEDIA_ENG_MP) && (exoPlayer != null) && lib.getPrefs().getGaplessPref() && !i.isStream() && !i.isNetResource()) ?
+		boolean needed = lib.getPrefs().getGaplessPref() || lib.getPrefs().getNormalizePref();
+		return (needed && (id == MEDIA_ENG_MP) && (exoPlayer != null) && !i.isStream() && !i.isNetResource()) ?
 				MEDIA_ENG_EXO : id;
 	}
 

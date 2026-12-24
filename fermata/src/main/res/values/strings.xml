@@ -1173,6 +1173,10 @@
     <string name="play_as_music">Play as music</string>
     <string name="music_queue_add">Add into queue</string>
     <string name="default_play_mode">First play after the app starts, as</string>
+    <string name="crossfade">Crossfade (seconds)</string>
+    <string name="crossfade_sub">With gapless playback, a downloaded or local song that dies away is mixed into the start of the next one. Songs that are loud to the end, like the tracks of a live album, still run straight on. 0: no crossfade</string>
+    <string name="normalize_volume">Same volume for all songs</string>
+    <string name="normalize_volume_sub">Local, downloaded and streamed YouTube songs play equally loud, at YouTube\'s own level: loud ones are turned down, quiet ones up. A song on the phone is measured once, the first time it plays; ExoPlayer plays them then, unless VLC is chosen. Takes effect with the next song</string>
     <string name="prev_restarts">Previous starts the song over first</string>
     <string name="prev_restarts_sub">Car controls, media buttons and the Previous button on screen go to the start of the song once it has played for 3 seconds. Press again for the previous song. Off: always the previous song</string>
     <string name="gapless_playback">Gapless playback (experimental)</string>
