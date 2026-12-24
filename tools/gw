@@ -1,0 +1,18 @@
+#!/bin/bash
+# Gradle with a short answer: only compile errors, failed tests and the result. The whole log is in build/gw.log.
+#   tools/gw compile   the app and the web module (YouTube) in Java, without the native modules
+#   tools/gw test      the unit tests
+#   tools/gw app-tests   tools/app-tests: the real playback code on the JVM (--tests "*Gapless*" for some of them)
+#   tools/gw <tasks>   anything else
+cd "$(dirname "$0")/.." || exit 1
+export ANDROID_HOME=${ANDROID_HOME:-/opt/android} NO_GS=true
+case "$1" in
+    compile) shift; set -- :web:compileAutoDebugJavaWithJavac "$@" ;;
+    app-tests) shift; set -- -I tools/app-tests/tests.init.gradle :fermata:testAutoDebugUnitTest "$@" ;;
+    test) shift; set -- :fermata:testAutoDebugUnitTest "$@" ;;
+esac
+mkdir -p build
+./gradlew -I tools/mirror.init.gradle --console=plain -PABI=arm64-v8a "$@" > build/gw.log 2>&1
+r=$?
+grep -a -E "error: |ERROR|FAILED|^BUILD|went wrong|tests completed" -A3 build/gw.log | sed "s#$PWD/##" | head -"${LINES_MAX:-60}"
+exit $r

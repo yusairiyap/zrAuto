@@ -452,6 +452,21 @@ public interface MediaEngine extends Closeable {
 		if (amgr != null) amgr.adjustStreamVolume(STREAM_MUSIC, ADJUST_UNMUTE, FLAG_SHOW_UI);
 	}
 
+	/** See {@link Listener#onEngineNearEnd}. */
+	long NEAR_END_MS = 20_000L;
+
+	/** Whether the engine can play one track right after another without a gap, see {@link #setNext}. */
+	default boolean supportsNext() {
+		return false;
+	}
+
+	/**
+	 * The track to go on with, with no gap, when the one playing ends (null: none, it ends as usual). Only a hint: what is
+	 * really playing is said by {@link Listener#onEngineMovedOn}, or {@link Listener#onEngineEnded} when it was not used.
+	 */
+	default void setNext(@Nullable PlayableItem next) {
+	}
+
 	interface Listener {
 		Listener DUMMY = new Listener() {};
 
@@ -460,6 +475,12 @@ public interface MediaEngine extends Closeable {
 		default void onEngineStarted(MediaEngine engine) {}
 
 		default void onEngineEnded(MediaEngine engine) {}
+
+		/** {@code engine}'s track has {@code left} ms to go: said about once a second over its last {@link #NEAR_END_MS}. */
+		default void onEngineNearEnd(MediaEngine engine, long left) {}
+
+		/** {@code engine} went from {@code from} straight on to the track {@link #setNext} gave it, without a gap. */
+		default void onEngineMovedOn(MediaEngine engine, PlayableItem from) {}
 
 		default void onEngineBuffering(MediaEngine engine, int percent) {}
 

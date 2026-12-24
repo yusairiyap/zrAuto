@@ -20,7 +20,7 @@ tested on a device) is in `docs/notes/`. **Before changing an area, read its not
 | `home.md` | Home tab and its widgets (all rounds), Home search/comments/stack manager, start-up quiet, welcome wizard, clean-install blank screen |
 | `glass-and-ui.md` | UI style (glass, real-time blur), hide cover, **Material 3 Expressive look** (Android Auto rim light), All in One, side panels, reorderable settings |
 | `ambience-sleep-power.md` | Ambience, Sleep and Power usage addons, lyrics page, power saver |
-| `youtube-playback.md` | YouTube engine and fullscreen, local-video pitfalls (SurfaceView etc.), captions/lyrics, comments, offline mode, downloads, PLAY log, **open issues list** |
+| `youtube-playback.md` | Playback tests (`tools/`), gapless, Go to channel, YouTube engine and fullscreen, local-video pitfalls (SurfaceView etc.), captions/lyrics, comments, offline mode, downloads, PLAY log, **open issues list** |
 | `share-transition-backup.md` | Share (Wi-Fi/hotspot, app sharing), Spotify import, transition screen, backup and restore |
 | `new-tab-addon.md` | Step by step: adding a nav-bar tab (addon), bars collapsing on scroll |
 
@@ -141,6 +141,9 @@ NDK, or emulator**, and generally without network access to Google's Maven/SDK m
   or hang on missing `ANDROID_SDK_ROOT`, missing NDK, or network-restricted dependency downloads.
 - Do **not** try to install the Android SDK or download it in this container to "make it work" —
   it's not a supported path for this environment.
+- **Exception, at the user's request: `tools/`.** Where dl.google.com is reachable, `tools/setup.sh` installs just the SDK for
+  `tools/gw compile` (Java only), `tools/gw app-tests` (playback on the JVM) and `tools/page-tests` (the YouTube page scripts in
+  Chromium). Run them after a change to playback; what each covers is at the end of `docs/notes/youtube-playback.md`.
 - Verify changes by **reading the code carefully** (types, imports, resource references, XML/Java
   syntax) instead of compiling. Cross-check callers/usages with Grep before assuming a change is safe.
 - The **real build/verification happens in GitHub Actions** after you push (see below) — that's the

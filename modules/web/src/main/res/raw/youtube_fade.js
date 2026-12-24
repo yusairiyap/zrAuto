@@ -34,6 +34,9 @@
   // setValueCurveAtTime() may not overlap any other automation event, including the hold itself.
   const CURVE_START_DELAY_S = 0.005;
   const END_FADE_S = 1.6;
+  // A song that ran out of data mid-way (or was seeked) comes back from START_LEVEL over this long instead of at full
+  // volume all at once: a click after the gap.
+  const STALL_FADE_MS = 300;
   // Videos shorter than this don't get the automatic end-of-video fade (it would eat most of
   // them), and neither do live streams (duration is Infinity).
   const MIN_END_FADE_DURATION_S = 8;
@@ -47,7 +50,12 @@
   // sound output starting: in the first half second the song's clock stalls ~100 ms and then jumps to catch up
   // (or just jumps ahead). A seek was never heard to stutter (the output is already running then), so the hiccup
   // happens while the song is still silent. The cost: each song is heard about WARM_S later.
-  const cfg = {endingEvent: 0, warmup: true, audioOnly: false};
+  // gapless: a song listened to (not watched) runs into the next one: no fade out at its end, and the next starts at once,
+  // with no warm-up and no fade in. Skips and pauses fade as ever.
+  const cfg = {endingEvent: 0, warmup: true, audioOnly: false, gapless: false};
+  // When a song was last heard in its last moments, for the start of the one after it.
+  let gaplessEndAt = 0;
+  const GAPLESS_START_MS = 10000;
   const WARM_S = 0.6;
   // The first song of a freshly loaded page (a YouTube song after a local one, the first after an app start) warms up longer:
   // there the sound output was still settling just after a 0.6 s warm-up (its reported latency changed between the
@@ -70,8 +78,8 @@
   function state(v) {
     let s = v.__fermataFade;
     if (!s) {
-      s = {timer: 0, doneTimer: 0, restoreTimer: 0, level: 1, base: 1, ending: false,
-        pausing: false, usedElement: false, applied: null, fresh: false};
+      s = {timer: 0, doneTimer: 0, restoreTimer: 0, step: null, starting: false, stalled: false, level: 1, base: 1,
+        ending: false, pausing: false, usedElement: false, applied: null, fresh: false};
       v.__fermataFade = s;
     }
     return s;
@@ -95,7 +103,8 @@
       clearInterval(s.timer);
       s.timer = 0;
     }
-    s.startStep = null;
+    s.step = null;
+    s.starting = false;
     if (s.doneTimer) {
       clearTimeout(s.doneTimer);
       s.doneTimer = 0;
@@ -152,11 +161,14 @@
     const curveOf = shape || ease;
     const s = state(v);
     clearTimers(s);
+    s.stalled = false;
     const p = gainParam(v);
-    // A hidden page may have its timers throttled to about once a second -- a stepped element fade there would
-    // just be a few coarse jumps, so go straight to the target instead. The effects path's gain curve runs in the
-    // audio renderer, sample-accurate whatever the timers do, so it keeps its fade.
-    if (pageHidden() && !p) ms = 0;
+    // A hidden page (the Home and Music tabs, the screen off) fades like a visible one. Chromium holds a hidden page's
+    // timers back to one a second only while it is silent; a page that is heard keeps them. The steps go by the clock and
+    // are also taken at 'timeupdate' (4 a second whatever the timers do), so a throttled fade is coarse but never late.
+    // Going straight to the target there instead cut the last 1.6 s off every song, and pauses and skips were hard cuts.
+    // An element that isn't playing has nothing to fade.
+    if (v.paused && !p) ms = 0;
 
     if (p) {
       // The equalizer took this element over while an element-volume fade had it lowered --
@@ -219,14 +231,16 @@
     // put its own volume back since): the first step would otherwise be a jump down.
     applyElementLevel(v, s, from);
     const t0 = performance.now();
-    s.timer = setInterval(() => {
+    const step = () => {
       const t = Math.min(1, (performance.now() - t0) / ms);
       applyElementLevel(v, s, curveOf(from, to, t));
       if (t >= 1) {
         clearTimers(s);
         if (done) done();
       }
-    }, STEP_MS);
+    };
+    s.timer = setInterval(step, STEP_MS);
+    s.step = step;
   }
 
   function fadeIn(v, ms) {
@@ -240,10 +254,18 @@
     const s = state(v);
     clearTimers(s);
     s.pausing = false;
+    const joined = cfg.gapless && (Date.now() - gaplessEndAt < GAPLESS_START_MS);
+    gaplessEndAt = 0;
+    if (joined) {
+      pageFirstStart = false;
+      ramp(v, 1, 0);
+      trace('start without a fade: gapless');
+      return;
+    }
     // Only while the video is not watched: a hidden page (the Music tab playing YouTube, the screen off) or music mode
     // (cfg.audioOnly, set by the app). That is where the stutter was heard (never in fullscreen video), and a watched
     // video would show its first moment playing and jumping back, which no way of hiding the picture covered reliably.
-    // Its steps are also driven by 'timeupdate' (below), so a page whose timers are held back still leaves the silent part.
+    // Its steps are also driven by 'timeupdate' (onTimeUpdate), so a page whose timers are held back still leaves the silent part.
     const hidden = pageHidden();
     // -1: no warm-up; 0: warming up (silent); 1: done (went back to the start).
     let warm = (cfg.warmup && (hidden || cfg.audioOnly) && !isAd()) ? 0 : -1;
@@ -326,6 +348,9 @@
           v.currentTime = startAt;
         } catch (err) { /* element gone */ }
         t0 = -1; // the fade starts once the clock moves again from there
+        // Audible from its first moment there (the seek itself plays nothing): a hidden page's timers stay slow while it
+        // is silent, and the song would begin in silence.
+        if (!p) applyElementLevel(v, s, START_LEVEL);
         return;
       }
       const k = Math.min(1, Math.max(0, (t - t0) / START_FADE_S));
@@ -343,7 +368,8 @@
       }
     };
     s.timer = setInterval(step, STEP_MS);
-    s.startStep = step;
+    s.step = step;
+    s.starting = true;
   }
 
   function silence(v) {
@@ -382,7 +408,7 @@
   }
 
   function isAudible(v) {
-    return !v.paused && !v.ended && !v.muted && !pageHidden() && (state(v).level > 0.01);
+    return !v.paused && !v.ended && !v.muted && (state(v).level > 0.01);
   }
 
   function sendEvent(data) {
@@ -425,7 +451,22 @@
       if (!s.timer && !s.doneTimer && (s.level < 1)) startFade(v);
       return;
     }
-    fadeIn(v, isAd() ? 0 : FADE_IN_MS);
+    // The 'playing' of the warm-up's own jump back to 0:00: the start fade goes on. Another fade over it here ended the
+    // start fade, and on a hidden page the song came in at full volume.
+    if (s.starting && !isAd()) return;
+    const stalled = s.stalled;
+    fadeIn(v, isAd() ? 0 : stalled ? STALL_FADE_MS : FADE_IN_MS);
+  }
+
+  // Out of data mid-song: the sound has stopped by itself. Held low, so it eases back in when the data is there.
+  function onWaiting(e) {
+    const v = e.target;
+    if (!v || (v.tagName !== 'VIDEO')) return;
+    const s = state(v);
+    if (s.fresh || s.starting || s.ending || s.pausing || s.timer || v.paused || isAd() || (s.level < 1)) return;
+    ramp(v, START_LEVEL, 0);
+    s.stalled = true;
+    s.stalledAt = v.currentTime;
   }
 
   function onLoadStart(e) {
@@ -443,6 +484,7 @@
 
   function onPause(e) {
     const v = e.target;
+    if (v && !v.ended && (remaining(v) > 0.3)) gaplessEndAt = 0;
     if (!v || (v.tagName !== 'VIDEO')) return;
     const s = state(v);
     // Paused inside the ending window without actually reaching the end (a natural end fires
@@ -464,10 +506,16 @@
     const v = e.target;
     if (!v || (v.tagName !== 'VIDEO') || v.paused || isAd()) return;
     const s = state(v);
-    if (s.startStep) s.startStep(); // a new video's warm-up and fade, when the page's timers lag
+    if (s.step) s.step(); // the fade under way (a new video's warm-up included), when the page's timers lag
     if (s.ending || s.pausing) return;
+    // Going again with no 'playing' to say so: never left at the low level.
+    if (s.stalled && !v.seeking && (Math.abs(v.currentTime - s.stalledAt) > 0.3)) fadeIn(v, STALL_FADE_MS);
     const rem = remaining(v);
     if ((rem > END_FADE_S) || (rem <= 0)) return;
+    if (cfg.gapless && (cfg.audioOnly || pageHidden())) {
+      gaplessEndAt = Date.now();
+      return;
+    }
     s.ending = true;
     const ms = Math.round(rem * 1000);
     ramp(v, 0, ms);
@@ -488,6 +536,7 @@
 
   document.addEventListener('play', onPlay, true);
   document.addEventListener('playing', onPlaying, true);
+  document.addEventListener('waiting', onWaiting, true);
   document.addEventListener('pause', onPause, true);
   document.addEventListener('timeupdate', onTimeUpdate, true);
   document.addEventListener('seeking', onSeeking, true);

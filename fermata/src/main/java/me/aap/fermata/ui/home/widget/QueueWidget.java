@@ -25,13 +25,14 @@ import me.aap.fermata.ui.home.HomeOption;
 import me.aap.fermata.ui.home.HomePlay;
 import me.aap.fermata.ui.home.HomeWidgetType;
 import me.aap.fermata.ui.view.ShareSheet;
+import me.aap.fermata.ytdl.YtChannelMenu;
 import me.aap.fermata.ytdl.YtDownloadMenu;
 
 /**
  * The Music tab's queue, in the order it plays: the song playing now marked and scrolled into view
  * and a tap on any song playing it right here. It follows the queue as the songs change.
  */
-final class QueueWidget extends LibraryWidget {
+public final class QueueWidget extends LibraryWidget {
 	private final FermataServiceUiBinder.Listener itemListener = new FermataServiceUiBinder.Listener() {
 		@Override
 		public void onPlayableChanged(PlayableItem oldItem, PlayableItem newItem) {
@@ -144,8 +145,11 @@ final class QueueWidget extends LibraryWidget {
 	/** The song's own menu: play it next or as a video, download, share, or take it out of the queue. */
 	@Override
 	protected void showMenu(Row r) {
-		if (!(r.art() instanceof MusicTrackItem t)) return;
-		MainActivityDelegate a = act();
+		if (r.art() instanceof MusicTrackItem t) showMenu(act(), t);
+	}
+
+	/** The same menu for a row of the Music tab's queue. */
+	public static void showMenu(MainActivityDelegate a, MusicTrackItem t) {
 		a.getContextMenu().showFuture(b -> {
 			b.addItem(R.id.queue_row_play_next, R.drawable.queue_music, R.string.youtube_play_next)
 					.setHandler(i -> {
@@ -157,6 +161,7 @@ final class QueueWidget extends LibraryWidget {
 						HomePlay.asVideo(a, t);
 						return true;
 					});
+			YtChannelMenu.addTo(b, a, t);
 			YtDownloadMenu.addTo(b, a, Collections.singletonList(t));
 			b.addItem(R.id.queue_row_share, R.drawable.share, R.string.share)
 					.setHandler(i -> {

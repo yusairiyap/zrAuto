@@ -107,6 +107,12 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 	@Nullable
 	private AudioEffects audioEffects;
 	private volatile PlayableItem source;
+	// The track that follows with no gap, waiting in the player behind the one playing (see setNext()).
+	@Nullable
+	private PlayableItem ahead;
+	// One that could not be played that way: it gets a start of its own.
+	@Nullable
+	private String aheadFailed;
 	private boolean preparing;
 	private boolean buffering;
 	private boolean isHls;
@@ -180,6 +186,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 			stop();
 		}
 		this.source = source;
+		ahead = null; // setMediaItem() below clears the player's list.
 		// A Music tab track never shows subtitles (its tab does not, and its picture is off): generating
 		// them would only make its sound wait on the transcriptor.
 		boolean musicTrack = source instanceof me.aap.fermata.addon.music.MusicTrackItem;
@@ -233,10 +240,53 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 	public boolean adoptSource(PlayableItem src) {
 		PlayableItem cur = source;
 		if ((cur == null) || !cur.getLocation().equals(src.getLocation())) return false;
+		setNext(null);
 		source = src;
 		accessor.sourceChanged(src);
 		setVideoTrackDisabled(videoOff(src, shown));
 		return true;
+	}
+
+	@Override
+	public boolean supportsNext() {
+		return true;
+	}
+
+	@Override
+	public void setNext(@Nullable PlayableItem next) {
+		if (next == ahead) return;
+		if ((next != null) && ((source == null) || preparing || (accessor.player == null) ||
+				((next.getOrigId() != null) && next.getOrigId().equals(aheadFailed)))) {
+			next = null;
+			if (ahead == null) return;
+		}
+		int i = player.getCurrentMediaItemIndex();
+		if (player.getMediaItemCount() > i + 1) player.removeMediaItems(i + 1, player.getMediaItemCount());
+		ahead = next;
+		DiagnosticLog.log(LogCat.ENGINE, "next track joined on", "next=" + next, "left=" + (player.getDuration() - player.getCurrentPosition()));
+		if (next != null) player.addMediaItem(MediaItem.fromUri(next.getLocation()));
+	}
+
+	@Override
+	protected boolean joinsNext() {
+		return ahead != null;
+	}
+
+	@Override
+	public void onMediaItemTransition(@Nullable MediaItem item, int reason) {
+		PlayableItem next = ahead;
+		PlayableItem from = source;
+		if ((next == null) || (from == null) || (reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)) return;
+		ahead = null;
+		source = next;
+		stallRetried = false;
+		stallNudged = false;
+		accessor.sourceChanged(next);
+		int i = player.getCurrentMediaItemIndex();
+		if (i > 0) player.removeMediaItems(0, i);
+		joinedNext();
+		watchForStall();
+		listener.onEngineMovedOn(this, from);
 	}
 
 	@Override
@@ -351,6 +401,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		resetFade();
 		stopped(false);
 		player.stop();
+		ahead = null;
 		source = null;
 		accessor.sourceChanged(null);
 	}
@@ -822,6 +873,21 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 
 	@Override
 	public void onPlayerError(@NonNull PlaybackException error) {
+		PlayableItem next = ahead;
+		if (next != null) {
+			// Most likely the track waiting behind this one: this one plays on alone, and that one starts by itself after it.
+			DiagnosticLog.w(LogCat.ENGINE, "joined track failed, the song goes on without it", "next=" + next, error);
+			aheadFailed = next.getOrigId();
+			long left = player.getDuration() - player.getCurrentPosition();
+			setNext(null);
+			if ((left >= 0) && (left < 1500)) {
+				stopped(false);
+				listener.onEngineEnded(this);
+			} else {
+				player.prepare();
+			}
+			return;
+		}
 		listener.onEngineError(this, error);
 	}
 

@@ -163,6 +163,14 @@ public final class MusicPlayer {
 			return new ArrayList<>();
 		}
 
+		/** Gets {@code videoId} ready in the YouTube page's player, if the setting is on and the page is there; what plays is not touched. */
+		default void preload(MainActivityDelegate a, String videoId) {
+		}
+
+		/** Shows the channel of {@code videoId} in the YouTube tab, without stopping a video playing there. */
+		default void openChannel(MainActivityDelegate a, String videoId) {
+		}
+
 		/** Forgets one past search (a long press on its chip). */
 		default void removeSearchHistory(String query) {
 		}
@@ -181,6 +189,13 @@ public final class MusicPlayer {
 		return youtube != null;
 	}
 
+	/** The next song is streamed: YouTube's page may get it ready while something else plays (see {@link YoutubeHooks#preload}). */
+	public static void preloadYoutube(String videoId) {
+		YoutubeHooks h = youtube;
+		MainActivityDelegate a = playbackActivity();
+		if ((h != null) && (a != null)) h.preload(a, videoId);
+	}
+
 	/** See {@link YoutubeHooks#openSearch}; a no-op without the YouTube addon. */
 	public static void openYoutubeSearch(MainActivityDelegate a, boolean upNextOnly) {
 		YoutubeHooks h = youtube;
@@ -191,6 +206,12 @@ public final class MusicPlayer {
 	public static List<String> youtubeSearchHistory() {
 		YoutubeHooks h = youtube;
 		return (h == null) ? new ArrayList<>() : h.searchHistory();
+	}
+
+	/** See {@link YoutubeHooks#openChannel}; a no-op without the YouTube addon. */
+	public static void openYoutubeChannel(MainActivityDelegate a, String videoId) {
+		YoutubeHooks h = youtube;
+		if (h != null) h.openChannel(a, videoId);
 	}
 
 	/** See {@link YoutubeHooks#removeSearchHistory}; a no-op without the YouTube addon. */

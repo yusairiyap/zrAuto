@@ -44,6 +44,7 @@ import me.aap.fermata.media.lib.DefaultMediaLib;
 import me.aap.fermata.media.lib.MediaLib;
 import me.aap.fermata.media.service.FermataServiceUiBinder;
 import me.aap.fermata.media.service.MediaSessionCallback;
+import me.aap.fermata.spotify.YoutubeChannel;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.activity.MainActivityPrefs;
 import me.aap.fermata.ui.view.ControlPanelView;
@@ -1236,23 +1237,65 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 		return isSearchPanelShown() || (android.os.SystemClock.uptimeMillis() < searchPendingUntil);
 	}
 
-	static void searchFor(Context ctx, String query) {
-		MainActivityDelegate.getActivityDelegate(ctx).onSuccess(a -> {
-			// The first time, the tab (and its WebView) is made now: that takes a moment, so the panel waits a little
-			// longer before it slides down, or both animations stutter.
-			boolean fresh = !(a.getFragment(me.aap.fermata.R.id.youtube_fragment) instanceof YoutubeFragment);
-			if (!(a.showFragment(me.aap.fermata.R.id.youtube_fragment) instanceof YoutubeFragment f)) return;
-			// Until the panel is down, nothing may put the page in fullscreen over it: a freshly made tab restores the
-			// last video, and its playable change used to bring the fullscreen video up instead of the results.
-			f.searchPendingUntil = android.os.SystemClock.uptimeMillis() + SEARCH_HOLD_MS;
-			// As the search button does it: once the tab has faded in, the panel opens (leaving fullscreen, so a video
-			// playing as music or fullscreen is not what stays on screen), and the query runs only when the panel has
-			// slid down, not while it moves.
-			a.postDelayed(() -> {
-				f.startSearch(false);
-				a.postDelayed(() -> f.search(query), YoutubeSearchPanel.SLIDE_MS);
-			}, f.getFadeInDelayMillis() + f.getFadeInMillis() + (fresh ? FRESH_TAB_DELAY_MS : 0));
+	/**
+	 * The channel of {@code videoId}: listed in the search panel while a video plays in the page (which goes on under it),
+	 * else the channel's own page. That page would end the video: the watch page it plays in is left.
+	 */
+	static void openChannel(MainActivityDelegate a, String videoId) {
+		if (a.getFragment(me.aap.fermata.R.id.youtube_fragment) instanceof YoutubeFragment y) {
+			YoutubeWebView web = y.getWebView();
+			YoutubeMediaEngine eng = (web == null) ? null : web.getEngine();
+			if ((eng != null) && eng.isActive()) {
+				inPanel(a, f -> {
+					YoutubeSearchPanel p = f.showSearchPanel();
+					if (p != null) p.showChannel(videoId);
+				});
+				return;
+			}
+		}
+		me.aap.fermata.ui.view.TopToast.show(me.aap.fermata.R.drawable.account, me.aap.fermata.R.string.youtube_channel_opening);
+		me.aap.utils.app.App.get().execute(() -> {
+			YoutubeChannel c = YoutubeChannel.ofVideo(videoId);
+			a.post(() -> {
+				DiagnosticLog.log(LogCat.YT, "channel page", "id=" + videoId, "found=" + (c != null));
+				if (c == null) {
+					me.aap.fermata.ui.view.TopToast.show(me.aap.fermata.R.drawable.account, me.aap.fermata.R.string.youtube_channel_failed);
+					return;
+				}
+				boolean fresh = !(a.getFragment(me.aap.fermata.R.id.youtube_fragment) instanceof YoutubeFragment);
+				a.exitVideoMode();
+				if (!(a.showFragment(me.aap.fermata.R.id.youtube_fragment) instanceof YoutubeFragment f)) return;
+				a.postDelayed(() -> f.openPage(c.url), fresh ? FRESH_TAB_DELAY_MS : 0);
+			});
 		});
+	}
+
+	/** {@code url} in the page itself, the panel out of the way. */
+	void openPage(String url) {
+		hideSearchPanel();
+		loadUrl(url);
+	}
+
+	static void searchFor(Context ctx, String query) {
+		MainActivityDelegate.getActivityDelegate(ctx).onSuccess(a -> inPanel(a, f -> f.search(query)));
+	}
+
+	/** Shows the YouTube tab with its search panel open, then runs {@code what} on it. */
+	private static void inPanel(MainActivityDelegate a, java.util.function.Consumer<YoutubeFragment> what) {
+		// The first time, the tab (and its WebView) is made now: that takes a moment, so the panel waits a little
+		// longer before it slides down, or both animations stutter.
+		boolean fresh = !(a.getFragment(me.aap.fermata.R.id.youtube_fragment) instanceof YoutubeFragment);
+		if (!(a.showFragment(me.aap.fermata.R.id.youtube_fragment) instanceof YoutubeFragment f)) return;
+		// Until the panel is down, nothing may put the page in fullscreen over it: a freshly made tab restores the
+		// last video, and its playable change used to bring the fullscreen video up instead of the results.
+		f.searchPendingUntil = android.os.SystemClock.uptimeMillis() + SEARCH_HOLD_MS;
+		// As the search button does it: once the tab has faded in, the panel opens (leaving fullscreen, so a video
+		// playing as music or fullscreen is not what stays on screen), and the query runs only when the panel has
+		// slid down, not while it moves.
+		a.postDelayed(() -> {
+			f.startSearch(false);
+			a.postDelayed(() -> what.accept(f), YoutubeSearchPanel.SLIDE_MS);
+		}, f.getFadeInDelayMillis() + f.getFadeInMillis() + (fresh ? FRESH_TAB_DELAY_MS : 0));
 	}
 
 	/** See {@link #startSearch()}; {@code upNextOnly} just shows the panel. */

@@ -248,7 +248,7 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 	}
 
 	private void stallCheck() {
-		if ((waitingSince == 0) || (cb.getEngine() != this) || !cb.isPlaying()) return;
+		if ((waitingSince == 0) || (cb.getEngine() != this) || !wantsToPlay()) return;
 		if (NetworkIssuePopup.isShown()) return;
 		long waited = SystemClock.elapsedRealtime() - waitingSince;
 		boolean loadingOther = adActive || switching || expectingPageNav ||
@@ -262,7 +262,9 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 		DiagnosticLog.log(LogCat.YT, "stalled", "id=" + currentVideoId, "for=" + (waited / 1000) + 's');
 		me.aap.fermata.util.NetworkState.markStalled();
 		MainActivityDelegate a = MainActivityDelegate.get(web.getContext());
-		String id = currentVideoId;
+		// A switch that never got going: it is the video asked for that is stuck, not the one before it.
+		String pending = web.getAddon().getPendingVideoId();
+		String id = (pending != null) ? pending : currentVideoId;
 
 		// Downloaded: carries on from the file, from the very same spot -- no popup needed.
 		if ((id != null) && YtOffline.hasCopy(id)) {
@@ -271,7 +273,7 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 			PlayableItem item = currentAsItem(a, id);
 			web.getPosition().main().onCompletion((pos, err) -> {
 				if (cb.getEngine() != this) return;
-				YtOffline.switchToDownloaded(a, item, (pos == null) ? 0 : pos);
+				YtOffline.switchToDownloaded(a, item, ((pos == null) || (pending != null)) ? 0 : pos);
 			});
 			return;
 		}
@@ -284,6 +286,19 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 				(a.getActiveFragment() instanceof YoutubeFragment)) {
 			NetworkIssuePopup.show(a, web::reload);
 		}
+	}
+
+	/**
+	 * Playing, or on the way to it: a skip leaves the session "skipping" until the next video plays. The stall check only
+	 * looked for "playing", so a skip whose video never loaded kept the loading circle for good and said nothing.
+	 */
+	private boolean wantsToPlay() {
+		return switch (cb.getPlaybackState().getState()) {
+			case PlaybackStateCompat.STATE_PLAYING, PlaybackStateCompat.STATE_BUFFERING,
+					 PlaybackStateCompat.STATE_CONNECTING, PlaybackStateCompat.STATE_SKIPPING_TO_NEXT,
+					 PlaybackStateCompat.STATE_SKIPPING_TO_PREVIOUS, PlaybackStateCompat.STATE_SKIPPING_TO_QUEUE_ITEM -> true;
+			default -> false;
+		};
 	}
 
 	/**
@@ -366,6 +381,10 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 
 	void playing(String data) {
 		lastPauseAsked = false;
+		earlyEndPaused = null;
+		// A pause asked of a page that was not playing brings no 'paused' to use this up. Left set, the next pause the page made by
+		// itself (how a song ends now and then, see probePagePause()) passed for the app's own and nothing played after it.
+		if (appRequestedPause && (SystemClock.elapsedRealtime() - pauseAskedAt > STALE_PAUSE_MS)) appRequestedPause = false;
 		boolean wasBuffering = waitingSince != 0;
 		clearStall();
 		// Every confirmed-playing moment re-arms the retry guard in paused() below -- not just an
@@ -595,7 +614,11 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 		currentVideoId = actualId;
 
 		if (url.startsWith("blob:")) url = url.substring(5);
-		current = lastCurrent = new Current(url, currentVideoTitle, currentVideoAuthor, actualId);
+		// The same video going on (after buffering, or the sound warm-up's jump back to 0:00, so on every song): all of it is
+		// published already, only its clock moved.
+		boolean goesOn = (current instanceof Current c) && (actualId != null) && !pausedInSwitch && (cb.getEngine() == this) &&
+				cb.isPlaying() && c.isSame(url, currentVideoTitle, currentVideoAuthor, actualId);
+		if (!goesOn) current = lastCurrent = new Current(url, currentVideoTitle, currentVideoAuthor, actualId);
 		// A Music tab track learns its real title and channel from the page as it plays.
 		if ((addon.getQueueItem() instanceof MusicTrackItem t) &&
 				Objects.equals(t.getVideoId(), actualId)) {
@@ -619,7 +642,12 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 			qualityUrl = url;
 			web.applyQualityPolicy(music ? "lowest" : preferred, false);
 		}
-		DiagnosticLog.log(LogCat.YT, "playing", "id=" + actualId, "title=" + currentVideoTitle, "afterBuffering=" + wasBuffering);
+		DiagnosticLog.log(LogCat.YT, "playing", "id=" + actualId, "title=" + currentVideoTitle, "afterBuffering=" + wasBuffering,
+				"goesOn=" + goesOn);
+		if (goesOn) {
+			cb.syncPosition(this);
+			return;
+		}
 		cb.setEngine(this);
 		cb.onEngineStarted(this);
 		// The black that covered the page loading after a downloaded video (see
@@ -631,7 +659,57 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 		if ((actualId != null) && PlaybackResume.takePauseOnStart(YoutubeVideoItem.ID_PREFIX + actualId)) {
 			DiagnosticLog.log(LogCat.YT, "resumed paused", "id=" + actualId);
 			web.post(cb::onPause);
+		} else if (pausedInSwitch) {
+			// Pause was pressed while this video was on its way: it is up now, and waits. (Unless it was tapped on the page.)
+			if (!recentLinkClick && !pickedThis) {
+				DiagnosticLog.log(LogCat.YT, "paused while switching: kept paused", "id=" + actualId);
+				web.post(cb::onPause);
+			}
 		}
+		pausedInSwitch = false;
+		preloadNextSoon();
+	}
+
+	// Pause was pressed while the page was on its way to another video; see playing().
+	private boolean pausedInSwitch;
+	// When the app last asked the page to pause (SystemClock#elapsedRealtime()).
+	private long pauseAskedAt;
+	private static final long STALE_PAUSE_MS = 1500L;
+
+	/** How far into a song the next one is loaded ahead: by then this one's own start is over. */
+	private static final long PRELOAD_DELAY_MS = 15_000L;
+	private final Runnable preloadNext = this::preloadNext;
+
+	private void preloadNextSoon() {
+		web.removeCallbacks(preloadNext);
+		if (web.getAddon().preloadNext()) web.postDelayed(preloadNext, PRELOAD_DELAY_MS);
+	}
+
+	/** The YouTube setting "Load the next song ahead" (experimental), see {@link YoutubeWebView#preloadVideo}. */
+	private void preloadNext() {
+		if ((cb.getEngine() != this) || !cb.isPlaying() || switching || (waitingSince != 0)) return;
+		String id = nextQueueVideoId();
+		if ((id == null) || id.equals(currentVideoId) || YtOffline.useLocal(id)) return;
+		web.preloadVideo(id, r -> DiagnosticLog.log(LogCat.YT, "next song loaded ahead", "id=" + id, "result=" + r));
+	}
+
+	/** What Up next or the Music tab's queue plays after this video (only read, nothing moves); null when it isn't known. */
+	@Nullable
+	private String nextQueueVideoId() {
+		if (web.getAddon().isRepeatOneEnabled()) return null;
+		String up = web.getAddon().peekUpNext();
+		if (up != null) return up;
+		if (!(web.getAddon().getQueueItem() instanceof MusicTrackItem t)) return null;
+		MusicQueue q = t.getParent();
+		if (t.getId().equals(q.getPrefs().getRepeatItemPref())) return null;
+		List<MusicTrackItem> order = q.getPlayOrder();
+		int i = order.indexOf(t);
+		if (i < 0) return null;
+		if (++i >= order.size()) {
+			if (!q.getPrefs().getRepeatPref()) return null;
+			i = 0;
+		}
+		return order.get(i).getVideoId();
 	}
 
 	/** Whether this page is what the user is looking at: the YouTube tab in front, page shown. */
@@ -681,6 +759,9 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 	@Nullable
 	private String earlyEndId;
 	private int earlyEndResumes;
+	// The "time/length" of an early end that came while paused.
+	@Nullable
+	private String earlyEndPaused;
 
 	/**
 	 * The page's video fired "ended" well before the song's length ({@code data} = "time/length", see
@@ -696,6 +777,13 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 		}
 		if ((id == null) || (at <= 0)) {
 			ended();
+			return;
+		}
+		// The page also says "ended" right after a pause the app asked for (seen ~10 s into a song): not the end, and loading the
+		// song again would start what was just paused. Play picks it up from here (start()).
+		if (appRequestedPause || lastPauseAsked) {
+			DiagnosticLog.log(LogCat.YT, "video ended early while paused: resumed on play", "id=" + id, "at=" + data);
+			earlyEndPaused = data;
 			return;
 		}
 		if (!id.equals(earlyEndId)) {
@@ -796,6 +884,11 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 	}
 
 	void ended(String how) {
+		// A page that gave way to another player has nothing to say about what plays next (and would leave the loading circle on).
+		if (cb.getEngine() != this) {
+			DiagnosticLog.log(LogCat.YT, "end ignored: the page is not the player", "id=" + currentVideoId, "how=" + how);
+			return;
+		}
 		// Repeat One loops whatever video is currently playing, regardless of whether it's part of a
 		// Favorites/Playlist queue (see YoutubeAddon#isRepeatOneEnabled()) -- handled here directly,
 		// short-circuiting before current becomes end/cb.onEngineEnded() runs, so it works the exact
@@ -862,6 +955,8 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 		// A new video is asked for: any pause the app asked for before is over (see isSwitchPause, which a stale one
 		// turned off, so a pause during this switch paused the session).
 		appRequestedPause = false;
+		pausedInSwitch = false;
+		web.removeCallbacks(preloadNext);
 		YoutubeVideoView v = getFullScreenView();
 		if (v != null) v.showTransitionOverlay(false);
 		// The next video is loading: the play/pause button gives way to the loading circle, as for a
@@ -1338,8 +1433,34 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 			if (gen != switchWatchGen) return;
 			DiagnosticLog.log(LogCat.YT, "queue switch after the fade", "id=" + videoId, "waited=" + (SystemClock.elapsedRealtime() - asked) + "ms");
 			web.loadVideo(videoId, true);
+			nudgeSwitch(videoId, gen);
 			watchSwitch(videoId, gen, 0);
 		});
+	}
+
+	private static final long SWITCH_NUDGE_MS = 2000L;
+
+	/**
+	 * A first look at a queue switch, well before {@link #watchSwitch} gives up on it: YouTube's player now and then takes the new
+	 * video but leaves it paused (after its replay screen; that pause is ignored as part of the switch, see isSwitchPause()), or
+	 * stays on the old one. Either was {@link #SWITCH_WATCH_MS} of silence between two songs.
+	 */
+	private void nudgeSwitch(String videoId, int gen) {
+		web.postDelayed(() -> {
+			if (!isSwitchUnderWay(videoId, gen) || adActive) return;
+			web.nudgeSwitch(videoId, r -> {
+				if ("playing".equals(r) || "loading".equals(r) || !isSwitchUnderWay(videoId, gen)) return;
+				DiagnosticLog.log(LogCat.YT, "switch looked at", "id=" + videoId, "page=" + r);
+				// In video mode YouTube's router may still be on its way there (see navigateToVideoJs()).
+				if ("other".equals(r) && MusicPlayer.isYoutubeAudioMode()) web.switchVideoInPlayer(videoId, true);
+			});
+		}, SWITCH_NUDGE_MS);
+	}
+
+	/** The queue switch {@code gen} to {@code videoId} is the latest one, its video hasn't played yet, and nobody paused. */
+	private boolean isSwitchUnderWay(String videoId, int gen) {
+		return (gen == switchWatchGen) && (cb.getEngine() == this) &&
+				videoId.equals(web.getAddon().getPendingVideoId()) && wantsToPlay();
 	}
 
 	/**
@@ -1352,20 +1473,17 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 	 */
 	private void watchSwitch(String videoId, int gen, int attempt) {
 		me.aap.utils.app.App.get().getHandler().postDelayed(() -> {
-			if ((gen != switchWatchGen) || (cb.getEngine() != this)) return;
-			if (!videoId.equals(web.getAddon().getPendingVideoId())) return;
-			int st = cb.getPlaybackState().getState();
-			if ((st == android.support.v4.media.session.PlaybackStateCompat.STATE_PAUSED) ||
-					(st == android.support.v4.media.session.PlaybackStateCompat.STATE_STOPPED) ||
-					(st == android.support.v4.media.session.PlaybackStateCompat.STATE_NONE)) {
-				return;
-			}
-			if (adActive || (waitingSince != 0)) {
-				// An ad first, or the video loading on a slow connection: under way, not stuck (the
-				// stall check speaks up if it drags on).
+			if (!isSwitchUnderWay(videoId, gen)) return;
+			// An ad first, or the video loading on a slow connection: under way, not stuck. Not for ever, though: nearly every
+			// switch begins with a 'waiting', so one that got no further was never tried again. After a new try that waits too, it
+			// is the connection, which the stall check speaks up about.
+			boolean slow = (waitingSince != 0) && (attempt == 0) &&
+					(SystemClock.elapsedRealtime() - switchStartedAt < me.aap.fermata.ytdl.OfflineFallback.startMs());
+			if (adActive || slow) {
 				watchSwitch(videoId, gen, attempt);
 				return;
 			}
+			if ((waitingSince != 0) && (attempt > 0)) return;
 			if (attempt == 0) {
 				DiagnosticLog.log(LogCat.YT, "switch not started: swapping in the player", "id=" + videoId);
 				web.switchVideoInPlayer(videoId, true);
@@ -1427,7 +1545,15 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 		blockedWidth = 0;
 		blockedHeight = 0;
 		appRequestedPause = false;
+		pausedInSwitch = false;
 		lastExternalPauseTime = 0;
+		String early = earlyEndPaused;
+		if (early != null) {
+			earlyEndPaused = null;
+			lastPauseAsked = false;
+			endedEarly(early);
+			return;
+		}
 		web.play();
 	}
 
@@ -1454,6 +1580,9 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 		// the app asking the page to pause, which is exactly what lastExternalPauseTime must not count.
 		if (!ignorePause) {
 			appRequestedPause = true;
+			pauseAskedAt = SystemClock.elapsedRealtime();
+			// On the way to another video, which would start as if nothing had been pressed: see playing().
+			pausedInSwitch = switching || expectingPageNav || (web.getAddon().getPendingVideoId() != null);
 			web.pause();
 		}
 	}
@@ -1708,6 +1837,14 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 				MainActivityDelegate a = MainActivityDelegate.get(web.getContext());
 				// Posted: this menu is still closing.
 				web.post(() -> YtDownloadMenu.pickAndDownload(a, id, web.getAddon().getVideoTitle(id)));
+				return true;
+			});
+		}
+		if (id != null) {
+			b.addItem(me.aap.fermata.R.id.youtube_channel,
+					ResourcesCompat.getDrawable(r, me.aap.fermata.R.drawable.account, ctx.getTheme()),
+					r.getString(me.aap.fermata.R.string.youtube_channel)).setHandler(i -> {
+				web.post(() -> me.aap.fermata.ytdl.YtChannelMenu.open(MainActivityDelegate.get(web.getContext()), id));
 				return true;
 			});
 		}
@@ -2060,6 +2197,16 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 			this.title = title;
 			this.author = author;
 			this.videoId = videoId;
+		}
+
+		/** This very video, with everything the session shows about it known already (its length too). */
+		boolean isSame(String url, @Nullable String title, @Nullable String author, String videoId) {
+			if (!videoId.equals(this.videoId) || (title == null) || !title.equals(this.title) || !Objects.equals(author, this.author) ||
+					!getResource().getRid().toString().equals(GenericFileSystem.getInstance().create(url).getRid().toString())) return false;
+			FutureSupplier<MediaMetadataCompat> md = getMediaData();
+			if (!md.isDone() || md.isFailed()) return false;
+			MediaMetadataCompat m = md.peek();
+			return (m != null) && (m.getLong(MediaMetadata.METADATA_KEY_DURATION) > 0);
 		}
 
 		/**

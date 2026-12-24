@@ -147,16 +147,21 @@ public final class YoutubeSearch {
 
 	private static List<Video> searchInnerTube(String query, int max)
 			throws IOException, JSONException {
+		JSONObject body = new JSONObject();
+		body.put("query", query);
+		body.put("params", VIDEOS_ONLY);
+		return collect(innerTube("search", body), max);
+	}
+
+	/** Asks YouTube's own web endpoint {@code endpoint} with {@code body} (its context is added here). */
+	static JSONObject innerTube(String endpoint, JSONObject body) throws IOException, JSONException {
 		JSONObject client = new JSONObject();
 		client.put("clientName", "WEB");
 		client.put("clientVersion", CLIENT_VERSION);
 		client.put("hl", "en");
 		JSONObject ctx = new JSONObject();
 		ctx.put("client", client);
-		JSONObject body = new JSONObject();
 		body.put("context", ctx);
-		body.put("query", query);
-		body.put("params", VIDEOS_ONLY);
 
 		Map<String, String> headers = new HashMap<>();
 		headers.put("X-YouTube-Client-Name", "1");
@@ -164,10 +169,10 @@ public final class YoutubeSearch {
 		headers.put("Origin", "https://www.youtube.com");
 		headers.put("Cookie", "SOCS=CAI; CONSENT=YES+1");
 
-		Http.Response r = Http.post("https://www.youtube.com/youtubei/v1/search?prettyPrint=false",
+		Http.Response r = Http.post("https://www.youtube.com/youtubei/v1/" + endpoint + "?prettyPrint=false",
 				body.toString(), headers);
 		if (!r.isOk()) throw new IOException("YouTube returned HTTP " + r.code);
-		return collect(new JSONObject(r.body), max);
+		return new JSONObject(r.body);
 	}
 
 	private static List<Video> searchHtml(String query, int max) throws IOException, JSONException {
@@ -218,7 +223,7 @@ public final class YoutubeSearch {
 	}
 
 	@Nullable
-	private static Video parseVideoRenderer(JSONObject vr) {
+	static Video parseVideoRenderer(JSONObject vr) {
 		String id = vr.optString("videoId");
 		if (id.isEmpty()) return null;
 		String title = text(vr.optJSONObject("title"));
@@ -231,7 +236,7 @@ public final class YoutubeSearch {
 	}
 
 	/** Text of a {@code {"simpleText": ...}} or {@code {"runs": [{"text": ...}, ...]}} object. */
-	private static String text(@Nullable JSONObject o) {
+	static String text(@Nullable JSONObject o) {
 		if (o == null) return "";
 		String s = o.optString("simpleText");
 		if (!s.isEmpty()) return s;
@@ -246,7 +251,7 @@ public final class YoutubeSearch {
 	}
 
 	/** "4:05" / "1:02:03" to millis, -1 if not parseable. */
-	private static long parseDuration(String s) {
+	static long parseDuration(String s) {
 		if (s.isEmpty()) return -1;
 		long total = 0;
 

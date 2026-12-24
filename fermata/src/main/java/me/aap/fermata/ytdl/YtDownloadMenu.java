@@ -231,7 +231,7 @@ public final class YtDownloadMenu {
 	private static void queued(MainActivityDelegate a, int n) {
 		Context ctx = a.getContext();
 		if (n <= 0) {
-			UiUtils.showToast(ctx, R.string.ytdl_nothing_queued);
+			me.aap.fermata.ui.view.TopToast.show(R.drawable.download, R.string.ytdl_nothing_queued);
 			return;
 		}
 

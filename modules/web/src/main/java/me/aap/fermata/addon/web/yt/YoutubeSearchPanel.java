@@ -59,6 +59,7 @@ import me.aap.fermata.media.lib.MediaLib.Item;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
 import me.aap.fermata.media.service.MediaSessionCallback;
 import me.aap.fermata.spotify.SpotifyImportModel.Video;
+import me.aap.fermata.spotify.YoutubeChannel;
 import me.aap.fermata.spotify.YoutubeSearch;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.activity.MainActivityPrefs;
@@ -145,6 +146,11 @@ final class YoutubeSearchPanel extends FrameLayout implements MediaSessionCallba
 	private final int textSecondary;
 	@Nullable
 	private String query;
+	/** The video whose channel is listed instead of a search, and that channel once known; see {@link #showChannel}. */
+	@Nullable
+	private String channelOf;
+	@Nullable
+	private YoutubeChannel channel;
 	private boolean searching;
 	private boolean failed;
 	private int generation;
@@ -422,6 +428,8 @@ final class YoutubeSearchPanel extends FrameLayout implements MediaSessionCallba
 		String search = q;
 		int gen = ++generation;
 		query = q;
+		channelOf = null;
+		channel = null;
 		stopTyping();
 		resultsExpanded = false;
 		searching = true;
@@ -463,6 +471,68 @@ final class YoutubeSearchPanel extends FrameLayout implements MediaSessionCallba
 		});
 	}
 
+	/** Lists the latest videos of the channel {@code videoId} is from, in place of search results. */
+	void showChannel(String videoId) {
+		int gen = ++generation;
+		query = null;
+		channelOf = videoId;
+		channel = null;
+		stopTyping();
+		// The whole list, not the first few with the queue below: it is what was asked for.
+		resultsExpanded = true;
+		searching = true;
+		failed = false;
+		results.clear();
+		libraryResults.clear();
+		refreshInstantly();
+
+		executor.execute(() -> {
+			YoutubeChannel c = YoutubeChannel.ofVideo(videoId);
+			List<Video> found = null;
+			try {
+				if (c != null) found = c.videos(MAX_RESULTS);
+			} catch (Exception ex) {
+				Log.e(ex, "Failed to list the videos of the channel ", c.name);
+			}
+			List<Video> result = found;
+			me.aap.fermata.util.DiagnosticLog.log(me.aap.fermata.util.LogCat.YT, "channel listed", "id=" + videoId,
+					"found=" + (c != null), "videos=" + ((result == null) ? null : result.size()));
+			handler.post(() -> {
+				if (gen != generation) return;
+				searching = false;
+				channel = c;
+				failed = (c == null);
+				if (result != null) {
+					results.addAll(result);
+					for (Video v : result) addon.setLiveVideoInfo(v.videoId, v.channel, v.durationMs);
+				}
+				refresh();
+				if (!results.isEmpty()) carNavToFirstResult();
+			});
+		});
+	}
+
+	/** The rows of {@link #showChannel}. */
+	private void buildChannelRows(List<Row> rows) {
+		Context ctx = getContext();
+		YoutubeChannel c = channel;
+		String id = channelOf;
+		Row header = Row.header("h:channel", (c != null) ? c.name : ctx.getString(me.aap.fermata.R.string.youtube_channel_opening),
+				(c != null) ? ctx.getString(me.aap.fermata.R.string.youtube_channel_page) : null,
+				(c != null) ? () -> fragment.openPage(c.url) : null);
+		rows.add(header);
+		if (searching) {
+			for (int i = 0; i < SKELETON_ROWS; i++) rows.add(Row.skeleton(i));
+		} else if (failed) {
+			rows.add(Row.note("n:failed", ctx.getString(me.aap.fermata.R.string.youtube_channel_failed)));
+			rows.add(Row.action("a:retry", ctx.getString(me.aap.fermata.R.string.youtube_channel_retry), () -> showChannel(id)));
+		} else if (results.isEmpty()) {
+			rows.add(Row.note("n:none", ctx.getString(me.aap.fermata.R.string.youtube_channel_empty)));
+		} else {
+			for (Video v : results) rows.add(Row.result(v));
+		}
+	}
+
 	/**
 	 * Car mode: the results are what's wanted once they're in, so the outline goes straight to the
 	 * first one rather than back through the search chips.
@@ -488,6 +558,8 @@ final class YoutubeSearchPanel extends FrameLayout implements MediaSessionCallba
 	void clearSearch() {
 		generation++;
 		query = null;
+		channelOf = null;
+		channel = null;
 		stopTyping();
 		searching = false;
 		failed = false;
@@ -788,6 +860,10 @@ final class YoutubeSearchPanel extends FrameLayout implements MediaSessionCallba
 			if (!history.isEmpty()) rows.add(Row.chips("c:history", history, false));
 		}
 
+		if (channelOf != null) {
+			buildChannelRows(rows);
+			return;
+		}
 		if (query == null) return;
 
 		if (!libraryResults.isEmpty()) {

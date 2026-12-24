@@ -683,6 +683,12 @@ public class SettingsFragment extends MainActivityFragment
 				o.values = new int[]{R.string.play_mode_video, R.string.play_mode_music};
 			});
 		}
+		sub1.addBooleanPref(o -> {
+			o.store = mediaPrefs;
+			o.pref = MediaLibPrefs.GAPLESS;
+			o.title = R.string.gapless_playback;
+			o.subtitle = R.string.gapless_playback_sub;
+		});
 
 		sub1 = set.subSet(o -> {
 			o.title = R.string.playback_control;

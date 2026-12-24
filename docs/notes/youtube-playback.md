@@ -285,7 +285,8 @@ Items marked resolved were tested OK on the device; the numbers are kept so refe
 3. ~~**The search widget and the keyboard**~~ **Resolved: tested OK on device** (`HomeHost#followKeyboard` lifts the page layer with the keyboard;
    `HOME keyboard lift` lines say what it computed).
 4. ~~**Media card art looks blocky on One UI**~~ **Resolved: not seen any more on the device.**
-5. **A YouTube hand-over whose page never starts leaves the local engine muted with no error.**
+5. ~~**A YouTube hand-over whose page never starts leaves the local engine muted with no error.**~~ Fixed (`watchHandOver`, see the smooth playback
+   round at the end), tested off the device only.
 6. **A micro-stutter at the start of a YouTube song** (play, tiny pause, play; also on the very first play after an app start). Not solved;
    the best lead so far, from the device log of Oct 28:
    - **Ruled out**: the app's own work (`STATE start load` small: main thread late at most ~20 ms, no blocking GC; the one bad case,
@@ -388,3 +389,38 @@ the page did not read as ended yet.
 **Third Oct 30 log (a song seeked forward, then let end):** the page paused itself at the end, and by the 0.5 s probe it had already gone on by itself (`page=1|0|1|0|15.0|186|1|1|0`: playing, ad flag set,
 clock 15 s, last seconds 1 s ago), so "paused near 0:00" did not hold and the song was not taken as ended. The just-ended memory (last 5 s seen within 20 s, same video) now also counts when
 the clock is under 2 s, the ad flag is set, or the clock is within 3 s of the length, paused or not.
+
+## Smooth playback round (December): fixes, gapless, loading ahead, Go to channel, tests off the device
+
+**Nothing in this section has run on a device or against live YouTube.** It was checked with the tools at the end of the section.
+
+**Fixes to what was there**
+- Hidden page (Home or Music tab in front): the end of a song was cut about 1.5 s early in loudness and the next one jumped in at full volume, because
+  the fades were left out there. They run now, driven by `timeupdate` as well (`youtube_fade.js`). After a stall the sound eases back in.
+- A page `playing` that only repeats what is known (after a stall, a seek) no longer publishes the whole session again: `MediaSessionCallback#syncPosition`.
+- A switch that hangs: after 2 s `YoutubeMediaEngine#nudgeSwitch` asks the page what became of it (`YT` lines) and plays a video that was loaded but left paused.
+- The ad check searched the whole document on every change of the page. It runs at once only for changes inside the player, and at most 3 times
+  a second (`calmJs`) for the rest, like the banner and autoplay observers. 200 changes of a long feed: 170 ms before, about 34 ms after. An ad is sought to its end once, not on every change.
+- A damaged or missing file in the Music queue is skipped (`skipUnplayable`, at most 3 in a row, `ENGINE unplayable song skipped`); it used to stop the music.
+- **Open issue 5, fixed**: a hand-over to YouTube whose page never starts. `watchHandOver` gives it `OfflineFallback.startMs()` (30 s by default), then the
+  song that was faded out is heard again, the session says what is true and a top popup tells the user (`TRANSPORT hand-over never started`).
+
+**Gapless playback** (`MediaLibPrefs.GAPLESS`, Settings > Playback, experimental, off): `MediaEngineBase` reports `onEngineNearEnd` from 20 s before the end;
+`MediaSessionCallback#nextAhead/canJoin` decide each time whether the next item may be joined (both files on the phone, sound only, same engine, speed and effects,
+nothing that ends or repeats after this one) and `ExoPlayerEngine#setNext` puts it in the same player's list. The change is `onEngineMovedOn`: no fade, no new player.
+Streamed YouTube can't be gapless (the page has one player): the fades and the silent warm-up are left out between two songs in music mode, no more.
+
+**Load the next song ahead** (`YoutubeAddon.YT_PRELOAD_NEXT`, YouTube settings, experimental, off): 15 s into a song the page's player is asked for the queue's next
+video (`preloadVideoById`, internal to YouTube's player; "unsupported" is logged if it goes away). Also near the end of a downloaded song followed by a streamed one.
+
+**Go to channel** (`ytdl/YtChannelMenu`, `spotify/YoutubeChannel`, `Action.GO_TO_CHANNEL`): in every single-item menu of a YouTube video, the queue rows (held), the
+artist's name on the Music tab, the YouTube control panel menu, floating buttons and All in One. While a video plays in the page its channel is listed in the search panel
+(`YoutubeSearchPanel#showChannel`), because the channel's own page would leave the watch page and end the video; otherwise that page opens. InnerTube `next` gives the
+channel (oEmbed as the fallback), `browse` its videos. `YT go to channel` / `channel listed` / `channel page` lines say what was found.
+
+**Tests off the device** (`tools/`, for a session with network access to dl.google.com; run `tools/setup.sh` once)
+- `tools/gw compile`: the app and the web module in Java, seconds instead of a CI round.
+- `tools/gw app-tests [--tests "*Gapless*"]`: the real media service, queue and ExoPlayer on the JVM (Robolectric) with a fake sound output (`Speaker`) that records every sample.
+- `xvfb-run -a node tools/page-tests/test.js [part of a name]`: the app's own page scripts, taken out of the Java source, in Chromium on a stand-in for YouTube's player.
+- They cannot show: YouTube's real page, a phone's sound output (open issue 6), Android Auto, how anything looks.
+- `tools/gw test` (the older unit tests): `SubtitlesTest.testScheduler` can wait for ever on a slow start, since it needs every 10 ms caption to be shown in time. Not caused by the app; run the others by name.

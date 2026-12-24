@@ -696,6 +696,7 @@ public class DownloadsFragment extends MainActivityFragment implements YtDownloa
 							});
 				}
 				a.addPlaylistMenu(b, completed(Collections.singletonList(pi)));
+				me.aap.fermata.ytdl.YtChannelMenu.addTo(b, a, pi);
 				YtDownloadMenu.addTo(b, a, Collections.singletonList(pi));
 				b.addItem(R.id.share_item, R.drawable.share, R.string.share).setHandler(i -> {
 					ShareSheet.share(a, pi);

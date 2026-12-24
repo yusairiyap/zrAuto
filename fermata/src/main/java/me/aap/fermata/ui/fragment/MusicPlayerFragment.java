@@ -342,6 +342,11 @@ public class MusicPlayerFragment extends MainActivityFragment implements
 			title.setRequestedFrameRate(View.REQUESTED_FRAME_RATE_CATEGORY_NORMAL);
 		}
 		artist = view.findViewById(R.id.music_track_artist);
+		// The channel's name is the way to the channel, as on YouTube.
+		artist.setOnClickListener(v -> {
+			String id = me.aap.fermata.ytdl.YtDownloads.videoIdOf(currentTrack());
+			if (id != null) me.aap.fermata.ytdl.YtChannelMenu.openCurrent(getActivityDelegate());
+		});
 		position = view.findViewById(R.id.music_position);
 		duration = view.findViewById(R.id.music_duration);
 		seek = view.findViewById(R.id.music_seek);
@@ -2926,6 +2931,13 @@ public class MusicPlayerFragment extends MainActivityFragment implements
 			v.setOnClickListener(x -> {
 				MusicTrackItem t = track;
 				if (t != null) MusicPlayer.playTrack(getActivityDelegate(), t, 0);
+			});
+			// Its menu, as on Home's queue card: play next, as video, its channel, download, share, remove.
+			v.setOnLongClickListener(x -> {
+				MusicTrackItem t = track;
+				if (t == null) return false;
+				me.aap.fermata.ui.home.widget.QueueWidget.showMenu(getActivityDelegate(), t);
+				return true;
 			});
 			v.findViewById(R.id.music_row_drag).setOnTouchListener((x, e) -> {
 				if (e.getActionMasked() == MotionEvent.ACTION_DOWN) touchHelper.startDrag(this);

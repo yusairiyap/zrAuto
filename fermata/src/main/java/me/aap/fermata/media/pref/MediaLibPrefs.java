@@ -31,6 +31,16 @@ public interface MediaLibPrefs extends BrowsableItemPrefs {
 			Pref.s("RESUME_EXT_ITEM", (String) null).withInheritance(false);
 	Pref<LongSupplier> RESUME_EXT_POS = Pref.l("RESUME_EXT_POS", 0).withInheritance(false);
 
+	/**
+	 * Songs run into each other (experimental, Settings &gt; Playback): downloaded and local ones are joined in ExoPlayer, streamed
+	 * YouTube ones change without the end fade and the silent start. See {@code MediaSessionCallback#onEngineNearEnd}.
+	 */
+	Pref<BooleanSupplier> GAPLESS = Pref.b("GAPLESS_PLAYBACK", false).withInheritance(false);
+
+	default boolean getGaplessPref() {
+		return getBooleanPref(GAPLESS);
+	}
+
 	default boolean getPlayAsMusicByDefaultPref() {
 		return getIntPref(DEFAULT_PLAY_MODE) == PLAY_MODE_MUSIC;
 	}
