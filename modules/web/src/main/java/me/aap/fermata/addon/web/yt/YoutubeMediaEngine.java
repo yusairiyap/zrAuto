@@ -1366,40 +1366,31 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 		}
 	}
 
-	/** Further in than this, Previous starts the video again rather than going to the one before. */
-	private static final long PREV_RESTART_MS = 3000L;
 	/** How long the page has to move to its previous video before Previous restarts this one. */
 	private static final long PREV_WAIT_MS = 3500L;
 
 	/**
-	 * Previous with no queue behind the video: from the start of this one when it has played a few
-	 * seconds (as any player does), else the player's previous video -- or, when it has none (a video
+	 * Previous with no queue behind the video (one that has played a few seconds was already started over, when the setting
+	 * says so: MediaSessionCallback#onSkipToPrevious): the player's previous video -- or, when it has none (a video
 	 * opened on its own), this one from the start. It used to only ask the page, which on a first video
 	 * did nothing at all: the loading circle turned for good and the session stayed "skipping".
 	 */
 	private void previousOrRestart() {
 		String before = currentVideoId;
 		int gen = ++switchWatchGen;
-		web.getPosition().main().onCompletion((pos, err) -> {
+		web.afterAudioFadeOut(() -> {
 			if ((gen != switchWatchGen) || (cb.getEngine() != this)) return;
-			if ((pos != null) && (pos > PREV_RESTART_MS)) {
-				restartForPrevious("played " + (pos / 1000) + "s");
-				return;
-			}
-			web.afterAudioFadeOut(() -> {
+			web.previousInPlayer(asked -> {
 				if (gen != switchWatchGen) return;
-				web.previousInPlayer(asked -> {
-					if (gen != switchWatchGen) return;
-					if (!asked) {
-						restartForPrevious("no previous in the player");
-						return;
-					}
-					me.aap.utils.app.App.get().getHandler().postDelayed(() -> {
-						if ((gen != switchWatchGen) || (cb.getEngine() != this) || !expectingPageNav) return;
-						if (!java.util.Objects.equals(before, currentVideoId)) return;
-						restartForPrevious("the player stayed on this video");
-					}, PREV_WAIT_MS);
-				});
+				if (!asked) {
+					restartForPrevious("no previous in the player");
+					return;
+				}
+				me.aap.utils.app.App.get().getHandler().postDelayed(() -> {
+					if ((gen != switchWatchGen) || (cb.getEngine() != this) || !expectingPageNav) return;
+					if (!java.util.Objects.equals(before, currentVideoId)) return;
+					restartForPrevious("the player stayed on this video");
+				}, PREV_WAIT_MS);
 			});
 		});
 	}

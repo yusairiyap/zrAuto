@@ -341,7 +341,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		long actions = state.getActions();
 		if (actions == 0) return state;
 		long want = actions | ACTION_SKIP_TO_PREVIOUS | ACTION_SKIP_TO_NEXT;
-		if (isAtListStart()) want &= ~ACTION_SKIP_TO_PREVIOUS;
+		if (!isPreviousAvailable()) want &= ~ACTION_SKIP_TO_PREVIOUS;
 		if (isAtListEnd()) want &= ~ACTION_SKIP_TO_NEXT;
 		return (want == actions) ? state : new PlaybackStateCompat.Builder(state).setActions(want).build();
 	}
@@ -349,6 +349,11 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	/** Whether Previous has nowhere to go, see {@link #isAtListEdge}. */
 	public boolean isAtListStart() {
 		return isAtListEdge(false);
+	}
+
+	/** Whether the Previous button does anything: there is a track before this one, or it starts this one over. */
+	public boolean isPreviousAvailable() {
+		return !isAtListStart() || isRestartable();
 	}
 
 	/** Whether Next has nowhere to go, see {@link #isAtListEdge}. */
@@ -919,6 +924,59 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	@Override
 	public void onSkipToPrevious() {
 		if (interceptTransport(KeyTester.Transport.PREV)) return;
+		int gen = ++previousGen;
+		MediaEngine eng = getEngine();
+		if (!canRestart() || (SystemClock.uptimeMillis() < skipFadingUntil)) {
+			skipToPreviousTrack();
+			return;
+		}
+		// The first song has nothing before it: from its start, however far it is.
+		if (isAtListStart()) {
+			restartSong(0);
+			return;
+		}
+		PlayableItem i = eng.getSource();
+		eng.getPosition().main().onCompletion((pos, err) -> {
+			if (gen != previousGen) return;
+			previousGen++;
+			if ((getEngine() != eng) || (eng.getSource() != i)) return;
+			if ((pos != null) && (pos > PREV_RESTART_MS)) restartSong(pos);
+			else skipToPreviousTrack();
+		});
+		// YouTube's page is asked where it is; one that does not answer must not leave the button dead.
+		me.aap.utils.app.App.get().getHandler().postDelayed(() -> {
+			if (gen != previousGen) return;
+			previousGen++;
+			skipToPreviousTrack();
+		}, 700);
+	}
+
+	/** Further in than this, Previous starts the song over (when its setting says so) rather than going to the one before. */
+	public static final long PREV_RESTART_MS = 3000L;
+	// The Previous press whose song position is still being asked for, see onSkipToPrevious().
+	private int previousGen;
+
+	/** Whether Previous may go to the start of this song now: not while another is on its way, the position is still the old one's. */
+	public boolean canRestart() {
+		int st = getPlaybackState().getState();
+		return ((st == STATE_PLAYING) || (st == STATE_PAUSED) || (st == STATE_BUFFERING)) && isRestartable();
+	}
+
+	/** Whether Previous goes to the start of a song like this one first (Settings > Playback control): not for a live stream. */
+	private boolean isRestartable() {
+		if (!getPlaybackControlPrefs().getPrevRestartsPref()) return false;
+		MediaEngine eng = getEngine();
+		PlayableItem i = (eng == null) ? null : eng.getSource();
+		return (i != null) && !(i instanceof StreamItem) && !i.isStream() && i.isSeekable() && (eng != handOverFrom);
+	}
+
+	private void restartSong(long pos) {
+		DiagnosticLog.log(LogCat.TRANSPORT, "previous: this song from the start", "pos=" + pos);
+		onSeekTo(0);
+	}
+
+	/** To the track before this one whatever the setting: a cover swiped back. */
+	public void skipToPreviousTrack() {
 		if (isAtListStart()) {
 			DiagnosticLog.log(LogCat.TRANSPORT, "previous ignored: first in the list");
 			return;
@@ -973,6 +1031,9 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 
 	// When an item was last handed to another player (YouTube's page), see skipWithFade() and watchHandOver().
 	private volatile long handedOverAt;
+	// The local engine that waits, silent, for YouTube's page to take over, see watchHandOver().
+	@Nullable
+	private MediaEngine handOverFrom;
 	// Whether something played when playItemNow() was asked for another item.
 	private boolean playedBeforeItem;
 
@@ -1135,7 +1196,9 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	private void watchHandOver(MediaEngine eng, @Nullable PlayableItem was, long at) {
 		// An item that was asked for by itself has put the session in "connecting" by now, a skip has not.
 		boolean played = isPlaying() || ((getPlaybackState().getState() == STATE_CONNECTING) && playedBeforeItem);
+		handOverFrom = eng;
 		me.aap.utils.app.App.get().getHandler().postDelayed(() -> {
+			if (handedOverAt == at) handOverFrom = null;
 			if ((handedOverAt != at) || (getEngine() != eng) || (eng.getSource() != was)) return;
 			DiagnosticLog.w(LogCat.TRANSPORT, "hand-over never started", "playing=" + played, "item=" + was);
 			BufferingIndicator.setBuffering(false);
@@ -1406,6 +1469,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		BufferingIndicator.setBuffering(false);
 		resumeItem = null;
 		preloadedId = null;
+		handOverFrom = null;
 		unplayable = 0;
 		engine.getPosition().and(engine.getSpeed()).main().onSuccess(h -> {
 			// Another engine took over while the position was fetched: not this one's state to publish.

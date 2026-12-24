@@ -182,7 +182,7 @@ Moved verbatim out of CLAUDE.md so it is only read when a task touches this area
   setting used to change, so the Home Queue card (which only follows `MusicQueue.Listener`) kept the old order after Shuffle on Home's card.
 - **A page restored after the app was killed** (the fragment's saved `url`, with YouTube not playing then) is kept
   quiet until asked (`YoutubeMediaEngine#quietRestoredPage`): its autoplay used to start the old song on app open.
-- **Previous / Next go nowhere past the ends of a list**: on the first / last song of the Music queue (its
+- **Previous / Next go nowhere past the ends of a list** (Previous on the first song only with "Previous starts the song over first" off): on the first / last song of the Music queue (its
   play order), a playlist or Favorites with Repeat off (`MediaSessionCallback#isAtListEdge`; for YouTube, the
   engine's queue item; a playlist/Favorites with Shuffle on never counts) they are dimmed and take no taps in the
   control panel (`FermataServiceUiBinder#updateSkipButtons`), the fullscreen overlay
@@ -417,6 +417,13 @@ video (`preloadVideoById`, internal to YouTube's player; "unsupported" is logged
 artist's name on the Music tab, the YouTube control panel menu, floating buttons and All in One. While a video plays in the page its channel is listed in the search panel
 (`YoutubeSearchPanel#showChannel`), because the channel's own page would leave the watch page and end the video; otherwise that page opens. InnerTube `next` gives the
 channel (oEmbed as the fallback), `browse` its videos. `YT go to channel` / `channel listed` / `channel page` lines say what was found.
+
+**Previous starts the song over first** (`PlaybackControlPrefs.PREV_RESTARTS`, Settings > Playback control, on by default): decided in one place,
+`MediaSessionCallback#onSkipToPrevious`, for the car, media buttons, the notification and every Previous button on screen (the Music tab, the Home card and
+a YouTube video without a queue each had their own copy of it before). Past 3 s (`PREV_RESTART_MS`) it seeks to 0:00, playing or paused; else, or pressed again, the song before.
+Not for live streams, nor while another song is on its way. With it on, Previous stays available on the first song of a list (`isPreviousAvailable`), since it
+starts that one over; off, it is dimmed there as before. A swiped cover always goes to the song before (`skipToPreviousTrack`). `TRANSPORT previous: this song from the start`.
+Car mode's own use of the key and key bindings still come first. Tested off the device only (`PreviousTest`).
 
 **Tests off the device** (`tools/`, for a session with network access to dl.google.com; run `tools/setup.sh` once)
 - `tools/gw compile`: the app and the web module in Java, seconds instead of a CI round.

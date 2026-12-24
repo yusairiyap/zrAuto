@@ -254,7 +254,7 @@ public class FermataServiceUiBinder extends BasicEventBroadcaster<FermataService
 	 * MediaSessionCallback#isAtListEdge).
 	 */
 	private void updateSkipButtons() {
-		if (prevButton != null) setSkipAvailable(prevButton, !sessionCallback.isAtListStart());
+		if (prevButton != null) setSkipAvailable(prevButton, sessionCallback.isPreviousAvailable());
 		if (nextButton != null) setSkipAvailable(nextButton, !sessionCallback.isAtListEnd());
 	}
 

@@ -883,7 +883,7 @@ final class MediaWidget extends HomeWidgetView {
 		next.setAlpha(none ? 0.4f : 1f);
 		// Dimmed and dead on the first / last song of the queue (a list) with Repeat off, as on the Music tab.
 		boolean playingNow = !none && (cb.getCurrentItem() != null);
-		FermataServiceUiBinder.setSkipAvailable(prev, !(playingNow && cb.isAtListStart()));
+		FermataServiceUiBinder.setSkipAvailable(prev, !playingNow || cb.isPreviousAvailable());
 		FermataServiceUiBinder.setSkipAvailable(next, !(playingNow && cb.isAtListEnd()));
 		play.setAlpha(1f);
 
@@ -1177,10 +1177,10 @@ final class MediaWidget extends HomeWidgetView {
 			skipFromSavedQueue(false);
 			return;
 		}
-		if (cb.isAtListStart()) return;
-		// Like any player: back to the start first, unless it has only just begun.
-		if (position() > 3000) {
-			cb.onSeekTo(0);
+		if (!cb.isPreviousAvailable()) return;
+		// Back to the start of the song first (see MediaSessionCallback#onSkipToPrevious): nothing to show as loading then.
+		if (cb.canRestart() && (cb.isAtListStart() || (position() > MediaSessionCallback.PREV_RESTART_MS))) {
+			cb.onSkipToPrevious();
 			return;
 		}
 		skipUntil = SystemClock.elapsedRealtime() + 2500;

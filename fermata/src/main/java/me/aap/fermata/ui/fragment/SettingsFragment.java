@@ -758,6 +758,12 @@ public class SettingsFragment extends MainActivityFragment
 
 		sub1.addBooleanPref(o -> {
 			o.store = a.getPlaybackControlPrefs();
+			o.pref = PlaybackControlPrefs.PREV_RESTARTS;
+			o.title = R.string.prev_restarts;
+			o.subtitle = R.string.prev_restarts_sub;
+		});
+		sub1.addBooleanPref(o -> {
+			o.store = a.getPlaybackControlPrefs();
 			o.pref = PlaybackControlPrefs.PLAY_PAUSE_STOP;
 			o.title = R.string.play_pause_stop;
 		});
