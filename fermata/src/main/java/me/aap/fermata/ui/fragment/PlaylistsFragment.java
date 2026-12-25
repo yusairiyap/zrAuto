@@ -36,6 +36,7 @@ import me.aap.fermata.media.pref.PlaylistsPrefs;
 import me.aap.fermata.media.service.FermataServiceUiBinder;
 import me.aap.fermata.spotify.SpotifyPlaylistSync;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
+import me.aap.fermata.ui.home.HomePins;
 import me.aap.fermata.ui.view.MediaItemMenuHandler;
 import me.aap.fermata.ytdl.YtDownloadMenu;
 import me.aap.fermata.ytdl.YtThumbnails;
@@ -415,9 +416,45 @@ public class PlaylistsFragment extends MediaLibFragment {
 		@Override
 		protected boolean onItemMove(int fromPosition, int toPosition) {
 			BrowsableItem p = getParent();
+			if ((p instanceof Playlists) && (isPinned(getList().get(fromPosition)) != isPinned(getList().get(toPosition)))) {
+				// The pinned ones stay together on top: said once, when it is let go of.
+				crossedPins = true;
+				moveRefused();
+				return false;
+			}
+			crossedPins = false;
 			if (p instanceof Playlist) ((Playlist) p).moveItem(fromPosition, toPosition);
 			else ((Playlists) p).moveItem(fromPosition, toPosition);
 			return super.onItemMove(fromPosition, toPosition);
+		}
+
+		/** The last move of this drag was refused: over the line between the pinned playlists and the others. */
+		private boolean crossedPins;
+
+		private boolean isPinned(MediaItemWrapper w) {
+			return HomePins.isPinned(getMainActivity().getPrefs(), w.getItem().getId());
+		}
+
+		@Override
+		protected void onDragStarted(@NonNull RecyclerView.ViewHolder vh) {
+			crossedPins = false;
+			super.onDragStarted(vh);
+		}
+
+		@Override
+		protected void onDragEnded(@NonNull RecyclerView.ViewHolder vh) {
+			super.onDragEnded(vh);
+			if (crossedPins) TopToast.show(R.drawable.pin, R.string.playlist_pinned_first);
+			crossedPins = false;
+		}
+
+		/** The list of playlists: the pinned ones stay on top, whatever was moved. */
+		@Override
+		void applyOrder(List<MediaItemWrapper> order) {
+			if (getParent() instanceof Playlists) {
+				order.sort((w1, w2) -> Boolean.compare(isPinned(w2), isPinned(w1)));
+			}
+			super.applyOrder(order);
 		}
 
 		/**

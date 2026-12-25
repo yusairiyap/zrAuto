@@ -53,7 +53,9 @@ public class MediaItemListViewAdapter extends MovableRecyclerViewAdapter<MediaIt
 	@Nullable
 	private MediaItemViewHolder menuAfterDrag;
 	private boolean movedDuringDrag;
-	private boolean dragStarted;
+	/** The item being dragged right now, whoever started it (us, or ItemTouchHelper's own long press). */
+	@Nullable
+	private RecyclerView.ViewHolder dragged;
 
 	public MediaItemListViewAdapter(MainActivityDelegate activity) {
 		this.activity = activity;
@@ -245,24 +247,31 @@ public class MediaItemListViewAdapter extends MovableRecyclerViewAdapter<MediaIt
 		}
 		menuAfterDrag = h;
 		movedDuringDrag = false;
-		dragStarted = false;
-		th.startDrag(h);
-		if (dragStarted) return true;
+		// ItemTouchHelper hears the same long press, usually just before the item does: the drag is on then, and
+		// startDrag() does nothing. Taking that for "could not start" opened the menu over the drag.
+		if (dragged != h) th.startDrag(h);
+		if (dragged == h) return true;
 		menuAfterDrag = null;
 		return false;
 	}
 
 	@Override
 	protected void onDragStarted(@NonNull RecyclerView.ViewHolder vh) {
-		if (vh == menuAfterDrag) dragStarted = true;
+		dragged = vh;
 	}
 
 	@Override
 	protected void onDragEnded(@NonNull RecyclerView.ViewHolder vh) {
 		MediaItemViewHolder h = menuAfterDrag;
 		menuAfterDrag = null;
+		dragged = null;
 		if ((h == null) || (h != vh) || movedDuringDrag) return;
 		h.getItemView().showItemMenu();
+	}
+
+	/** The dragged item was over a place it can't go to: letting it go is not a long press any more. */
+	protected void moveRefused() {
+		movedDuringDrag = true;
 	}
 
 	@CallSuper
