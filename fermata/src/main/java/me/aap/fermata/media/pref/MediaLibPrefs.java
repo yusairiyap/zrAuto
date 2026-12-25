@@ -31,6 +31,30 @@ public interface MediaLibPrefs extends BrowsableItemPrefs {
 			Pref.s("RESUME_EXT_ITEM", (String) null).withInheritance(false);
 	Pref<LongSupplier> RESUME_EXT_POS = Pref.l("RESUME_EXT_POS", 0).withInheritance(false);
 
+	/**
+	 * Songs run into each other (experimental, Settings &gt; Playback): downloaded and local ones are joined in ExoPlayer, streamed
+	 * YouTube ones change without the end fade and the silent start. See {@code MediaSessionCallback#onEngineNearEnd}.
+	 */
+	Pref<BooleanSupplier> GAPLESS = Pref.b("GAPLESS_PLAYBACK", false).withInheritance(false);
+
+	/** With {@link #GAPLESS}: how long (seconds) the end of a song that dies away is mixed with the start of the next; 0: not. */
+	Pref<IntSupplier> CROSSFADE = Pref.i("CROSSFADE_SECONDS", 2).withInheritance(false);
+
+	/** Every song at the same loudness, YouTube's own reference; see {@link me.aap.fermata.media.engine.loudness.Loudness}. */
+	Pref<BooleanSupplier> NORMALIZE = Pref.b("NORMALIZE_VOLUME", false).withInheritance(false);
+
+	default int getCrossfadePref() {
+		return Math.max(0, Math.min(12, getIntPref(CROSSFADE)));
+	}
+
+	default boolean getNormalizePref() {
+		return getBooleanPref(NORMALIZE);
+	}
+
+	default boolean getGaplessPref() {
+		return getBooleanPref(GAPLESS);
+	}
+
 	default boolean getPlayAsMusicByDefaultPref() {
 		return getIntPref(DEFAULT_PLAY_MODE) == PLAY_MODE_MUSIC;
 	}

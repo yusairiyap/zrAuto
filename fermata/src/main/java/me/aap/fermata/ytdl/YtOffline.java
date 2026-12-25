@@ -13,9 +13,9 @@ import me.aap.fermata.media.engine.MediaEngine;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
 import me.aap.fermata.media.pref.MediaPrefs;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
+import me.aap.fermata.ui.view.TopToast;
 import me.aap.fermata.util.DiagnosticLog;
 import me.aap.fermata.util.LogCat;
-import me.aap.utils.ui.UiUtils;
 import me.aap.utils.vfs.VirtualResource;
 import me.aap.utils.vfs.local.LocalFileSystem;
 
@@ -121,10 +121,10 @@ public final class YtOffline {
 	/** Same, from where the page's player was when the connection gave out. */
 	public static void switchToDownloaded(MainActivityDelegate a, PlayableItem item, long pos) {
 		if (!tryPlayLocal(a, item, pos)) {
-			UiUtils.showToast(a.getContext(), R.string.ytdl_not_downloaded);
+			TopToast.show(R.drawable.download, R.string.ytdl_not_downloaded);
 			return;
 		}
-		UiUtils.showToast(a.getContext(), R.string.ytdl_playing_offline_copy);
+		TopToast.show(R.drawable.download, R.string.ytdl_playing_offline_copy);
 	}
 
 	/** Whether there's any downloaded video to play. */

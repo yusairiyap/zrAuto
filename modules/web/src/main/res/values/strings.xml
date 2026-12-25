@@ -20,13 +20,15 @@
     <string name="video_quality_highest">Highest available</string>
     <string name="try_to_skip_ad">Try to skip advertising</string>
     <string name="yt_start_warmup">Warm up the sound before a song starts</string>
-    <string name="yt_start_warmup_sub">Each new video plays its first moment silently and starts again from the beginning, so the hiccup of the sound starting up is not heard. Songs start about half a second later</string>
+    <string name="yt_start_warmup_sub">Avoid a stutter when a song starts. Songs start about half a second later</string>
+    <string name="yt_preload_next">Load the next song ahead (experimental)</string>
+    <string name="yt_preload_next_sub">Shorter gap between streamed songs. Uses a little more data. Turn off if songs stop or repeat</string>
     <string name="yt_fullscreen_tap">Fullscreen workaround (Android 17, experimental)</string>
-    <string name="yt_fullscreen_tap_sub">Android 17 only lets a YouTube video go fullscreen after a touch on its page, so the fullscreen button, Play as video and picture-in-picture stayed on the page. With this on the app gives the page that touch itself. Turn it off if videos pause or open by themselves</string>
+    <string name="yt_fullscreen_tap_sub">Let the app open fullscreen by itself on Android 17. Turn off if videos pause or open on their own</string>
     <string name="sponsorblock" translatable="false">SponsorBlock</string>
-    <string name="sponsorblock_sub">Skip crowd-sourced segments while watching YouTube.</string>
+    <string name="sponsorblock_sub">Skip sponsored parts of YouTube videos</string>
     <string name="sponsorblock_enable">Enable SponsorBlock</string>
-    <string name="sponsorblock_enable_sub">Fetches segment data from sponsor.ajay.app for the current video.</string>
+    <string name="sponsorblock_enable_sub">Gets the parts to skip from sponsor.ajay.app</string>
     <string name="sponsorblock_cat_sponsor">Sponsor segments</string>
     <string name="sponsorblock_cat_selfpromo">Self-promotion</string>
     <string name="sponsorblock_cat_interaction">Interaction reminders</string>
@@ -36,9 +38,9 @@
     <string name="sponsorblock_cat_hook">Hooks</string>
     <string name="sponsorblock_cat_music_offtopic">Non-music sections</string>
     <string name="sponsorblock_cat_filler">Filler</string>
-    <string name="sponsorblock_cat_filler_sub">Aggressive category; disabled by default.</string>
+    <string name="sponsorblock_cat_filler_sub">May skip a lot. Off by default</string>
     <string name="home_page">Home page</string>
-    <string name="home_page_sub">Opened by new tabs and the Home button. Leave empty for the built-in home page with your bookmark cards.</string>
+    <string name="home_page_sub">Page for new tabs and the Home button. Empty uses the built-in one</string>
     <string name="home_bg_enabled">Home page background</string>
     <string name="home_bg_blur">Home page background blur</string>
     <string name="home_bg_zoom">Home page background zoom</string>
@@ -63,7 +65,7 @@
     <string name="browser_search_hint">Search or enter address</string>
     <string name="yt_bubbles_title">YouTube suggestions</string>
     <string name="yt_bubbles_count">Suggestions on the bubbles tab</string>
-    <string name="yt_bubbles_count_sub">How many videos from your YouTube feed float around.</string>
+    <string name="yt_bubbles_count_sub">How many bubbles to show</string>
     <string name="yt_bubbles_tap">Tapping a bubble</string>
     <string name="yt_bubbles_tap_auto">Follows the current mode</string>
     <string name="yt_bubbles_tap_video">Always plays the video</string>
@@ -78,15 +80,15 @@
     <string name="browser_open_new_tab">Open in a new tab</string>
     <string name="browser_open">Open</string>
     <string name="yt_bubbles_show_thumbs">Show video thumbnails</string>
-    <string name="yt_bubbles_show_thumbs_sub">Off: every video is a wide one-line card with just its title.</string>
+    <string name="yt_bubbles_show_thumbs_sub">Off shows only the title</string>
     <string name="yt_bubbles_show_text">Show titles on the bubbles</string>
-    <string name="try_to_skip_ad_sub">Presses Skip for you on ads that can be skipped</string>
+    <string name="try_to_skip_ad_sub">Press Skip for you when an ad allows it</string>
     <string name="home_bg_zoom_sub">How much the start page picture is enlarged</string>
     <string name="home_bg_blur_sub">Soften the start page picture</string>
-    <string name="yt_bubbles_show_text_sub">Write the video\'s title inside each floating bubble</string>
-    <string name="user_agent_desktop_sub">How it introduces itself when a site is shown as a desktop page</string>
-    <string name="user_agent_sub">How the browser introduces itself to websites (the phone version)</string>
-    <string name="yt_bubbles_speed_sub">How fast the bubbles drift across the screen</string>
+    <string name="yt_bubbles_show_text_sub">Off shows only the picture</string>
+    <string name="user_agent_desktop_sub">What websites see in the desktop view</string>
+    <string name="user_agent_sub">What websites see in the mobile view</string>
+    <string name="yt_bubbles_speed_sub">How fast the bubbles move</string>
     <string name="home_bg_enabled_sub">Show a picture behind the browser\'s start page</string>
     <string name="home_bg_image_url_sub">Address of the picture shown behind the start page</string>
 </resources>

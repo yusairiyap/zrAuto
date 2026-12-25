@@ -1,0 +1,13 @@
+// Google's mirror of Maven Central instead of Central itself, which often answers 429 (too many requests) to cloud
+// machines. Only used by the scripts here, never by CI.
+def M = "https://maven-central.storage-download.googleapis.com/maven2/"
+def swap = { repos ->
+    repos.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).configureEach { r ->
+        if (r.url.toString().startsWith("https://repo.maven.apache.org/maven2")) r.url = uri(M)
+    }
+}
+beforeSettings { s -> s.pluginManagement.repositories { maven { url = uri(M) }; google(); gradlePluginPortal() } }
+gradle.beforeProject { p ->
+    swap(p.buildscript.repositories)
+    swap(p.repositories)
+}

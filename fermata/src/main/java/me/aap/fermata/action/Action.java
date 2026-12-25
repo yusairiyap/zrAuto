@@ -259,6 +259,8 @@ public enum Action {
 	SNAPSHOT(R.string.action_snapshot, a(me.aap.fermata.ui.view.VideoSnapshot::take)),
 	// Offline mode by hand (a flight): only downloaded items play and nothing waits for the network.
 	OFFLINE_TOGGLE(R.string.action_offline_toggle, a(a -> me.aap.fermata.util.NetworkState.toggleForcedOffline())),
+	// The YouTube channel of what plays. Persisted by ordinal: new actions only ever go at the end.
+	GO_TO_CHANNEL(R.string.youtube_channel, a(me.aap.fermata.ytdl.YtChannelMenu::openCurrent)),
 	;
 
 	private static final List<Action> all = unmodifiableList(asList(values()));

@@ -1395,7 +1395,7 @@ public class ControlPanelView extends ConstraintLayout
 		if ((videoId != null) && (stats == null)) YtStats.load(videoId, this::syncVideoControls);
 		c.setStats((stats == null) ? -1 : stats[0], (stats == null) ? -1 : stats[1]);
 		MediaSessionCallback cb = b.getMediaSessionCallback();
-		c.setSkipAvailable(!cb.isAtListStart(), !cb.isAtListEnd());
+		c.setSkipAvailable(cb.isPreviousAvailable(), !cb.isAtListEnd());
 	}
 
 	/** The title and artist to show for the playing item: {title, artist}, either can be null. */

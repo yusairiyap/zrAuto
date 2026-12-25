@@ -33,6 +33,8 @@ import me.aap.fermata.media.lib.MediaLib.Item;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.activity.MainActivityPrefs;
+import me.aap.fermata.util.DiagnosticLog;
+import me.aap.fermata.util.LogCat;
 import me.aap.utils.async.FutureSupplier;
 import me.aap.utils.function.BooleanSupplier;
 import me.aap.utils.function.IntSupplier;
@@ -76,6 +78,8 @@ public class YoutubeAddon extends WebBrowserAddon
 			"480p", "360p", "240p", "144p"};
 	private static final Pref<BooleanSupplier> YT_SKIP_ADD = Pref.b("YT_SKIP_ADD", true);
 	private static final Pref<BooleanSupplier> YT_START_WARMUP = Pref.b("YT_START_WARMUP", true);
+	// Experimental: the page's player loads the queue's next video ahead, see YoutubeWebView#preloadVideo().
+	private static final Pref<BooleanSupplier> YT_PRELOAD_NEXT = Pref.b("YT_PRELOAD_NEXT", false);
 	// Android 17: the page refuses a fullscreen the app asks for by itself, see YoutubeWebView#requestFullScreen().
 	private static final Pref<BooleanSupplier> YT_FULLSCREEN_TAP = Pref.b("YT_FULLSCREEN_TAP", true);
 	/** How many of the videos on the user's YouTube feed float around on the suggestions tab. */
@@ -263,6 +267,14 @@ public class YoutubeAddon extends WebBrowserAddon
 		}
 
 		@Override
+		public void preload(MainActivityDelegate a, String videoId) {
+			if (!preloadNext()) return;
+			YoutubeWebView web = (a.getFragment(getFragmentId()) instanceof YoutubeFragment f) ? f.getWebView() : null;
+			if (web == null) return;
+			web.preloadVideo(videoId, r -> DiagnosticLog.log(LogCat.YT, "next song loaded ahead", "id=" + videoId, "result=" + r, "from=local"));
+		}
+
+		@Override
 		public void showVideo(MainActivityDelegate a) {
 			// The video keeps playing through the tab switch, so nothing else would take it
 			// fullscreen (see YoutubeFragment#onPlayableChanged): done once the tab is showing.
@@ -420,6 +432,11 @@ public class YoutubeAddon extends WebBrowserAddon
 		@Override
 		public void removeSearchHistory(String query) {
 			YoutubeAddon.this.removeSearchHistory(query);
+		}
+
+		@Override
+		public void openChannel(MainActivityDelegate a, String videoId) {
+			YoutubeFragment.openChannel(a, videoId);
 		}
 
 		@Override
@@ -732,6 +749,10 @@ public class YoutubeAddon extends WebBrowserAddon
 		return getPreferenceStore().getBooleanPref(YT_START_WARMUP);
 	}
 
+	boolean preloadNext() {
+		return getPreferenceStore().getBooleanPref(YT_PRELOAD_NEXT);
+	}
+
 	boolean fullscreenTap() {
 		return getPreferenceStore().getBooleanPref(YT_FULLSCREEN_TAP);
 	}
@@ -942,6 +963,14 @@ public class YoutubeAddon extends WebBrowserAddon
 			o.pref = YT_START_WARMUP;
 			o.title = R.string.yt_start_warmup;
 			o.subtitle = R.string.yt_start_warmup_sub;
+			o.visibility = visibility;
+		});
+
+		set.addBooleanPref(o -> {
+			o.store = getPreferenceStore();
+			o.pref = YT_PRELOAD_NEXT;
+			o.title = R.string.yt_preload_next;
+			o.subtitle = R.string.yt_preload_next_sub;
 			o.visibility = visibility;
 		});
 

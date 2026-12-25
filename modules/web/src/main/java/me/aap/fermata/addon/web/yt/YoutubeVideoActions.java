@@ -54,6 +54,7 @@ final class YoutubeVideoActions {
 		}
 
 		a.addPlaylistMenu(b, completed(selection));
+		me.aap.fermata.ytdl.YtChannelMenu.addTo(b, a, videoId);
 		YtDownloadMenu.addTo(b, a, selection);
 	}
 }

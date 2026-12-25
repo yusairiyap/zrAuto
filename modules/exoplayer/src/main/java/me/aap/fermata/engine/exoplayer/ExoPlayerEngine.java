@@ -62,12 +62,14 @@ import me.aap.fermata.media.engine.AudioStreamInfo;
 import me.aap.fermata.media.engine.MediaEngine;
 import me.aap.fermata.media.engine.MediaEngineBase;
 import me.aap.fermata.media.engine.SubtitleStreamInfo;
+import me.aap.fermata.media.engine.loudness.Loudness;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
 import me.aap.fermata.media.pref.MediaPrefs;
 import me.aap.fermata.media.service.MediaSessionCallback;
 import me.aap.fermata.media.sub.SubGrid;
 import me.aap.fermata.media.sub.Subtitles;
 import me.aap.fermata.ui.view.VideoView;
+import me.aap.fermata.ytdl.YtOffline;
 import me.aap.utils.app.App;
 import me.aap.utils.async.FutureSupplier;
 import me.aap.utils.log.Log;
@@ -103,10 +105,19 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 	private final Timeline.Period period = new Timeline.Period();
 	private final PendingLoadAudioProcessor audioProc = new PendingLoadAudioProcessor(accessor);
 	private final StageAudioProcessor stageProc = new StageAudioProcessor();
+	private final JoinAudioProcessor joinProc = new JoinAudioProcessor();
+	// What was left out at the start of the song playing, which joined the one before (see JoinAudioProcessor).
+	private long headMs;
 	private final ExoPlayer player;
 	@Nullable
 	private AudioEffects audioEffects;
 	private volatile PlayableItem source;
+	// The track that follows with no gap, waiting in the player behind the one playing (see setNext()).
+	@Nullable
+	private PlayableItem ahead;
+	// One that could not be played that way: it gets a start of its own.
+	@Nullable
+	private String aheadFailed;
 	private boolean preparing;
 	private boolean buffering;
 	private boolean isHls;
@@ -133,7 +144,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 								.setPcmBufferMultiplicationFactor(16)
 								.setOffloadBufferDurationUs(120_000_000).build())
 						.setAudioProcessorChain(
-								new DefaultAudioSink.DefaultAudioProcessorChain(audioProc, stageProc)).build();
+								new DefaultAudioSink.DefaultAudioProcessorChain(joinProc, audioProc, stageProc)).build();
 			}
 		}).setMediaSourceFactory(msFactory).setWakeMode(C.WAKE_MODE_LOCAL).build();
 		player.addListener(this);
@@ -180,6 +191,10 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 			stop();
 		}
 		this.source = source;
+		ahead = null; // setMediaItem() below clears the player's list.
+		headMs = 0;
+		joinProc.start(!source.isVideo() && !source.isStream() && source.getLib().getPrefs().getGaplessPref(),
+				source.getLib().getPrefs().getNormalizePref(), gainOf(source));
 		// A Music tab track never shows subtitles (its tab does not, and its picture is off): generating
 		// them would only make its sound wait on the transcriptor.
 		boolean musicTrack = source instanceof me.aap.fermata.addon.music.MusicTrackItem;
@@ -188,7 +203,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 			DiagnosticLog.log(LogCat.ENGINE, "SubGen off for a Music tab track", "item=" + source);
 		}
 		// A downloaded YouTube video sounds as it does on YouTube: the page's equalizer applies.
-		stageProc.setFx(me.aap.fermata.ytdl.YtOffline.isDownloadedYoutube(source));
+		stageProc.start(YtOffline.isDownloadedYoutube(source));
 		accessor.sourceChanged(source);
 		// Keeps the CPU (and for a stream the network) awake while playing with the screen off.
 		player.setWakeMode(source.isNetResource() ? C.WAKE_MODE_NETWORK : C.WAKE_MODE_LOCAL);
@@ -233,10 +248,79 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 	public boolean adoptSource(PlayableItem src) {
 		PlayableItem cur = source;
 		if ((cur == null) || !cur.getLocation().equals(src.getLocation())) return false;
+		setNext(null);
 		source = src;
 		accessor.sourceChanged(src);
 		setVideoTrackDisabled(videoOff(src, shown));
 		return true;
+	}
+
+	/** The factor that brings {@code i} to the loudness of all others ("Same volume for all songs"); 1 when that is off. */
+	private float gainOf(PlayableItem i) {
+		if (!i.getLib().getPrefs().getNormalizePref()) return 1f;
+		return Loudness.get().gainOf(i, () -> {
+			// Measured by now, while it plays or waits.
+			if (i == source) joinProc.setGain(Loudness.get().gainOf(i, null));
+			else if (i == ahead) joinProc.setNextGain(Loudness.get().gainOf(i, null));
+		});
+	}
+
+	@Override
+	public boolean supportsNext() {
+		return true;
+	}
+
+	@Override
+	public void setNext(@Nullable PlayableItem next) {
+		if (next == ahead) return;
+		if ((next != null) && ((source == null) || preparing || (accessor.player == null) ||
+				((next.getOrigId() != null) && next.getOrigId().equals(aheadFailed)))) {
+			next = null;
+			if (ahead == null) return;
+		}
+		if (ahead != null) joinProc.cancel(gainOf(source));
+		int i = player.getCurrentMediaItemIndex();
+		if (player.getMediaItemCount() > i + 1) player.removeMediaItems(i + 1, player.getMediaItemCount());
+		ahead = next;
+		stageProc.setNextFx((next == null) ? null : YtOffline.isDownloadedYoutube(next));
+		if (next != null) joinProc.join(gainOf(next));
+		DiagnosticLog.log(LogCat.ENGINE, (next != null) ? "next track lined up" : "next track taken back", "next=" + next,
+				"left=" + (player.getDuration() - player.getCurrentPosition()));
+		if (next != null) player.addMediaItem(MediaItem.fromUri(next.getLocation()));
+	}
+
+	@Override
+	public void onTimelineChanged(@NonNull Timeline timeline, int reason) {
+		int i = player.getCurrentMediaItemIndex() + 1;
+		if ((ahead == null) || (i >= timeline.getWindowCount())) return;
+		if (timeline.getWindow(i, new Timeline.Window()).isPlaceholder) return;
+		joinProc.crossfade(ahead.getLib().getPrefs().getCrossfadePref() * 1000);
+	}
+
+	@Override
+	protected boolean joinsNext() {
+		return ahead != null;
+	}
+
+	@Override
+	public void onMediaItemTransition(@Nullable MediaItem item, int reason) {
+		PlayableItem next = ahead;
+		PlayableItem from = source;
+		if ((next == null) || (from == null) || (reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)) return;
+		ahead = null;
+		source = next;
+		joinProc.joined();
+		headMs = joinProc.getHeadMs();
+		DiagnosticLog.log(LogCat.ENGINE, "songs joined", "item=" + next, "endTrimmed=" + joinProc.getTailMs() + "ms",
+				"startTrimmed=" + headMs + "ms", "crossfade=" + joinProc.getMixedMs() + "ms");
+		stallRetried = false;
+		stallNudged = false;
+		accessor.sourceChanged(next);
+		int i = player.getCurrentMediaItemIndex();
+		if (i > 0) player.removeMediaItems(0, i);
+		joinedNext();
+		watchForStall();
+		listener.onEngineMovedOn(this, from);
 	}
 
 	@Override
@@ -351,6 +435,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		resetFade();
 		stopped(false);
 		player.stop();
+		ahead = null;
 		source = null;
 		accessor.sourceChanged(null);
 	}
@@ -401,7 +486,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 				pos -= tl.getPeriod(player.getCurrentPeriodIndex(), period).getPositionInWindowMs();
 			}
 		}
-		return pos - source.getOffset();
+		return pos + headMs - source.getOffset();
 	}
 
 	protected long subSchedulerClock() {
@@ -416,6 +501,10 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 	public void setPosition(long position) {
 		if (source == null) return;
 		var pos = source.getOffset() + position;
+		headMs = 0;
+		joinProc.seeked(gainOf(source));
+		stageProc.setFx(YtOffline.isDownloadedYoutube(source));
+		stageProc.setNextFx((ahead == null) ? null : YtOffline.isDownloadedYoutube(ahead));
 		player.seekTo(pos);
 		// A seek is not a stall (a file with few key frames takes seconds to show the new position):
 		// what the watchdog was waiting on is dropped, and it watches on only well after the seek.
@@ -822,6 +911,21 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 
 	@Override
 	public void onPlayerError(@NonNull PlaybackException error) {
+		PlayableItem next = ahead;
+		if (next != null) {
+			// Most likely the track waiting behind this one: this one plays on alone, and that one starts by itself after it.
+			DiagnosticLog.w(LogCat.ENGINE, "joined track failed, the song goes on without it", "next=" + next, error);
+			aheadFailed = next.getOrigId();
+			long left = player.getDuration() - player.getCurrentPosition();
+			setNext(null);
+			if ((left >= 0) && (left < 1500)) {
+				stopped(false);
+				listener.onEngineEnded(this);
+			} else {
+				player.prepare();
+			}
+			return;
+		}
 		listener.onEngineError(this, error);
 	}
 

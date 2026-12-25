@@ -547,7 +547,10 @@
     // reverb engines especially so), so a disabled effect should cost nothing, not just produce
     // silent output. rewireSpine()/applyToChain() below connect only the currently-enabled stages
     // into the active signal path, and only reconnect when the enabled set actually changes.
-    return {video, ctx, source, bands, bass, splitter, merger, dryR, delay, wetR, wetL,
+    // What youtube_fade.js raises a quiet song by (setLevel): first in the chain, so that the limiter at its end still holds.
+    const level = ctx.createGain();
+    source.connect(level);
+    return {video, ctx, source, level, bands, bass, splitter, merger, dryR, delay, wetR, wetL,
             reverbDry, reverbWet, limiter, fade, smoothReverb: null, convolutionReverb: null,
             reverbEngineName: null, reverbConnected: false, reverbDuration: null,
             width: null, diff: null, pos: null,
@@ -571,7 +574,7 @@
         try { chain.tail.disconnect(engine.input); } catch (err) { /* already disconnected */ }
       }
     }
-    try { chain.source.disconnect(); } catch (err) { /* already disconnected */ }
+    try { chain.level.disconnect(); } catch (err) { /* already disconnected */ }
     try { chain.bands[chain.bands.length - 1].disconnect(); } catch (err) { /* already disconnected */ }
     try { chain.bass.disconnect(); } catch (err) { /* already disconnected */ }
     try { chain.merger.disconnect(); } catch (err) { /* already disconnected */ }
@@ -581,7 +584,7 @@
       }
     }
 
-    let tail = chain.source;
+    let tail = chain.level;
     if (cfg.eqEnabled) {
       tail.connect(chain.bands[0]);
       tail = chain.bands[chain.bands.length - 1];
@@ -748,7 +751,7 @@
   }
 
   function disconnectChain(chain) {
-    const nodes = [chain.source, ...chain.bands, chain.bass, chain.splitter, chain.merger,
+    const nodes = [chain.source, chain.level, ...chain.bands, chain.bass, chain.splitter, chain.merger,
                     chain.dryR, chain.delay, chain.wetR, chain.wetL, chain.reverbDry,
                     chain.reverbWet, chain.limiter, chain.fade];
     // Include every internal node of whichever reverb engine(s) were actually built for this
@@ -859,6 +862,15 @@
     fadeParam(video) {
       const chain = state.chains.get(video);
       return chain ? {ctx: chain.ctx, gain: chain.fade.gain} : null;
+    },
+
+    // The factor a song is raised by (see youtube_fade.js levelSong); false if this element's sound does not come through here.
+    setLevel(video, factor) {
+      const chain = state.chains.get(video);
+      if (!chain) return false;
+      const g = chain.level.gain;
+      if (Math.abs(g.value - factor) > 0.001) rampValue(chain.ctx, g, factor);
+      return true;
     },
 
     // Whether Live Hall is actually running on this element's audio -- youtube_fade.js lets its

@@ -683,6 +683,26 @@ public class SettingsFragment extends MainActivityFragment
 				o.values = new int[]{R.string.play_mode_video, R.string.play_mode_music};
 			});
 		}
+		sub1.addBooleanPref(o -> {
+			o.store = mediaPrefs;
+			o.pref = MediaLibPrefs.GAPLESS;
+			o.title = R.string.gapless_playback;
+			o.subtitle = R.string.gapless_playback_sub;
+		});
+		sub1.addIntPref(o -> {
+			o.store = mediaPrefs;
+			o.pref = MediaLibPrefs.CROSSFADE;
+			o.title = R.string.crossfade;
+			o.subtitle = R.string.crossfade_sub;
+			o.seekMax = 12;
+			o.visibility = PrefCondition.create(mediaPrefs, MediaLibPrefs.GAPLESS);
+		});
+		sub1.addBooleanPref(o -> {
+			o.store = mediaPrefs;
+			o.pref = MediaLibPrefs.NORMALIZE;
+			o.title = R.string.normalize_volume;
+			o.subtitle = R.string.normalize_volume_sub;
+		});
 
 		sub1 = set.subSet(o -> {
 			o.title = R.string.playback_control;
@@ -750,6 +770,12 @@ public class SettingsFragment extends MainActivityFragment
 			o.values = timeUnits;
 		});
 
+		sub1.addBooleanPref(o -> {
+			o.store = a.getPlaybackControlPrefs();
+			o.pref = PlaybackControlPrefs.PREV_RESTARTS;
+			o.title = R.string.prev_restarts;
+			o.subtitle = R.string.prev_restarts_sub;
+		});
 		sub1.addBooleanPref(o -> {
 			o.store = a.getPlaybackControlPrefs();
 			o.pref = PlaybackControlPrefs.PLAY_PAUSE_STOP;

@@ -1,6 +1,7 @@
 package me.aap.fermata.engine.exoplayer;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 import androidx.media3.common.audio.AudioProcessor;
 import androidx.media3.common.util.UnstableApi;
@@ -34,11 +35,28 @@ final class StageAudioProcessor implements AudioProcessor {
 	private boolean processing;
 	/** Whether the YouTube equalizer's effects apply to what is playing: only for a downloaded video. */
 	private volatile boolean fx;
+	/** The same for the song that joins the one playing; null when none does. */
+	@Nullable
+	private volatile Boolean nextFx;
+	private volatile boolean clear;
+	// Takes effect with the next flush: what is still to come of the song before is in the old format.
+	private AudioFormat pending = AudioFormat.NOT_SET;
 	private float[] samples = new float[0];
 
 	/** The YouTube equalizer's effects on or off for what plays from now on. */
 	void setFx(boolean on) {
 		fx = on;
+	}
+
+	/** Another song starts by itself, with nothing of the last one in the filters. */
+	void start(boolean fx) {
+		this.fx = fx;
+		nextFx = null;
+		clear = true;
+	}
+
+	void setNextFx(@Nullable Boolean on) {
+		nextFx = on;
 	}
 
 	@Override
@@ -50,19 +68,17 @@ final class StageAudioProcessor implements AudioProcessor {
 	@Override
 	public AudioFormat configure(@NonNull AudioFormat inputAudioFormat) {
 		if ((inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) || (inputAudioFormat.channelCount != 2)) {
-			format = AudioFormat.NOT_SET;
-			dsp = null;
+			pending = AudioFormat.NOT_SET;
 			return AudioFormat.NOT_SET;
 		}
 
-		format = inputAudioFormat;
-		dsp = new FxDsp(inputAudioFormat.sampleRate);
+		pending = inputAudioFormat;
 		return inputAudioFormat;
 	}
 
 	@Override
 	public boolean isActive() {
-		return format != AudioFormat.NOT_SET;
+		return pending != AudioFormat.NOT_SET;
 	}
 
 	@Override
@@ -79,6 +95,10 @@ final class StageAudioProcessor implements AudioProcessor {
 		StageParams p = SoundStage.get().getParams();
 		FxParams f = fx ? FxSettings.get().getParams() : FxParams.OFF;
 		FxDsp dsp = this.dsp;
+		if (clear) {
+			clear = false;
+			if (dsp != null) dsp.reset();
+		}
 
 		if ((dsp == null) || (!p.isActive() && !f.isActive())) {
 			// Effects just switched off: what the filters and the hall still hold must not come back as
@@ -133,9 +153,22 @@ final class StageAudioProcessor implements AudioProcessor {
 
 	@Override
 	public void flush() {
+		// The end of one song and the start of the next (not a seek): the filters and the hall go on through it.
+		boolean ended = inputEnded;
+		boolean goesOn = ended && pending.equals(format);
 		output = EMPTY_BUFFER;
 		inputEnded = false;
-		if (dsp != null) dsp.reset();
+		if (!pending.equals(format)) {
+			format = pending;
+			dsp = (format == AudioFormat.NOT_SET) ? null : new FxDsp(format.sampleRate);
+		} else if (!goesOn && (dsp != null)) {
+			dsp.reset();
+		}
+		Boolean next = nextFx;
+		if (ended && (next != null)) {
+			fx = next;
+			nextFx = null;
+		}
 	}
 
 	@Override
@@ -144,6 +177,6 @@ final class StageAudioProcessor implements AudioProcessor {
 		scratch = EMPTY_BUFFER;
 		samples = new float[0];
 		dsp = null;
-		format = AudioFormat.NOT_SET;
+		format = pending = AudioFormat.NOT_SET;
 	}
 }

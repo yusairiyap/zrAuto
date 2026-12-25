@@ -157,6 +157,7 @@ public abstract class MediaEngineBase implements MediaEngine {
 				if (dur.isDoneNotFailed() && pos.isDoneNotFailed() && (fade == null) && isPlaying()) {
 					long d = dur.getOrThrow();
 					long left = (d > 0) ? (d - pos.getOrThrow()) : -1;
+					if ((left > 0) && (left <= NEAR_END_MS) && !endFaded) listener.onEngineNearEnd(MediaEngineBase.this, left);
 					// Far from the end: no need to look again 7 times a second for the whole track (a wake
 					// up each time, screen off too). Asleep until a little before the fade is due, a third
 					// of the way there at most (fast playback speeds), never more than a second.
@@ -164,7 +165,7 @@ public abstract class MediaEngineBase implements MediaEngine {
 						next = Math.max(END_WATCH_MS, Math.min(1000, (left - END_FADE_MS - 600) / 3));
 					}
 					if ((left > 0) && (left <= END_FADE_MS + END_WATCH_MS) && !endFaded &&
-							(d >= END_FADE_MIN_DURATION_MS)) {
+							(d >= END_FADE_MIN_DURATION_MS) && !joinsNext()) {
 						endFaded = true;
 						long ms = Math.max(100, left - 50);
 						if (volumeTarget > 0f) fadeTo(0f, ms, null, false, false);
@@ -185,6 +186,16 @@ public abstract class MediaEngineBase implements MediaEngine {
 			fadeHandler().postDelayed(this, next);
 		}
 	};
+
+	/** Whether the next track follows this one without a gap (see {@link MediaEngine#setNext}): then the end is not faded out. */
+	protected boolean joinsNext() {
+		return false;
+	}
+
+	/** The next track went on right after this one: the watch for the end starts over, the volume stays as it is. */
+	protected final void joinedNext() {
+		endFaded = false;
+	}
 
 	/** A video whose end leads elsewhere: Repeat One just starts it again, a black blink for nothing. */
 	private boolean isVideoWithRepeatOff() {

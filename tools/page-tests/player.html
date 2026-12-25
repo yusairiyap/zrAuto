@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<!-- A stand-in for YouTube's watch page: one player with the parts of its API the app uses, and the ways it was seen to misbehave
+     (window.quirks), playing generated tones from the tests' own server. -->
+<html><head><title>Mock - YouTube</title></head><body>
+<div id="movie_player" class="html5-video-player"><video playsinline crossorigin="anonymous"></video></div>
+<div id="feed"></div>
+<script>
+  const MEDIA = '__MEDIA__';
+  window.log = [];
+  window.Fermata = {event: (type, data) => window.log.push({w: performance.now(), type, data})};
+  window.quirks = {};
+  window.calls = [];
+  const p = document.getElementById('movie_player');
+  const v = p.querySelector('video');
+  const listeners = [];
+  let state = -1, id = '', len = 0;
+  const setState = (s) => { state = s; listeners.forEach((l) => l(s)); };
+  const url = (i) => MEDIA + '/' + i + '.wav?' + new URLSearchParams(window.quirks.media || {});
+  Object.assign(p, {
+    loadVideoById(a, start) {
+      if (typeof a === 'object') { start = a.startSeconds; a = a.videoId; }
+      window.calls.push(['loadVideoById', a, start]);
+      p.classList.remove('ended-mode');
+      if (!v.paused && window.quirks.pausesOnSwitch) v.pause();
+      id = a; len = 0;
+      setState(-1);
+      v.src = url(a);
+      // YouTube turns a song louder than its reference down by itself (not with quirks.unleveled).
+      if (window.quirks.loudness && !window.quirks.unleveled) v.volume = Math.min(1, Math.pow(10, -(window.quirks.loudness[a] || 0) / 20));
+      if (start) v.addEventListener('loadedmetadata', () => { v.currentTime = start; }, {once: true});
+      const q = window.quirks.staysPaused;
+      if (q) window.quirks.staysPaused = false;
+      else v.play().catch(() => {});
+    },
+    preloadVideoById(a, start) { window.calls.push(['preloadVideoById', a, start]); },
+    getVideoData: () => ({video_id: id, title: 'Title ' + id, author: 'Channel ' + id}),
+    getPlayerState: () => state,
+    getVolume: () => 100,
+    getPlayerResponse: () => ({videoDetails: {videoId: id},
+      playerConfig: {audioConfig: {loudnessDb: (window.quirks.loudness || {})[id]}}}),
+    getDuration: () => window.quirks.length || v.duration || 0,
+    getAvailableQualityLevels: () => ['hd720', 'large', 'tiny', 'auto'],
+    getPlaybackQuality: () => 'large',
+    setPlaybackQualityRange: (q) => window.calls.push(['quality', q]),
+    addEventListener: (n, l) => { if (n === 'onStateChange') listeners.push(l); },
+    removeEventListener: (n, l) => { const i = listeners.indexOf(l); if (i >= 0) listeners.splice(i, 1); },
+    playVideo: () => v.play().catch(() => {}),
+    pauseVideo: () => v.pause(),
+    seekTo: (t) => { v.currentTime = t; },
+  });
+  v.addEventListener('playing', () => setState(1));
+  v.addEventListener('waiting', () => setState(3));
+  v.addEventListener('pause', () => { if (!v.ended) setState(2); });
+  // YouTube's own reaction to the end: it moves on by itself. The app must keep this from running.
+  window.autonav = 0;
+  v.addEventListener('ended', () => { window.autonav++; });
+  // The end without an 'ended': paused, back at 0:00 under the replay button.
+  v.addEventListener('timeupdate', () => {
+    if (window.quirks.replayScreen && (v.duration - v.currentTime < 0.6)) {
+      window.quirks.replayScreen = false;
+      v.pause();
+      v.currentTime = 0;
+      p.classList.add('ended-mode');
+      state = 0;
+    }
+  });
+  // What the listener hears, about every 5 ms: from a worker, whose timer a hidden page does not slow down.
+  window.samples = [];
+  const w = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 5)'])));
+  w.onmessage = () => {
+    const on = !v.paused && !v.ended && !v.muted && (v.readyState >= 3) && !v.seeking;
+    window.samples.push([performance.now(), v.currentTime, on ? v.volume : 0, on ? 1 : 0]);
+  };
+</script></body></html>

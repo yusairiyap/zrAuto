@@ -245,13 +245,27 @@ public class YoutubeWebView extends FermataWebView {
 
 	private String fadeConfigJs() {
 		return "if (window.FermataFade) window.FermataFade.configure({endingEvent: " + JS_VIDEO_ENDING +
-				", warmup: " + getAddon().startWarmup() + ", audioOnly: " + MusicPlayer.isYoutubeAudioMode() + "});";
+				", warmup: " + getAddon().startWarmup() + ", " + playModeJs() + "});";
 	}
 
-	/** Music mode on or off: the page warms a new song up only while its video is not watched (youtube_fade.js startFade). */
-	void syncFadeAudioOnly() {
-		evaluateJavascript("if (window.FermataFade) window.FermataFade.configure({audioOnly: " +
-				MusicPlayer.isYoutubeAudioMode() + "});", null);
+	/** What may change from one song to the next: how it is played, and the app's playback settings the page has a part in. */
+	private String playModeJs() {
+		return "audioOnly: " + MusicPlayer.isYoutubeAudioMode() + ", gapless: " + isGapless() + ", normalize: " + isNormalized();
+	}
+
+	/** Settings > Playback > "Same volume for all songs": the page's part of it is in youtube_fade.js (levelSong). */
+	private boolean isNormalized() {
+		return MainActivityDelegate.get(getContext()).getLib().getPrefs().getNormalizePref();
+	}
+
+	/** Settings > Playback > "Gapless playback": one song runs into the next, with no fade between them (youtube_fade.js). */
+	private boolean isGapless() {
+		return MainActivityDelegate.get(getContext()).getLib().getPrefs().getGaplessPref();
+	}
+
+	/** Music mode on or off (the page warms a new song up only while its video is not watched), or another song: see youtube_fade.js. */
+	void syncPlayMode() {
+		evaluateJavascript("if (window.FermataFade) window.FermataFade.configure({" + playModeJs() + "});", null);
 	}
 
 	@Override
@@ -1112,6 +1126,18 @@ public class YoutubeWebView extends FermataWebView {
 	}
 
 	/**
+	 * A function that runs {@code fn} soon after it is called, at most about 3 times a second: for observers of the whole page,
+	 * which are called hundreds of times while YouTube builds a page or starts a video (just when the sound must not stutter) and
+	 * look the whole document over each time.
+	 */
+	private static String calmJs(String fn) {
+		return "(function() { var due = 0; return function() {\n" +
+				"    if (due) return;\n" +
+				"    due = setTimeout(function() { due = 0; " + fn + "(); }, 300);\n" +
+				"  }; })()";
+	}
+
+	/**
 	 * Hides YouTube's app promos, and answers its "Video paused. Continue watching?" prompt
 	 * ({@code ytm-you-there-renderer}). That prompt used to be only hidden: YouTube paused the video
 	 * under it (in the background, after a while with no touch on the page; a pause the app then
@@ -1140,7 +1166,7 @@ public class YoutubeWebView extends FermataWebView {
 				"}\n" +
 				"fermataHideBanners();\n" +
 				"if (!window.__fermataBannerObserver) {\n" +
-				"  window.__fermataBannerObserver = new MutationObserver(fermataHideBanners);\n" +
+				"  window.__fermataBannerObserver = new MutationObserver(" + calmJs("fermataHideBanners") + ");\n" +
 				"  window.__fermataBannerObserver.observe(document.body, {childList: true, subtree: true});\n" +
 				"}\n" +
 				"if (!window.__fermataLact) {\n" +
@@ -1217,7 +1243,9 @@ public class YoutubeWebView extends FermataWebView {
 				"        v.__fermataAdActive = true;\n" +
 				"      }\n" +
 				"      v.muted = true;\n" +
-				"      if (v.duration) v.currentTime = v.duration;\n" +
+				// Once per ad: this runs on every change of the page, and each seek changes the page again. (A live ad's length is
+				// infinite, and seeking there throws.)
+				"      if (isFinite(v.duration) && (v.duration > 0) && (v.currentTime < v.duration - 0.1)) v.currentTime = v.duration;\n" +
 				"    });\n" +
 				"    if (changed) " + JS_EVENT + "(" + JS_AD_SHOWING + ", null);\n" +
 				"  } else {\n" +
@@ -1234,7 +1262,15 @@ public class YoutubeWebView extends FermataWebView {
 				"window.__fermataAdSkipEnabled = " + getAddon().skipAd() + ";\n" +
 				"if (!window.__fermataAdObserver) {\n" +
 				"  window.__fermataAdShowing = false;\n" +
-				"  window.__fermataAdObserver = new MutationObserver(fermataAdCheck);\n" +
+				// At once for a change of the player, where an ad shows itself (it must be muted before it is heard); soon for the
+				// rest of the page, whose every change (a feed filling in, a scroll) would have the whole document searched.
+				"  var calmAdCheck = " + calmJs("fermataAdCheck") + ";\n" +
+				"  window.__fermataAdObserver = new MutationObserver(function(l) {\n" +
+				"    for (var i = 0; i < l.length; i++) {\n" +
+				"      if (l[i].target.closest('#movie_player, .html5-video-player')) { fermataAdCheck(); return; }\n" +
+				"    }\n" +
+				"    calmAdCheck();\n" +
+				"  });\n" +
 				"  window.__fermataAdObserver.observe(document.body, " +
 				"{childList: true, subtree: true, attributes: true, attributeFilter: ['class']});\n" +
 				"  fermataAdCheck();\n" +
@@ -1278,7 +1314,7 @@ public class YoutubeWebView extends FermataWebView {
 				"}\n" +
 				"fermataDisableAutoplay();\n" +
 				"if (!window.__fermataAutoplayObserver) {\n" +
-				"  window.__fermataAutoplayObserver = new MutationObserver(fermataDisableAutoplay);\n" +
+				"  window.__fermataAutoplayObserver = new MutationObserver(" + calmJs("fermataDisableAutoplay") + ");\n" +
 				"  window.__fermataAutoplayObserver.observe(document.body, " +
 				"{childList: true, subtree: true, attributes: true, attributeFilter: ['aria-checked']});\n" +
 				"}");
@@ -1318,8 +1354,10 @@ public class YoutubeWebView extends FermataWebView {
 				"    v.style.display = 'none';\n" +
 				"  } catch (e) {}\n" +
 				"}\n" +
+				// A live list, which costs nothing to look at when nothing changed in it (this runs on every change of the page).
+				"var fermataVideos = document.getElementsByTagName('video');\n" +
 				"function fermataScanForPreviewVideos() {\n" +
-				"  document.querySelectorAll('video').forEach(fermataKillPreviewVideo);\n" +
+				"  for (var i = 0; i < fermataVideos.length; i++) fermataKillPreviewVideo(fermataVideos[i]);\n" +
 				"}\n" +
 				"fermataScanForPreviewVideos();\n" +
 				"if (!window.__fermataPreviewObserver) {\n" +
@@ -1560,7 +1598,7 @@ public class YoutubeWebView extends FermataWebView {
 	 * closest thing to a crossfade is fade-out, switch, then the new video fading itself in (see
 	 * {@code youtube_fade.js}'s 'playing' handling). Runs it straight away when there is nothing
 	 * audible to fade -- already paused/ended (a natural end-of-video advance, whose last seconds
-	 * already faded out on their own), hidden, or the fade script isn't on this page.
+	 * already faded out on their own), or the fade script isn't on this page.
 	 */
 	/** Drops a video switch still waiting on its fade (a local file took over meanwhile). */
 	void cancelPendingSwitch() {
@@ -1670,7 +1708,7 @@ public class YoutubeWebView extends FermataWebView {
 		// Playing as music (the page isn't looked at): the player swaps the video itself, see
 		// navigateToVideoJs().
 		boolean inPlayer = MusicPlayer.isYoutubeAudioMode();
-		syncFadeAudioOnly();
+		syncPlayMode();
 		evaluateJavascript(navigateToVideoJs(videoId, fromStart, inPlayer), result -> {
 			me.aap.fermata.util.DiagnosticLog.log(me.aap.fermata.util.LogCat.YT, "video switch", "id=" + videoId,
 					"how=" + ("\"swap\"".equals(result) ? "in the player" : "true".equals(result) ? "page navigation" :
@@ -1699,6 +1737,61 @@ public class YoutubeWebView extends FermataWebView {
 	 */
 	void switchVideoInPlayer(String videoId) {
 		switchVideoInPlayer(videoId, false);
+	}
+
+	/**
+	 * YouTube setting "Load the next song ahead" (experimental): the player fetches the queue's next video while this one
+	 * plays, into its own cache, which {@code loadVideoById()} takes it from when the time comes. The method belongs to
+	 * YouTube's page player (its documented iframe API has none), so it may go away: nothing happens then.
+	 * {@code done} gets "asked", "playing" (that video is on already), "ad" (not now) or "unsupported".
+	 */
+	void preloadVideo(String videoId, java.util.function.Consumer<String> done) {
+		evaluateJavascript(preloadVideoJs(videoId), r -> done.accept(unquoteJsResult(r)));
+	}
+
+	private static String preloadVideoJs(String videoId) {
+		return """
+				(function(id) {
+				  try {
+				    var p = document.querySelector('#movie_player') || document.querySelector('.html5-video-player');
+				    if (!p || (typeof p.preloadVideoById !== 'function')) return 'unsupported';
+				    if (window.__fermataAdShowing) return 'ad';
+				    var d = p.getVideoData ? p.getVideoData() : null;
+				    if (d && (d.video_id === id)) return 'playing';
+				    p.preloadVideoById(id, 0);
+				    return 'asked';
+				  } catch (e) { return 'error ' + e; }
+				})('%s');
+				""".formatted(videoId);
+	}
+
+	/**
+	 * What became of a switch to {@code videoId} (see YoutubeMediaEngine#nudgeSwitch): "ad", "playing", "loading" (on its way),
+	 * "resumed" (the player had the video but sat paused: told to play) or "other" (still on another video).
+	 */
+	private static String nudgeSwitchJs(String videoId) {
+		return """
+				(function(id) {
+				  try {
+				    var p = document.querySelector('#movie_player') || document.querySelector('.html5-video-player');
+				    var v = document.querySelector('video');
+				    if (!p || !v) return 'loading';
+				    if (window.__fermataAdShowing || p.classList.contains('ad-showing') || p.classList.contains('ad-interrupting')) return 'ad';
+				    var d = p.getVideoData ? p.getVideoData() : null;
+				    if (!d || (d.video_id !== id)) return 'other';
+				    if (!v.paused) return (v.readyState >= 3) ? 'playing' : 'loading';
+				    if (window.FermataFade) window.FermataFade.prepareToPlay(v);
+				    if (typeof p.playVideo === 'function') p.playVideo();
+				    else v.play().catch(function() {});
+				    return 'resumed';
+				  } catch (e) { return 'error ' + e; }
+				})('%s');
+				""".formatted(videoId);
+	}
+
+	/** See {@link #nudgeSwitchJs}. */
+	void nudgeSwitch(String videoId, java.util.function.Consumer<String> done) {
+		evaluateJavascript(nudgeSwitchJs(videoId), r -> done.accept(unquoteJsResult(r)));
 	}
 
 	/** As {@link #switchVideoInPlayer(String)}; {@code fromStart}: at 0:00, see {@link #loadVideo}. */

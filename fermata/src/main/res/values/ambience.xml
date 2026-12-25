@@ -120,14 +120,14 @@
 
     <!-- Settings > Addons > Ambience -->
     <string name="ambience_set_fade">Fade in and out</string>
-    <string name="ambience_set_fade_sub">Seconds a sound takes to rise and to die away</string>
+    <string name="ambience_set_fade_sub">How many seconds it takes</string>
     <string name="ambience_set_follow">Pause with playback</string>
-    <string name="ambience_set_follow_sub">Fade the ambience out when the music or video pauses, and back in when it resumes</string>
-    <string name="ambience_follow_hint">Fades out when the music or video pauses, and the timer waits too</string>
+    <string name="ambience_set_follow_sub">Pause and resume together with the music or video</string>
+    <string name="ambience_follow_hint">Fades out when the music pauses. The timer waits too</string>
     <string name="ambience_set_noisy">Stop when headphones unplug</string>
-    <string name="ambience_set_noisy_sub">Fade the ambience out when the audio output changes suddenly</string>
+    <string name="ambience_set_noisy_sub">Fade out when headphones or Bluetooth disconnect</string>
     <string name="ambience_set_anim_music">Animate the Music tab</string>
-    <string name="ambience_set_anim_music_sub">Rain, lightning, embers and more drift over the cover while a sound plays. Turn off to save battery.</string>
+    <string name="ambience_set_anim_music_sub">Animated effects over the cover. Uses more battery</string>
     <string name="ambience_set_anim_tab">Animate this tab</string>
-    <string name="ambience_set_anim_tab_sub">Moving scenes on the Ambience tab\'s cards. Turn off to save battery.</string>
+    <string name="ambience_set_anim_tab_sub">Animated cards on the Ambience tab. Uses more battery</string>
 </resources>

@@ -205,3 +205,9 @@ Moved verbatim out of CLAUDE.md so it is only read when a task touches this area
 - **Bars**: `FloatingBarsView#drawPill` (nav bar, control panel) and `ToolBarPill` (tool bar) call `AutoLook.paintPill`: a dark panel with a slight lift at
   the top, a faint bloom and a hairline edge lit diagonally (bright top left and bottom right), corners up to `PILL_RADIUS_DP`, no drop shadow. The glass
   UI style wins when it is on the bars. **Never run on a car**, so the colours (`AutoLook#rim`) are first guesses from a photo of the new Android Auto screen.
+
+## Settings descriptions: one short line
+
+A setting's description (`*_sub`, and the `*_hint` on top of a page) says what it does in one short, plain line, about 70 characters, two sentences at
+most. No how-it-works, no exceptions a user would never meet: those belong in these notes. What stays, whatever the length: that data is deleted, what is or
+isn't stored or shared, what else has to be on for it to work, and when to turn it off again.

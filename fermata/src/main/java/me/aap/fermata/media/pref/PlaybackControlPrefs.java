@@ -25,6 +25,8 @@ public interface PlaybackControlPrefs extends SharedPreferenceStore {
 	Pref<IntSupplier> PREV_NEXT_LONG_TIME = Pref.i("PREV_NEXT_LONG_TIME", 5);
 	Pref<IntSupplier> PREV_NEXT_LONG_TIME_UNIT =
 			Pref.i("PREV_NEXT_LONG_TIME_UNIT", TIME_UNIT_PERCENT);
+	/** Previous goes to the start of the song first, see MediaSessionCallback#onSkipToPrevious(). */
+	Pref<BooleanSupplier> PREV_RESTARTS = Pref.b("PREV_RESTARTS", true);
 	Pref<BooleanSupplier> PLAY_PAUSE_STOP = Pref.b("PLAY_PAUSE_STOP", true);
 	Pref<IntSupplier> VIDEO_CONTROL_START_DELAY = Pref.i("VIDEO_CONTROL_START_DELAY", 0);
 	Pref<IntSupplier> VIDEO_CONTROL_TOUCH_DELAY = Pref.i("VIDEO_CONTROL_TOUCH_DELAY", 5);
@@ -53,6 +55,10 @@ public interface PlaybackControlPrefs extends SharedPreferenceStore {
 
 	default int getPrevNextLongTimeUnitPref() {
 		return getIntPref(PREV_NEXT_LONG_TIME_UNIT);
+	}
+
+	default boolean getPrevRestartsPref() {
+		return getBooleanPref(PREV_RESTARTS);
 	}
 
 	default boolean getPlayPauseStopPref() {

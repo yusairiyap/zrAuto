@@ -122,6 +122,7 @@ import me.aap.fermata.media.engine.MediaEngine;
 import me.aap.fermata.media.engine.MediaEngineManager;
 import me.aap.fermata.media.engine.MediaEngineProvider;
 import me.aap.fermata.media.engine.SubtitleStreamInfo;
+import me.aap.fermata.media.engine.loudness.Loudness;
 import me.aap.fermata.media.lib.MediaLib;
 import me.aap.fermata.media.lib.MediaLib.BrowsableItem;
 import me.aap.fermata.media.lib.MediaLib.Favorites;
@@ -341,7 +342,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		long actions = state.getActions();
 		if (actions == 0) return state;
 		long want = actions | ACTION_SKIP_TO_PREVIOUS | ACTION_SKIP_TO_NEXT;
-		if (isAtListStart()) want &= ~ACTION_SKIP_TO_PREVIOUS;
+		if (!isPreviousAvailable()) want &= ~ACTION_SKIP_TO_PREVIOUS;
 		if (isAtListEnd()) want &= ~ACTION_SKIP_TO_NEXT;
 		return (want == actions) ? state : new PlaybackStateCompat.Builder(state).setActions(want).build();
 	}
@@ -349,6 +350,11 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	/** Whether Previous has nowhere to go, see {@link #isAtListEdge}. */
 	public boolean isAtListStart() {
 		return isAtListEdge(false);
+	}
+
+	/** Whether the Previous button does anything: there is a track before this one, or it starts this one over. */
+	public boolean isPreviousAvailable() {
+		return !isAtListStart() || isRestartable();
 	}
 
 	/** Whether Next has nowhere to go, see {@link #isAtListEdge}. */
@@ -919,6 +925,59 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	@Override
 	public void onSkipToPrevious() {
 		if (interceptTransport(KeyTester.Transport.PREV)) return;
+		int gen = ++previousGen;
+		MediaEngine eng = getEngine();
+		if (!canRestart() || (SystemClock.uptimeMillis() < skipFadingUntil)) {
+			skipToPreviousTrack();
+			return;
+		}
+		// The first song has nothing before it: from its start, however far it is.
+		if (isAtListStart()) {
+			restartSong(0);
+			return;
+		}
+		PlayableItem i = eng.getSource();
+		eng.getPosition().main().onCompletion((pos, err) -> {
+			if (gen != previousGen) return;
+			previousGen++;
+			if ((getEngine() != eng) || (eng.getSource() != i)) return;
+			if ((pos != null) && (pos > PREV_RESTART_MS)) restartSong(pos);
+			else skipToPreviousTrack();
+		});
+		// YouTube's page is asked where it is; one that does not answer must not leave the button dead.
+		me.aap.utils.app.App.get().getHandler().postDelayed(() -> {
+			if (gen != previousGen) return;
+			previousGen++;
+			skipToPreviousTrack();
+		}, 700);
+	}
+
+	/** Further in than this, Previous starts the song over (when its setting says so) rather than going to the one before. */
+	public static final long PREV_RESTART_MS = 3000L;
+	// The Previous press whose song position is still being asked for, see onSkipToPrevious().
+	private int previousGen;
+
+	/** Whether Previous may go to the start of this song now: not while another is on its way, the position is still the old one's. */
+	public boolean canRestart() {
+		int st = getPlaybackState().getState();
+		return ((st == STATE_PLAYING) || (st == STATE_PAUSED) || (st == STATE_BUFFERING)) && isRestartable();
+	}
+
+	/** Whether Previous goes to the start of a song like this one first (Settings > Playback control): not for a live stream. */
+	private boolean isRestartable() {
+		if (!getPlaybackControlPrefs().getPrevRestartsPref()) return false;
+		MediaEngine eng = getEngine();
+		PlayableItem i = (eng == null) ? null : eng.getSource();
+		return (i != null) && !(i instanceof StreamItem) && !i.isStream() && i.isSeekable() && (eng != handOverFrom);
+	}
+
+	private void restartSong(long pos) {
+		DiagnosticLog.log(LogCat.TRANSPORT, "previous: this song from the start", "pos=" + pos);
+		onSeekTo(0);
+	}
+
+	/** To the track before this one whatever the setting: a cover swiped back. */
+	public void skipToPreviousTrack() {
 		if (isAtListStart()) {
 			DiagnosticLog.log(LogCat.TRANSPORT, "previous ignored: first in the list");
 			return;
@@ -971,8 +1030,13 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		});
 	}
 
-	// When an item was last handed to another player (YouTube's page), see skipWithFade().
+	// When an item was last handed to another player (YouTube's page), see skipWithFade() and watchHandOver().
 	private volatile long handedOverAt;
+	// The local engine that waits, silent, for YouTube's page to take over, see watchHandOver().
+	@Nullable
+	private MediaEngine handOverFrom;
+	// Whether something played when playItemNow() was asked for another item.
+	private boolean playedBeforeItem;
 
 	/** The video screen is put right if the picture's player lost it (see {@code MediaEngine#setVideoView}). */
 	public void reattachVideoView() {
@@ -1092,10 +1156,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		long pos = i.getPrefs().getPositionPref();
 		// Handed to the UI before the state says "skipping": it may come to nothing, and the session
 		// must not be left in that state with the old engine untouched.
-		if (handOverYoutube(i, pos)) {
-			handedOverAt = SystemClock.uptimeMillis();
-			return;
-		}
+		if (handOverYoutube(i, pos)) return;
 		notifySkipFade(getEngine());
 		PlaybackStateCompat state = getPlaybackState();
 		PlaybackStateCompat.Builder b = new PlaybackStateCompat.Builder(state);
@@ -1123,7 +1184,34 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		boolean onYoutube = (eng != null) && (eng.getId() == MediaPrefs.MEDIA_ENG_YT);
 		if (onYoutube && !YtOffline.isDownloadedYoutube(i)) return false;
 		DiagnosticLog.log(LogCat.TRANSPORT, "next is a YouTube video: handed to the UI", "item=" + i, "downloaded=" + YtOffline.isDownloadedYoutube(i), "fromYoutube=" + onYoutube);
-		return a.playExternal(i, pos);
+		if (!a.playExternal(i, pos)) return false;
+		handedOverAt = SystemClock.uptimeMillis();
+		if (!onYoutube && (eng != null)) watchHandOver(eng, eng.getSource(), handedOverAt);
+		return true;
+	}
+
+	/**
+	 * The local engine was faded out for a YouTube video whose page takes the session over once it plays. If it never does (no
+	 * connection, a page that does not load), the song goes on heard, where it used to play on muted with no word about it.
+	 */
+	private void watchHandOver(MediaEngine eng, @Nullable PlayableItem was, long at) {
+		// An item that was asked for by itself has put the session in "connecting" by now, a skip has not.
+		boolean played = isPlaying() || ((getPlaybackState().getState() == STATE_CONNECTING) && playedBeforeItem);
+		handOverFrom = eng;
+		me.aap.utils.app.App.get().getHandler().postDelayed(() -> {
+			if (handedOverAt == at) handOverFrom = null;
+			if ((handedOverAt != at) || (getEngine() != eng) || (eng.getSource() != was)) return;
+			DiagnosticLog.w(LogCat.TRANSPORT, "hand-over never started", "playing=" + played, "item=" + was);
+			BufferingIndicator.setBuffering(false);
+			eng.restoreVolume();
+			if ((was != null) && (getPlaybackState().getState() == STATE_CONNECTING)) {
+				eng.getPosition().and(eng.getSpeed()).main().onSuccess(h -> {
+					if ((getEngine() == eng) && (eng.getSource() == was)) setPlayingState(eng, played, h.value1, h.value2);
+				});
+			}
+			me.aap.fermata.util.NetworkState.markStalled();
+			me.aap.fermata.ui.view.TopToast.show(me.aap.fermata.R.drawable.network_weak, R.string.network_start_failed);
+		}, me.aap.fermata.ytdl.OfflineFallback.startMs());
 	}
 
 	@Override
@@ -1381,6 +1469,9 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		me.aap.fermata.ui.transition.TransitionController.onTrackStarted(engine);
 		BufferingIndicator.setBuffering(false);
 		resumeItem = null;
+		preloadedId = null;
+		handOverFrom = null;
+		unplayable = 0;
 		engine.getPosition().and(engine.getSpeed()).main().onSuccess(h -> {
 			// Another engine took over while the position was fetched: not this one's state to publish.
 			if ((engine != getEngine()) || (engine.getSource() == null)) return;
@@ -1391,6 +1482,117 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			// later, which is the stutter at start-up.
 			PlayableItem i = engine.getSource();
 			if ((engine == getEngine()) && (i != null) && i.isExternal()) setLastPlayed(i, h.value1);
+		});
+	}
+
+	@Override
+	public void onEngineNearEnd(MediaEngine engine, long left) {
+		if ((engine != getEngine()) || !isPlaying()) return;
+		PlayableItem next = nextAhead(engine);
+		boolean join = canJoin(engine, engine.getSource(), next);
+		// Asked again each time, so a queue, Repeat or sleep timer changed meanwhile is followed. Not begun in the last
+		// moments, when the player may be done with this track already.
+		if (!join) engine.setNext(null);
+		else if (left > 2500) engine.setNext(next);
+		// Measured now, so that it starts at its right volume whether it is joined or not.
+		if ((next != null) && lib.getPrefs().getNormalizePref() && (!next.isVideo() || YtOffline.isDownloadedYoutube(next))) {
+			Loudness.get().prefetch(next);
+		}
+		// A streamed song after one from the phone: YouTube's page gets it ready (when its setting says so).
+		String id = ((next instanceof MusicTrackItem t) && !t.isDownloaded()) ? t.getVideoId() : null;
+		if ((id == null) || id.equals(preloadedId)) return;
+		preloadedId = id;
+		me.aap.fermata.addon.music.MusicPlayer.preloadYoutube(id);
+	}
+
+	// The streamed song YouTube's page was last asked to get ready, see onEngineNearEnd().
+	@Nullable
+	private String preloadedId;
+
+	/** What plays by itself after {@code engine}'s track, or null when nothing does or it can't be told without side effects. */
+	@Nullable
+	private PlayableItem nextAhead(MediaEngine engine) {
+		PlayableItem i = engine.getSource();
+		if ((i == null) || (i instanceof StreamItem) || playbackTimerWaitingForTrackEnd) return null;
+		BrowsableItemPrefs p = i.getParent().getPrefs();
+		if (!p.getPlayNextPref()) return null;
+		// Outside the Music tab, asking a shuffled list for its next item takes it.
+		if (p.getShufflePref() && !(i instanceof MusicTrackItem)) return null;
+		FutureSupplier<PlayableItem> f = getNextPlayable(i);
+		PlayableItem next = f.isDoneNotFailed() ? f.peek() : null;
+		if (next == null) return null;
+		FutureSupplier<Void> src = next.prepareSource();
+		return src.isDoneNotFailed() ? next : null;
+	}
+
+	/** Why {@code next} can't follow {@code cur} in the same player without a gap; null if it can: two files heard, not watched, set up alike. */
+	@Nullable
+	private String whyNotJoined(MediaEngine engine, PlayableItem cur, @Nullable PlayableItem next) {
+		if (!engine.supportsNext()) return "the player can't: " + engine.getClass().getSimpleName();
+		if (hasCustomEngineProvider()) return "cast";
+		if (next == null) return "no next song known";
+		if (!isJoinable(cur)) return "not a sound file: " + cur;
+		if (!isJoinable(next)) return "not a sound file: " + next;
+		if (next.getParent() != cur.getParent()) return "another folder";
+		boolean track = cur instanceof MusicTrackItem;
+		if (track != (next instanceof MusicTrackItem)) return "another kind of item";
+		if (!YtOffline.isDownloadedYoutube(next) && (getEngineManager().getAudioEngine(next) != engine.getId())) return "another player is set for it";
+		if (!track && (cur.getPrefs().getBooleanPref(me.aap.fermata.addon.SubGenAddon.ENABLED) ||
+				next.getPrefs().getBooleanPref(me.aap.fermata.addon.SubGenAddon.ENABLED))) return "subtitles are generated";
+		if ((next != cur) && (lib.getLastPlayedPosition(next) > 0)) return "it goes on from where it was left";
+		return (getSpeed(cur) == getSpeed(next)) ? null : "another speed";
+	}
+
+	// What was last said about two songs that are not joined.
+	@Nullable
+	private String notJoinedLogged;
+
+	private boolean canJoin(MediaEngine engine, PlayableItem cur, @Nullable PlayableItem next) {
+		if (!lib.getPrefs().getGaplessPref()) return false;
+		String why = whyNotJoined(engine, cur, next);
+		if (why == null) return true;
+		String said = cur + "/" + next + "/" + why;
+		if (!said.equals(notJoinedLogged)) {
+			notJoinedLogged = said;
+			DiagnosticLog.log(LogCat.ENGINE, "songs not joined", "item=" + cur, "next=" + next, "why=" + why);
+		}
+		return false;
+	}
+
+	private static boolean isJoinable(PlayableItem i) {
+		if (i.isVideo() || i.isStream() || i.isNetResource() || i.isTimerRequired() || (i.getOffset() > 0)) return false;
+		return !(i instanceof MusicTrackItem t) || ((t.getVideoId() == null) ? (t.getSource() != null) : t.isDownloaded());
+	}
+
+	@Override
+	public void onEngineMovedOn(MediaEngine engine, PlayableItem from) {
+		if (engine != getEngine()) return;
+		PlayableItem i = engine.getSource();
+		PlayLog.begin("joined", "item=" + from);
+		PlayLog.step("next resolved", "next=" + i);
+		playerTask.cancel();
+		fallbackStage = 0;
+		getEngineManager().resetFreshTried();
+		if (!from.isExternal()) from.getPrefs().setPositionPref(0);
+		setLastPlayed(i, 0);
+		runWithRetry(() -> setAudiEffects(engine, i.getPrefs(), i.getParent().getPrefs(), getPlaybackControlPrefs()));
+		onEngineStarted(engine);
+		if (playbackTimerWaitingForTrackEnd) {
+			// The sleep timer ran out in the song's very last moment.
+			playbackTimerWaitingForTrackEnd = false;
+			playbackTimerFinishTrack = false;
+			onStop(true);
+			fireBroadcastEvent(l -> l.onPlaybackTimerChanged(this));
+		}
+	}
+
+	/** {@code engine} plays on, only its clock jumped: the state's position, without the metadata and cover again. */
+	public void syncPosition(MediaEngine engine) {
+		engine.getPosition().main().onSuccess(pos -> {
+			if ((engine != getEngine()) || !isPlaying()) return;
+			PlaybackStateCompat state = getPlaybackState();
+			setPlaybackState(new PlaybackStateCompat.Builder(state)
+					.setState(state.getState(), pos, state.getPlaybackSpeed()).build());
 		});
 	}
 
@@ -1703,11 +1905,37 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			}
 		}
 
+		if (skipUnplayable(engine, i)) return;
+
 		PlaybackStateCompat state = new PlaybackStateCompat.Builder().setActions(SUPPORTED_ACTIONS)
 				.setState(STATE_ERROR, 0, 1.0f)
 				.setErrorMessage(PlaybackStateCompat.ERROR_CODE_UNKNOWN_ERROR, msg).build();
 		setPlaybackState(state);
 		onStop(true);
+	}
+
+	// Files of the Music tab's queue that no engine could play, one after another, see skipUnplayable().
+	private int unplayable;
+	private static final int UNPLAYABLE_MAX = 3;
+
+	/**
+	 * A song of the Music tab's queue whose file no engine can play (damaged, gone): the music goes on with the next one, where
+	 * it used to stop. Not more than a few in a row, and not for a streamed song (its trouble is the connection's).
+	 */
+	private boolean skipUnplayable(MediaEngine engine, @Nullable PlayableItem i) {
+		if (!(i instanceof MusicTrackItem) || (engine.getId() == MediaPrefs.MEDIA_ENG_YT) || (unplayable >= UNPLAYABLE_MAX)) return false;
+		BrowsableItemPrefs p = i.getParent().getPrefs();
+		if (!p.getPlayNextPref() || i.getId().equals(p.getRepeatItemPref())) return false;
+		PlayableItem next = getNextPlayable(i).peek();
+		if ((next == null) || (next == i)) return false;
+		unplayable++;
+		DiagnosticLog.w(LogCat.ENGINE, "unplayable song skipped", "item=" + i, "next=" + next, "inARow=" + unplayable);
+		me.aap.fermata.ui.view.TopToast.show(me.aap.fermata.R.drawable.next, R.string.err_failed_to_play, i.getName());
+		MediaEngine cur = getEngine();
+		this.engine = null;
+		if (cur != null) cur.close();
+		playItem(next, 0);
+		return true;
 	}
 
 	/** The whole cause chain, for the diagnostic log -- the top-level message is often empty. */
@@ -1847,12 +2075,14 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		// for Next (skipWithFade); it used to be cut off. YouTube's page fades its own switch.
 		if ((eng != null) && isPlaying() && (eng.getId() != MediaPrefs.MEDIA_ENG_YT) && (eng.getSource() != i)) {
 			PlayableItem was = eng.getSource();
+			long asked = SystemClock.uptimeMillis();
 			eng.fadeOut(() -> {
 				if ((gen != playItemGen) || (getEngine() != eng)) return;
 				playItemNow(i, pos);
 				// The new item never took over (it failed to prepare): the old one plays on, so its sound comes back.
 				me.aap.utils.app.App.get().getHandler().postDelayed(() -> {
-					if ((getEngine() == eng) && (eng.getSource() == was) && isPlaying()) eng.restoreVolume();
+					// Not while YouTube's page is getting ready to take over (see watchHandOver()).
+					if ((getEngine() == eng) && (eng.getSource() == was) && isPlaying() && (handedOverAt < asked)) eng.restoreVolume();
 				}, 3000);
 			});
 			return;
@@ -1862,6 +2092,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 
 	private void playItemNow(PlayableItem i, long pos) {
 		playerTask.cancel();
+		playedBeforeItem = isPlaying();
 		setLastPlayed(i, pos);
 		PlaybackStateCompat state = new PlaybackStateCompat.Builder().setActions(SUPPORTED_ACTIONS)
 				.setState(STATE_CONNECTING, 0, 1.0f).build();

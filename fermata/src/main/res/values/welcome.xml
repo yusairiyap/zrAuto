@@ -2,7 +2,7 @@
 <!-- The welcome and setup wizard, see WelcomeWizard. -->
 <resources>
     <string name="welcome_settings_title">Welcome and setup</string>
-    <string name="welcome_settings_sub">Go through the introduction and the quick setup again</string>
+    <string name="welcome_settings_sub">Go through the quick setup again</string>
 
     <string name="wz_skip">Skip</string>
     <string name="wz_skip_intro">Skip intro</string>
@@ -92,7 +92,7 @@
     <string name="wz_ask_yes_sub">Android Auto and steering wheel keys</string>
     <string name="wz_ask_no">Just on my phone</string>
     <string name="wz_ask_no_sub">Skip the car settings</string>
-    <string name="wz_ask_hint">You can set the car up later under Settings > Key bindings and Settings > Interface > Android Auto.</string>
+    <string name="wz_ask_hint">You can change this later in Settings.</string>
 
     <string name="wz_carset_title">Car settings</string>
     <string name="wz_carset_text">The ones most people turn on first.</string>
@@ -103,10 +103,10 @@
     <string name="wz_car_bars">Hide bars while scrolling</string>
     <string name="wz_car_bars_sub">More room on the car screen</string>
     <string name="wz_car_saver">Power saver in the car</string>
-    <string name="wz_car_saver_sub">Starts when Android Auto connects, and darkens the phone\'s screen</string>
+    <string name="wz_car_saver_sub">Starts with Android Auto and darkens the phone\'s screen</string>
     <string name="wz_car_data">Data limit for each drive</string>
     <string name="wz_car_data_sub">A warning when a drive uses more than you set</string>
-    <string name="wz_carset_hint">Open zrAuto from Android Auto\'s launcher on the car screen. Everything here is in Settings too.</string>
+    <string name="wz_carset_hint">Open zrAuto on the car screen to try it. Everything here is in Settings too.</string>
 
     <string name="wz_keys_title">Your steering wheel keys</string>
     <string name="wz_keys_text">Press a button on your steering wheel, or tap a key below, and see exactly what zrAuto gets and what it does. Tap and hold to try a long press.</string>
@@ -138,7 +138,7 @@
     <string name="wz_tune_power">Battery draw in the info strip</string>
     <string name="wz_tune_power_sub">The live current, like Ampere</string>
     <string name="wz_tune_saver">Power saver at 20%</string>
-    <string name="wz_tune_saver_sub">Dims the phone, holds 60 Hz and pauses downloads when it runs low</string>
+    <string name="wz_tune_saver_sub">Dims the screen and pauses downloads when the battery is low</string>
     <string name="wz_tune_data">Data limit per month</string>
     <string name="wz_tune_data_sub">You get a warning at 80%, and a stop at the limit</string>
     <string name="wz_data_off">None</string>

@@ -1,0 +1,19 @@
+// Runs tools/app-tests with the real app code on the JVM (Robolectric: Android's own classes, no phone or emulator needed).
+// Kept out of the app's build files, so the app and its CI build are as they were. Used by "tools/gw app-tests".
+def here = initscript.sourceFile.parentFile
+gradle.beforeProject { p ->
+    if (p.path != ':fermata') return
+    p.plugins.withId('com.android.application') {
+        p.android.sourceSets.test.java.srcDir(new File(here, 'java'))
+        p.android.testOptions.unitTests.includeAndroidResources = true
+        p.android.testOptions.unitTests.all {
+            systemProperty 'robolectric.dependency.repo.url', 'https://maven-central.storage-download.googleapis.com/maven2'
+            maxHeapSize = '2g'
+            maxParallelForks = 3
+            testLogging { events 'failed'; exceptionFormat 'full'; showStandardStreams = true }
+        }
+        p.dependencies.add('testImplementation', 'org.robolectric:robolectric:4.16')
+        p.dependencies.add('testImplementation', 'junit:junit:4.13.2')
+        for (m in [':exoplayer', ':web']) p.dependencies.add('testImplementation', p.dependencies.project(path: m))
+    }
+}

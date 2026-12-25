@@ -182,7 +182,7 @@ Moved verbatim out of CLAUDE.md so it is only read when a task touches this area
   setting used to change, so the Home Queue card (which only follows `MusicQueue.Listener`) kept the old order after Shuffle on Home's card.
 - **A page restored after the app was killed** (the fragment's saved `url`, with YouTube not playing then) is kept
   quiet until asked (`YoutubeMediaEngine#quietRestoredPage`): its autoplay used to start the old song on app open.
-- **Previous / Next go nowhere past the ends of a list**: on the first / last song of the Music queue (its
+- **Previous / Next go nowhere past the ends of a list** (Previous on the first song only with "Previous starts the song over first" off): on the first / last song of the Music queue (its
   play order), a playlist or Favorites with Repeat off (`MediaSessionCallback#isAtListEdge`; for YouTube, the
   engine's queue item; a playlist/Favorites with Shuffle on never counts) they are dimmed and take no taps in the
   control panel (`FermataServiceUiBinder#updateSkipButtons`), the fullscreen overlay
@@ -285,7 +285,8 @@ Items marked resolved were tested OK on the device; the numbers are kept so refe
 3. ~~**The search widget and the keyboard**~~ **Resolved: tested OK on device** (`HomeHost#followKeyboard` lifts the page layer with the keyboard;
    `HOME keyboard lift` lines say what it computed).
 4. ~~**Media card art looks blocky on One UI**~~ **Resolved: not seen any more on the device.**
-5. **A YouTube hand-over whose page never starts leaves the local engine muted with no error.**
+5. ~~**A YouTube hand-over whose page never starts leaves the local engine muted with no error.**~~ Fixed (`watchHandOver`, see the smooth playback
+   round at the end), tested off the device only.
 6. **A micro-stutter at the start of a YouTube song** (play, tiny pause, play; also on the very first play after an app start). Not solved;
    the best lead so far, from the device log of Oct 28:
    - **Ruled out**: the app's own work (`STATE start load` small: main thread late at most ~20 ms, no blocking GC; the one bad case,
@@ -325,7 +326,7 @@ Items marked resolved were tested OK on the device; the numbers are kept so refe
      (`(page hidden)` on the trace line), its steps also driven from `timeupdate` in case the page's timers are held back, and the
      effects path's gain curves run whatever the page's visibility (they are sample-accurate in the audio renderer).
      **Only while the video is not watched** (`startFade`: `pageHidden()` or `cfg.audioOnly`, music mode, sent by `fadeConfigJs` and
-     `YoutubeWebView#syncFadeAudioOnly` from `loadVideo` and `YoutubeMediaEngine#applyQuality`): the stutter was only ever heard there, and a
+     `YoutubeWebView#syncPlayMode` from `loadVideo` and `YoutubeMediaEngine#applyQuality`): the stutter was only ever heard there, and a
      watched video showed its first moment playing and jumping back. Hiding the picture was tried five ways and dropped (the `<video>`'s opacity,
      a black box in its container, the fullscreen cover held through the warm-up and lifted by page events, asked for again when a tapped video went
      fullscreen, a failsafe): in fullscreen the video is drawn outside the page, and the start still showed. **Do not try hiding the picture again.**
@@ -388,3 +389,76 @@ the page did not read as ended yet.
 **Third Oct 30 log (a song seeked forward, then let end):** the page paused itself at the end, and by the 0.5 s probe it had already gone on by itself (`page=1|0|1|0|15.0|186|1|1|0`: playing, ad flag set,
 clock 15 s, last seconds 1 s ago), so "paused near 0:00" did not hold and the song was not taken as ended. The just-ended memory (last 5 s seen within 20 s, same video) now also counts when
 the clock is under 2 s, the ad flag is set, or the clock is within 3 s of the length, paused or not.
+
+## Smooth playback round (December): fixes, gapless, loading ahead, Go to channel, tests off the device
+
+Gapless playback and "Same volume for all songs" were tried on the phone by the user and work. The rest was checked with the tools at the end of the section.
+
+**Fixes to what was there**
+- Hidden page (Home or Music tab in front): the end of a song was cut about 1.5 s early in loudness and the next one jumped in at full volume, because
+  the fades were left out there. They run now, driven by `timeupdate` as well (`youtube_fade.js`). After a stall the sound eases back in.
+- A page `playing` that only repeats what is known (after a stall, a seek) no longer publishes the whole session again: `MediaSessionCallback#syncPosition`.
+- A switch that hangs: after 2 s `YoutubeMediaEngine#nudgeSwitch` asks the page what became of it (`YT` lines) and plays a video that was loaded but left paused.
+- The ad check searched the whole document on every change of the page. It runs at once only for changes inside the player, and at most 3 times
+  a second (`calmJs`) for the rest, like the banner and autoplay observers. 200 changes of a long feed: 170 ms before, about 34 ms after. An ad is sought to its end once, not on every change.
+- A damaged or missing file in the Music queue is skipped (`skipUnplayable`, at most 3 in a row, `ENGINE unplayable song skipped`); it used to stop the music.
+- **Open issue 5, fixed**: a hand-over to YouTube whose page never starts. `watchHandOver` gives it `OfflineFallback.startMs()` (30 s by default), then the
+  song that was faded out is heard again, the session says what is true and a top popup tells the user (`TRANSPORT hand-over never started`).
+
+**Gapless playback** (`MediaLibPrefs.GAPLESS`, Settings > Playback, experimental, off): `MediaEngineBase` reports `onEngineNearEnd` from 45 s before the end;
+`MediaSessionCallback#nextAhead/canJoin` decide each time whether the next item may be joined (both files on the phone, sound only, same engine, speed and effects,
+nothing that ends or repeats after this one) and `ExoPlayerEngine#setNext` puts it in the same player's list. The change is `onEngineMovedOn`: no fade, no new player.
+Streamed YouTube can't be gapless (the page has one player): the fades and the silent warm-up are left out between two songs in music mode, no more.
+
+**Gapless, second round** (the user still heard a slight pause between different local songs). Three causes, each reproduced in `DifferentSongsTest`:
+- Local files play with Android's own player as installed (`MediaPrefs.AUDIO_ENGINE` = `MEDIA_ENG_MP`), which can't join: the switch did nothing for them. With
+  gapless on `MediaEngineManager#getAudioEngine` gives ExoPlayer instead (VLC, if chosen, stays, and is not joined). Always ask that method, not the pref, which engine a file gets.
+- Another sample rate or channel count made ExoPlayer play the song out and open a new sound output. `JoinAudioProcessor` (first in the chain) keeps a run of joined
+  songs in the format of its first one (at least 44.1 kHz, stereo) and converts only the songs that differ; equal ones pass sample for sample.
+- Silence at the ends (encoder padding, mastering): below -60 dB, up to 2 s at the end and 1 s at the start are left out, only where two songs join. The player's clock
+  does not know what was left out at the start, `ExoPlayerEngine#pos` adds it (lyrics would be late otherwise).
+`StageAudioProcessor` keeps its filters going through a join and switches the YouTube equalizer per song there, so downloaded and local songs join too.
+`ENGINE songs joined` and `ENGINE songs not joined | why=` say what happened to each pair. Next pressed by hand still fades, on purpose.
+
+**Load the next song ahead** (`YoutubeAddon.YT_PRELOAD_NEXT`, YouTube settings, experimental, off): 15 s into a song the page's player is asked for the queue's next
+video (`preloadVideoById`, internal to YouTube's player; "unsupported" is logged if it goes away). Also near the end of a downloaded song followed by a streamed one.
+
+**Go to channel** (`ytdl/YtChannelMenu`, `spotify/YoutubeChannel`, `Action.GO_TO_CHANNEL`): in every single-item menu of a YouTube video, the queue rows (held), the
+artist's name on the Music tab, the YouTube control panel menu, floating buttons and All in One. While a video plays in the page its channel is listed in the search panel
+(`YoutubeSearchPanel#showChannel`), because the channel's own page would leave the watch page and end the video; otherwise that page opens. InnerTube `next` gives the
+channel (oEmbed as the fallback), `browse` its videos. `YT go to channel` / `channel listed` / `channel page` lines say what was found.
+
+**Previous starts the song over first** (`PlaybackControlPrefs.PREV_RESTARTS`, Settings > Playback control, on by default): decided in one place,
+`MediaSessionCallback#onSkipToPrevious`, for the car, media buttons, the notification and every Previous button on screen (the Music tab, the Home card and
+a YouTube video without a queue each had their own copy of it before). Past 3 s (`PREV_RESTART_MS`) it seeks to 0:00, playing or paused; else, or pressed again, the song before.
+Not for live streams, nor while another song is on its way. With it on, Previous stays available on the first song of a list (`isPreviousAvailable`), since it
+starts that one over; off, it is dimmed there as before. A swiped cover always goes to the song before (`skipToPreviousTrack`). `TRANSPORT previous: this song from the start`.
+Car mode's own use of the key and key bindings still come first. Tested off the device only (`PreviousTest`).
+
+**Tests off the device** (`tools/`, for a session with network access to dl.google.com; run `tools/setup.sh` once)
+- `tools/gw compile`: the app and the web module in Java, seconds instead of a CI round.
+- `tools/gw app-tests [--tests "*Gapless*"]`: the real media service, queue and ExoPlayer on the JVM (Robolectric) with a fake sound output (`Speaker`) that records every sample.
+- `xvfb-run -a node tools/page-tests/test.js [part of a name]`: the app's own page scripts, taken out of the Java source, in Chromium on a stand-in for YouTube's player.
+- They cannot show: YouTube's real page, a phone's sound output (open issue 6), Android Auto, how anything looks.
+- `tools/gw test` (the older unit tests): `SubtitlesTest.testScheduler` can wait for ever on a slow start, since it needs every 10 ms caption to be shown in time. Not caused by the app; run the others by name.
+
+### Crossfade and "Same volume for all songs" (Settings > Playback)
+
+- **Why a crossfade**: the Diagnostic log showed songs joined with next to nothing trimmed, and a gap was still heard: most songs die away.
+  `CROSSFADE` (seconds, 2, only with gapless playback, 0 is off) mixes the last seconds of such a song with the first of the next, in
+  `JoinAudioProcessor` (equal power). A song still loud in its last 50 ms (over about -32 dB) goes straight on, sample for sample: a live album.
+- **ExoPlayer ends the audio chain twice between two songs**, the second time with nothing in between (`flush, end, flush`). Everything held for
+  the next song has to survive that (`got`): at first the held end was dropped there, which was not a mix but a song cut off 2 s early, and a
+  test that only looked for a pause did not see it. `CrossfadeTest.theEndIsHeardUnderTheNextStart` looks for a drop of the level instead.
+- **The end is held back only once ExoPlayer has the next file open** (`ExoPlayerEngine#onTimelineChanged`, its window is no placeholder): with a
+  broken or slow file those seconds would be missing. The queue is looked at from 45 s before the end (`NEAR_END_MS`) for this.
+- **Same volume** (`NORMALIZE`, off by default): the reference is -14 LUFS, which YouTube's player levels to. Files: `Loudness` decodes each once in
+  the background (`LoudnessMeter`, BS.1770, within 0.1 dB of ffmpeg's ebur128), remembers it, and `JoinAudioProcessor` applies one gain for the
+  whole song (at most +6 dB, never over -1 dBFS); a song not measured yet starts at -5 dB and moves to its real gain in about a second.
+  Longer than 15 minutes: twelve parts of 15 s. ExoPlayer is used for it instead of Android's player; VLC is not levelled, nor is sound with more than two channels.
+- Streamed: YouTube turns loud videos down itself (`video.volume`) but never raises quiet ones. `levelSong` in `youtube_fade.js` reads the video's
+  `loudnessDb`, corrects the volume if the player did not, and raises a quiet song (up to 6 dB) **only when the page's effects are on**, as an element's
+  volume can't go over 1 and Web Audio only for this would bring back the choppy starts. Log: `level: loudness=.. want=.. boost=..`.
+- Streamed songs can't be crossfaded: the page has one player.
+- Not covered by the tests: decoding with the phone's own codecs (`Loudness#decode`); look for `loudness measured` / `loudness not measured`. A file
+  that could not be measured plays as it is and is tried again after the app's next start.

@@ -121,7 +121,6 @@ public class MusicPlayerFragment extends MainActivityFragment implements
 		MediaSessionCallback.Listener, FermataServiceUiBinder.Listener, MusicQueue.Listener,
 		PreferenceStore.Listener {
 	private static final long PROGRESS_INTERVAL = 500;
-	private static final long RESTART_THRESHOLD = 3000;
 	private static final long FADE_MS = 350;
 
 	private final Runnable progressTask = this::updateProgress;
@@ -342,6 +341,11 @@ public class MusicPlayerFragment extends MainActivityFragment implements
 			title.setRequestedFrameRate(View.REQUESTED_FRAME_RATE_CATEGORY_NORMAL);
 		}
 		artist = view.findViewById(R.id.music_track_artist);
+		// The channel's name is the way to the channel, as on YouTube.
+		artist.setOnClickListener(v -> {
+			String id = me.aap.fermata.ytdl.YtDownloads.videoIdOf(currentTrack());
+			if (id != null) me.aap.fermata.ytdl.YtChannelMenu.openCurrent(getActivityDelegate());
+		});
 		position = view.findViewById(R.id.music_position);
 		duration = view.findViewById(R.id.music_duration);
 		seek = view.findViewById(R.id.music_seek);
@@ -1833,7 +1837,7 @@ public class MusicPlayerFragment extends MainActivityFragment implements
 					// Straight to the other track: unlike the Previous button, a swipe back never just
 					// restarts the current one.
 					if (next) cb.onSkipToNext();
-					else cb.onSkipToPrevious();
+					else cb.skipToPreviousTrack();
 					if (peekSide != 0) {
 						// The card behind becomes the cover: the cover takes its picture and place at
 						// once, the real one crossfades in when loaded (setArt).
@@ -1861,7 +1865,7 @@ public class MusicPlayerFragment extends MainActivityFragment implements
 		MediaSessionCallback cb = getActivityDelegate().getMediaSessionCallback();
 		View prev = v.findViewById(R.id.music_prev);
 		View next = v.findViewById(R.id.music_next);
-		if (prev != null) FermataServiceUiBinder.setSkipAvailable(prev, !cb.isAtListStart());
+		if (prev != null) FermataServiceUiBinder.setSkipAvailable(prev, cb.isPreviousAvailable());
 		if (next != null) FermataServiceUiBinder.setSkipAvailable(next, !cb.isAtListEnd());
 	}
 
@@ -2078,11 +2082,8 @@ public class MusicPlayerFragment extends MainActivityFragment implements
 			skipFromSavedQueue(false);
 			return;
 		}
-		// Like any music player: back to the start of the song first, unless it's only just begun.
-		eng.getPosition().main().onSuccess(pos -> {
-			if (pos > RESTART_THRESHOLD) cb.onSeekTo(0);
-			else cb.onSkipToPrevious();
-		});
+		// Back to the start of the song first, unless it's only just begun or the setting is off.
+		cb.onSkipToPrevious();
 	}
 
 	private void onNext() {
@@ -2926,6 +2927,13 @@ public class MusicPlayerFragment extends MainActivityFragment implements
 			v.setOnClickListener(x -> {
 				MusicTrackItem t = track;
 				if (t != null) MusicPlayer.playTrack(getActivityDelegate(), t, 0);
+			});
+			// Its menu, as on Home's queue card: play next, as video, its channel, download, share, remove.
+			v.setOnLongClickListener(x -> {
+				MusicTrackItem t = track;
+				if (t == null) return false;
+				me.aap.fermata.ui.home.widget.QueueWidget.showMenu(getActivityDelegate(), t);
+				return true;
 			});
 			v.findViewById(R.id.music_row_drag).setOnTouchListener((x, e) -> {
 				if (e.getActionMasked() == MotionEvent.ACTION_DOWN) touchHelper.startDrag(this);
