@@ -275,7 +275,7 @@
     <string name="action_default">Default</string>
     <string name="action_none">None</string>
 
-    <string name="play_next_on_completion">Play next on completion</string>
+    <string name="play_next_on_completion">Auto play next</string>
 
     <string name="rw_ff_click">RW/FF - click</string>
     <string name="rw_ff_long_click">RW/FF - long click</string>
@@ -297,8 +297,8 @@
 
     <string name="enable_exoplayer">Enable ExoPlayer</string>
     <string name="enable_vlcplayer">Enable VLC</string>
-    <string name="preferred_audio_engine">Preferred audio engine</string>
-    <string name="preferred_video_engine">Preferred video engine</string>
+    <string name="preferred_audio_engine">Audio engine</string>
+    <string name="preferred_video_engine">Video engine</string>
     <string name="engine_installed">Media engine installed: %1$s</string>
     <string name="engine_uninstalled">Media engine uninstalled: %1$s</string>
 
@@ -384,7 +384,7 @@
     <string name="audio_delay_aa">Audio delay - Android Auto</string>
     <string name="preferred_audio_lang">Preferred audio stream languages</string>
     <string name="preferred_audio_key">Prefer audio stream with keywords</string>
-    <string name="select_audio_stream">Select audio stream</string>
+    <string name="select_audio_stream">Audio track</string>
     <string name="playback">Playback</string>
 
     <string name="subtitles">Subtitles</string>
@@ -393,7 +393,7 @@
     <string name="display_subtitles">Display subtitles</string>
     <string name="preferred_sub_lang">Preferred subtitles languages</string>
     <string name="preferred_sub_key">Prefer subtitles with keywords</string>
-    <string name="select_subtitles">Select subtitles</string>
+    <string name="select_subtitles">Subtitle track</string>
 
     <string name="sub_gen_buf">Buffer length</string>
     <string name="sub_gen_buf_sub">Preload ahead the specified number of seconds</string>
@@ -452,7 +452,7 @@
     <string name="rewind">Rewind</string>
     <string name="fast_forward">Fast forward</string>
     <string name="repeat">Repeat</string>
-    <string name="repeat_disable">Do not repeat</string>
+    <string name="repeat_disable">Repeat off</string>
     <string name="shuffle">Shuffle</string>
     <string name="shuffle_disable">Do not shuffle</string>
     <string name="programme_guide">Programme guide</string>
@@ -473,9 +473,9 @@
     <string name="favorites_already_added">Already in favorites: %1$s</string>
     <string name="favorites_nothing_playing">Nothing is playing to add to favorites</string>
     <string name="playlist_nothing_playing">Nothing is playing to add to a playlist</string>
-    <string name="mark_watched">Mark as watched</string>
-    <string name="mark_unwatched">Mark as unwatched</string>
-    <string name="preferred_media_engine">Preferred media engine</string>
+    <string name="mark_watched">Mark watched</string>
+    <string name="mark_unwatched">Mark unwatched</string>
+    <string name="preferred_media_engine">Media engine</string>
     <string name="by_default">Default</string>
 
     <string name="playlist_add">Add to playlist</string>
@@ -517,14 +517,18 @@
     <string name="yt_search_library_pref_sub">List your saved videos above the YouTube results</string>
     <string name="art_accent">Follow the album art</string>
     <string name="art_accent_sub">Use the colour of the playing cover instead of blue</string>
-    <string name="playlist_remove">Remove playlist</string>
+    <string name="playlist_remove">Remove</string>
     <string name="playlist_remove_confirm">Remove the playlist \"%1$s\"? The songs stay in your library.</string>
     <string name="playlist_name">Playlist name</string>
-    <string name="playlist_rename">Rename playlist</string>
+    <string name="playlist_rename">Rename</string>
     <string name="playlist_pin">Pin to top</string>
     <string name="settings_split_resize">Drag to resize the list</string>
     <string name="playlist_unpin">Unpin</string>
     <string name="playlist_pinned">Pinned</string>
+    <string name="menu_playlist">Playlist</string>
+    <string name="menu_options">Options</string>
+    <string name="menu_sync">Sync</string>
+    <string name="menu_all_songs">All songs</string>
     <string name="playlist_pinned_first">Pinned playlists stay on top</string>
     <string name="playlist_move">Move to playlist</string>
     <string name="sort_custom">Custom order</string>
@@ -533,9 +537,9 @@
     <string name="selection_move_top">Move to top</string>
     <string name="selection_move_end">Move to end</string>
     <string name="selection_remove">Remove</string>
-    <string name="playlist_move_selected">Move selected to playlist</string>
-    <string name="playlist_selected_favorites">Add selected to favorites</string>
-    <string name="playlist_selected_remove">Remove selected from playlist</string>
+    <string name="playlist_move_selected">Move to playlist</string>
+    <string name="playlist_selected_favorites">Add to favorites</string>
+    <string name="playlist_selected_remove">Remove from playlist</string>
     <string name="playlist_moved">Moved %1$d item(s) to %2$s</string>
     <string name="spotify_import">Import from Spotify</string>
     <string name="spotify_import_sub">Turn public Spotify playlists into local YouTube playlists</string>
@@ -641,7 +645,7 @@
     <string name="youtube_channel_failed">Can\'t find this video\'s channel. Check your connection and try again.</string>
     <string name="youtube_channel_empty">This channel\'s videos can\'t be listed here. Tap Channel page to see them on YouTube.</string>
     <string name="youtube_channel_retry">Try again</string>
-    <string name="youtube_alternatives">Search alternative videos</string>
+    <string name="youtube_alternatives">Find alternatives</string>
     <string name="youtube_refresh_thumbnail">Refresh thumbnail</string>
     <string name="youtube_refreshing_n">Refreshing %d thumbnails…</string>
     <string name="youtube_refreshed">Refreshed. Found details for %d videos.</string>
@@ -956,7 +960,7 @@
     <string name="offline_on_stall_toast">Connection unstable. Playing downloaded songs.</string>
     <string name="ytdl_size_loading">Size…</string>
     <string name="ytdl_size_estimate">≈ %s</string>
-    <string name="share_app">Share zrAuto app</string>
+    <string name="share_app">Share app</string>
     <string name="share_app_sub">Send zrAuto to a nearby phone on the same Wi-Fi</string>
     <string name="share_app_split">This install is split into several files and can\'t be shared.</string>
     <string name="share_app_received">App install file saved in %s</string>
@@ -1168,7 +1172,7 @@
     <string name="music_title">Music</string>
     <string name="music_queue">Music queue</string>
     <string name="play_as_music">Play as music</string>
-    <string name="music_queue_add">Add into queue</string>
+    <string name="music_queue_add">Add to queue</string>
     <string name="default_play_mode">First play after the app starts, as</string>
     <string name="crossfade">Crossfade (seconds)</string>
     <string name="crossfade_sub">Blend the end of a downloaded or local song into the next. 0 is off. Needs Gapless playback</string>
@@ -1366,7 +1370,7 @@
     <string name="ytdl_group_loose">Not in a playlist</string>
     <string name="ytdl_group_videos">Video</string>
     <string name="ytdl_group_count">%1$d · %2$s</string>
-    <string name="ytdl_change">Change download</string>
+    <string name="ytdl_change">Change format</string>
     <string name="ytdl_change_as">Change download to</string>
     <string name="ytdl_change_same">Already downloaded like that</string>
     <string name="ytdl_change_started">Downloading again</string>

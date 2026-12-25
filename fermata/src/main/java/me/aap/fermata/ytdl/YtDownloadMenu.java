@@ -24,6 +24,7 @@ import me.aap.fermata.ui.view.DownloadPicker;
 import me.aap.fermata.ui.view.TopPopup;
 import me.aap.fermata.ui.view.TopToast;
 import me.aap.utils.ui.UiUtils;
+import me.aap.utils.ui.menu.MenuGroup;
 import me.aap.utils.ui.menu.OverlayMenu;
 
 /**
@@ -64,49 +65,51 @@ public final class YtDownloadMenu {
 
 		Context ctx = a.getContext();
 
-		if (!todo.isEmpty()) {
-			b.addItem(R.id.ytdl_download, R.drawable.download, R.string.ytdl_download)
-					.setHandler(i -> {
-						pickAndDownload(a, todo);
-						return true;
-					});
-		}
+		MenuGroup.add(b, R.id.menu_downloads, R.drawable.download, R.string.ytdl_title, null, g -> {
+			if (!todo.isEmpty()) {
+				g.addItem(R.id.ytdl_download, R.drawable.download, R.string.ytdl_download)
+						.setHandler(i -> {
+							pickAndDownload(a, todo);
+							return true;
+						});
+			}
 
-		if (!downloaded.isEmpty()) {
-			b.addItem(R.id.ytdl_change, R.drawable.download, R.string.ytdl_change).setHandler(i -> {
-				changeDownload(a, videos, downloaded);
-				return true;
-			});
-			b.addItem(R.id.ytdl_remove, R.drawable.download_remove, R.string.ytdl_remove)
-					.setHandler(i -> {
-						for (String id : downloaded) d.remove(id);
-						TopToast.show(R.drawable.download_remove, R.string.ytdl_removed);
-						return true;
-					});
-		}
+			if (!downloaded.isEmpty()) {
+				g.addItem(R.id.ytdl_change, R.drawable.download, R.string.ytdl_change).setHandler(i -> {
+					changeDownload(a, videos, downloaded);
+					return true;
+				});
+				g.addItem(R.id.ytdl_remove, R.drawable.download_remove, R.string.ytdl_remove)
+						.setHandler(i -> {
+							for (String id : downloaded) d.remove(id);
+							TopToast.show(R.drawable.download_remove, R.string.ytdl_removed);
+							return true;
+						});
+			}
 
-		// Only for what is really being downloaded.
-		if (!running.isEmpty()) {
-			b.addItem(R.id.ytdl_pause_all, R.drawable.pause, R.string.ytdl_pause_one).setHandler(i -> {
-				for (String id : running) d.pause(id);
-				return true;
-			});
-		}
-		if (!stopped.isEmpty()) {
-			b.addItem(R.id.ytdl_resume_all, R.drawable.download, R.string.ytdl_resume_one)
-					.setHandler(i -> {
-						for (String id : stopped) d.resume(id);
-						return true;
-					});
-		}
-		if (!running.isEmpty() || !stopped.isEmpty()) {
-			b.addItem(R.id.ytdl_cancel_all, me.aap.utils.R.drawable.close, R.string.ytdl_cancel_one)
-					.setHandler(i -> {
-						for (String id : running) d.remove(id);
-						for (String id : stopped) d.remove(id);
-						return true;
-					});
-		}
+			// Only for what is really being downloaded.
+			if (!running.isEmpty()) {
+				g.addItem(R.id.ytdl_pause_all, R.drawable.pause, R.string.ytdl_pause_one).setHandler(i -> {
+					for (String id : running) d.pause(id);
+					return true;
+				});
+			}
+			if (!stopped.isEmpty()) {
+				g.addItem(R.id.ytdl_resume_all, R.drawable.download, R.string.ytdl_resume_one)
+						.setHandler(i -> {
+							for (String id : stopped) d.resume(id);
+							return true;
+						});
+			}
+			if (!running.isEmpty() || !stopped.isEmpty()) {
+				g.addItem(R.id.ytdl_cancel_all, me.aap.utils.R.drawable.close, R.string.ytdl_cancel_one)
+						.setHandler(i -> {
+							for (String id : running) d.remove(id);
+							for (String id : stopped) d.remove(id);
+							return true;
+						});
+			}
+		});
 	}
 
 	/**

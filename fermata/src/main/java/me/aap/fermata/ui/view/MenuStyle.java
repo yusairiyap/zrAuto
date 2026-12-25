@@ -26,6 +26,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.graphics.ColorUtils;
 import androidx.core.widget.TextViewCompat;
 
@@ -83,7 +84,7 @@ public final class MenuStyle implements OverlayMenuView.Styler {
 				}
 			});
 			menu.setClipToOutline(true);
-			styleContent(content, c, car);
+			styleContent(menu, content, c, car);
 		}
 		place(menu, car, dialog);
 	}
@@ -117,7 +118,7 @@ public final class MenuStyle implements OverlayMenuView.Styler {
 	// ---------------------------------------------------------------------------------------------
 	// The rows
 
-	private static void styleContent(ViewGroup content, SettingsStyle.Colors c, boolean car) {
+	private static void styleContent(OverlayMenuView menu, ViewGroup content, SettingsStyle.Colors c, boolean car) {
 		int p = c.dp(8);
 		content.setPadding(p, p, p, p);
 		content.setMinimumWidth(c.dp(248));
@@ -125,6 +126,7 @@ public final class MenuStyle implements OverlayMenuView.Styler {
 			View v = content.getChildAt(i);
 			if (v.getId() == me.aap.utils.R.id.overlay_menu_title) {
 				styleTitle((TextView) v, c);
+				if (menu.isSubmenu()) styleBack(menu, (TextView) v, c);
 			} else if (v instanceof OverlayMenuItemView item) {
 				styleItem(item, c, car);
 			}
@@ -142,6 +144,27 @@ public final class MenuStyle implements OverlayMenuView.Styler {
 		t.setMaxLines(2);
 		t.setEllipsize(TextUtils.TruncateAt.END);
 		t.setPadding(c.dp(14), c.dp(10), c.dp(14), c.dp(12));
+	}
+
+	/** A child menu's title goes back to the menu it was opened from, with an arrow to say so. */
+	private static void styleBack(OverlayMenuView menu, TextView t, SettingsStyle.Colors c) {
+		Drawable d = AppCompatResources.getDrawable(t.getContext(), me.aap.utils.R.drawable.back);
+		if (d != null) {
+			d = d.mutate();
+			d.setBounds(0, 0, c.dp(22), c.dp(22));
+			d.setTint(c.accent);
+			t.setCompoundDrawablesRelative(d, null, null, null);
+			t.setCompoundDrawablePadding(c.dp(14));
+		}
+		t.setMinHeight(c.dp(48));
+		t.setPadding(c.dp(16), c.dp(10), c.dp(16), c.dp(10));
+		GradientDrawable mask = new GradientDrawable();
+		mask.setColor(0xFF000000);
+		mask.setCornerRadius(c.dp(14));
+		t.setBackground(new RippleDrawable(ColorStateList.valueOf(c.ripple), null, mask));
+		t.setOnClickListener(v -> menu.back());
+		// The car's keys have Back of their own, and go through the entries only.
+		t.setFocusable(false);
 	}
 
 	private static void styleItem(OverlayMenuItemView item, SettingsStyle.Colors c, boolean car) {

@@ -3,58 +3,43 @@ package me.aap.fermata.ui;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
-import static org.robolectric.Shadows.shadowOf;
 
-import android.app.Application;
-import android.content.ComponentName;
-import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
-import android.os.Looper;
 import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
 
 import androidx.recyclerview.widget.GridLayoutManager;
 
-import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.ParameterizedRobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 
-import me.aap.fermata.FermataApplication;
 import me.aap.fermata.R;
 import me.aap.fermata.media.lib.MediaLib.Item;
 import me.aap.fermata.media.lib.MediaLib.Playlists;
-import me.aap.fermata.media.service.FermataMediaService;
-import me.aap.fermata.ui.activity.MainActivity;
-import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.activity.MainActivityPrefs;
 import me.aap.fermata.ui.fragment.MediaLibFragment;
 import me.aap.fermata.ui.home.HomePins;
 import me.aap.fermata.ui.view.MediaItemListView;
 import me.aap.fermata.ui.view.MediaItemWrapper;
-import me.aap.utils.async.FutureSupplier;
 
 /** A finger on the real list of playlists: hold, drag, let go. */
 @RunWith(ParameterizedRobolectricTestRunner.class)
 @Config(sdk = 34, qualifiers = "w411dp-h891dp-xhdpi")
-public class PlaylistDragTest {
+public class PlaylistDragTest extends ScreenTest {
 	@ParameterizedRobolectricTestRunner.Parameters(name = "grid={0}")
 	public static List<Object[]> layouts() {
 		return Arrays.asList(new Object[]{false}, new Object[]{true});
 	}
 
 	private final boolean grid;
-	private MainActivity act;
-	private MainActivityDelegate a;
 	private MediaLibFragment f;
 	private MediaItemListView list;
 	private long down;
@@ -65,14 +50,7 @@ public class PlaylistDragTest {
 
 	@Before
 	public void setUp() {
-		FermataMediaService s = Robolectric.setupService(FermataMediaService.class);
-		shadowOf((Application) FermataApplication.get()).setComponentNameAndServiceForBindService(
-				new ComponentName(s, FermataMediaService.class),
-				s.onBind(new Intent(FermataMediaService.ACTION_MEDIA_SERVICE).putExtra(FermataMediaService.INTENT_ATTR_NOTIF_COLOR, 0)));
-		act = Robolectric.buildActivity(MainActivity.class).setup().get();
-		a = (MainActivityDelegate) get(act.getActivityDelegate());
-		// Kept in memory from the test before.
-		a.getPrefs().applyStringPref(MainActivityPrefs.PINNED_PLAYLISTS, "");
+		open();
 		a.getPrefs().applyBooleanPref(MainActivityPrefs.getGridViewPrefKey(a), grid);
 		Playlists pls = a.getLib().getPlaylists();
 		for (String n : new String[]{"a", "b", "c", "d"}) get(pls.addItem(n));
@@ -82,12 +60,6 @@ public class PlaylistDragTest {
 		list = f.getListView();
 		assertEquals(grid, list.getLayoutManager() instanceof GridLayoutManager);
 		assertEquals("abcd", order());
-	}
-
-	/** The activity keeps its service in a static. */
-	@After
-	public void tearDown() {
-		if (act != null) act.finish();
 	}
 
 	private void pin(String... names) {
@@ -106,22 +78,6 @@ public class PlaylistDragTest {
 		StringBuilder b = new StringBuilder();
 		for (MediaItemWrapper w : f.getAdapter().getList()) b.append(w.getItem().getName());
 		return b.toString();
-	}
-
-	private static void run(long ms) {
-		for (long i = 0; i < ms; i += 10) {
-			shadowOf(Looper.getMainLooper()).idleFor(10, TimeUnit.MILLISECONDS);
-			try {
-				Thread.sleep(1);
-			} catch (InterruptedException ex) {
-				throw new AssertionError(ex);
-			}
-		}
-	}
-
-	private static <T> T get(FutureSupplier<T> f) {
-		for (int i = 0; (i < 1000) && !f.isDone(); i++) run(10);
-		return f.getOrThrow();
 	}
 
 	private void touch(int action, float x, float y) {

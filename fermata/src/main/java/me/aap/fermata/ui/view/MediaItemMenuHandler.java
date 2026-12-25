@@ -58,6 +58,7 @@ import me.aap.fermata.ytdl.YtThumbnails;
 import me.aap.fermata.ytdl.YtOffline;
 import me.aap.fermata.ui.fragment.MediaLibFragment;
 import me.aap.utils.async.FutureSupplier;
+import me.aap.utils.function.Consumer;
 import me.aap.utils.function.IntSupplier;
 import me.aap.utils.function.Supplier;
 import me.aap.utils.log.Log;
@@ -69,6 +70,7 @@ import me.aap.utils.text.TextUtils;
 import me.aap.utils.ui.UiUtils;
 import androidx.appcompat.content.res.AppCompatResources;
 import me.aap.utils.ui.fragment.ActivityFragment;
+import me.aap.utils.ui.menu.MenuGroup;
 import me.aap.utils.ui.menu.OverlayMenu;
 import me.aap.utils.ui.menu.OverlayMenuItem;
 import me.aap.utils.vfs.VirtualResource;
@@ -136,8 +138,6 @@ public class MediaItemMenuHandler implements OverlayMenu.SelectionHandler {
 		FutureSupplier<Void> r;
 		MainActivityDelegate a = getMainActivity();
 
-		if (canDelete()) builder.addItem(R.id.delete, R.drawable.delete, R.string.delete);
-
 		if (item instanceof PlayableItem) {
 			buildPlayableMenu(a, builder, (PlayableItem) item, true);
 			r = completedVoid();
@@ -148,20 +148,14 @@ public class MediaItemMenuHandler implements OverlayMenu.SelectionHandler {
 		}
 
 		return r.onSuccess(v -> {
+			// Not first any more: that is right under the finger that opened the menu.
+			if (canDelete()) builder.addItem(R.id.delete, R.drawable.delete, R.string.delete);
 			MediaLibFragment f = a.getActiveMediaLibFragment();
 			if (f != null) f.contributeToContextMenu(builder, this);
 			// A playlist's row on a Home card: Sync with Spotify as in the Playlists tab (which adds it itself).
 			if (listItem && (view == null) && (item instanceof Playlist pl) &&
 					!(f instanceof me.aap.fermata.ui.fragment.PlaylistsFragment)) {
-				builder.addItem(R.id.spotify_sync, R.drawable.refresh, me.aap.fermata.sync.AutoSync.manualLabel(pl.getName()))
-						.setHandler(i -> {
-							me.aap.fermata.sync.AutoSync.syncNow(a, pl);
-							return true;
-						});
-				builder.addItem(R.id.auto_sync, R.drawable.refresh, R.string.auto_sync).setHandler(i -> {
-					me.aap.fermata.ui.view.AutoSyncCard.show(a);
-					return true;
-				});
+				addSyncMenu(builder, a, pl, null);
 			}
 			builder.setSelectionHandler(this);
 			// The card stays outlined while its menu is open -- see MediaItemView#showItemMenu().
@@ -198,14 +192,6 @@ public class MediaItemMenuHandler implements OverlayMenu.SelectionHandler {
 		boolean offline = YtOffline.isDownloadedYoutube(pi);
 
 		if (!pi.isExternal() || (pi instanceof ExternallyPlayableItem)) {
-			if (initRepeat && !inList) {
-				if (pi.isRepeatItemEnabled()) {
-					b.addItem(R.id.repeat_disable, R.drawable.repeat_filled, R.string.repeat_disable);
-				} else {
-					b.addItem(R.id.repeat_enable, R.drawable.repeat, R.string.repeat);
-				}
-			}
-
 			if (listItem && MusicPlayer.isEnabled() && !(pi instanceof StreamItem) &&
 					!(pi instanceof ArchiveItem)) {
 				// What a tap does here (music: listening already, or by default in Settings > Playback,
@@ -228,29 +214,50 @@ public class MediaItemMenuHandler implements OverlayMenu.SelectionHandler {
 				b.addItem(R.id.favorites_add, R.drawable.favorite, R.string.favorites_add);
 			}
 
-			if ((pi.getParent() instanceof Playlist)) {
-				a.addPlaylistMenu(b, completed(Collections.singletonList(pi)));
-				b.addItem(R.id.playlist_move_item, R.drawable.playlist_move, R.string.playlist_move);
-				b.addItem(R.id.playlist_remove_item, R.drawable.playlist_remove,
-						R.string.playlist_remove_item);
-			} else {
-				a.addPlaylistMenu(b, completed(Collections.singletonList(pi)));
-			}
+			MenuGroup.add(b, R.id.menu_playlist, R.drawable.playlist, R.string.menu_playlist, this, g -> {
+				a.addPlaylistMenu(g, completed(Collections.singletonList(pi)));
+				if (pi.getParent() instanceof Playlist) {
+					g.addItem(R.id.playlist_move_item, R.drawable.playlist_move, R.string.playlist_move);
+					g.addItem(R.id.playlist_remove_item, R.drawable.playlist_remove,
+							R.string.playlist_remove_item);
+				}
+			});
 
-			YtChannelMenu.addTo(b, a, pi);
 			YtDownloadMenu.addTo(b, a, Collections.singletonList(pi));
 			if (!(pi instanceof StreamItem) && !(pi instanceof ArchiveItem)) {
 				b.addItem(R.id.share_item, R.drawable.share, R.string.share);
 			}
 
-			if (listItem) {
+			MenuGroup.add(b, R.id.menu_youtube, R.drawable.youtube, R.string.youtube, this, g -> {
+				YtChannelMenu.addTo(g, a, pi);
+				if (!listItem) return;
 				// YouTube videos and local files can be searched for other videos by their title.
 				if (YoutubeAlternativesPicker.canSearch(pi)) {
-					b.addItem(R.id.youtube_alternatives, R.drawable.search, R.string.youtube_alternatives);
+					g.addItem(R.id.youtube_alternatives, R.drawable.search, R.string.youtube_alternatives);
 				}
 				if (YoutubeAlternativesPicker.isYoutubeInList(pi)) {
-					b.addItem(R.id.youtube_refresh_thumbnail, R.drawable.refresh,
+					g.addItem(R.id.youtube_refresh_thumbnail, R.drawable.refresh,
 							R.string.youtube_refresh_thumbnail);
+				}
+			});
+		}
+
+		if (listItem) {
+			MenuGroup.add(b, R.id.menu_options, R.drawable.playback_settings, R.string.menu_options, this,
+					g -> addOptions(g, pi, offline, initRepeat && !inList));
+		} else {
+			// The control panel's menu has categories of its own, Video among them.
+			addOptions(b, pi, offline, initRepeat && !inList);
+		}
+	}
+
+	private void addOptions(OverlayMenu.Builder b, PlayableItem pi, boolean offline, boolean repeat) {
+		if (!pi.isExternal() || (pi instanceof ExternallyPlayableItem)) {
+			if (repeat) {
+				if (pi.isRepeatItemEnabled()) {
+					b.addItem(R.id.repeat_disable, R.drawable.repeat_filled, R.string.repeat_disable);
+				} else {
+					b.addItem(R.id.repeat_enable, R.drawable.repeat, R.string.repeat);
 				}
 			}
 
@@ -279,6 +286,23 @@ public class MediaItemMenuHandler implements OverlayMenu.SelectionHandler {
 							R.string.preferred_media_engine)
 					.setSubmenu(pi.isVideo() ? this::buildVideoEngMenu : this::buildAudioEngMenu);
 		}
+	}
+
+	/** A playlist's Sync: by hand, and the automatic one's card; {@code more} adds to it. */
+	public static void addSyncMenu(OverlayMenu.Builder b, MainActivityDelegate a, Playlist pl,
+																 @Nullable Consumer<OverlayMenu.Builder> more) {
+		MenuGroup.add(b, R.id.menu_sync, R.drawable.refresh, R.string.menu_sync, null, g -> {
+			g.addItem(R.id.spotify_sync, R.drawable.refresh, me.aap.fermata.sync.AutoSync.manualLabel(pl.getName()))
+					.setHandler(i -> {
+						me.aap.fermata.sync.AutoSync.syncNow(a, pl);
+						return true;
+					});
+			g.addItem(R.id.auto_sync, R.drawable.timer, R.string.auto_sync).setHandler(i -> {
+				AutoSyncCard.show(a);
+				return true;
+			});
+			if (more != null) more.accept(g);
+		});
 	}
 
 	protected boolean addVideoMenu() {
@@ -368,38 +392,18 @@ public class MediaItemMenuHandler implements OverlayMenu.SelectionHandler {
 				}
 			}
 
-			b.addItem(R.id.share_item, R.drawable.share, R.string.share);
-
-			if (!(parent instanceof Favorites)) {
-				b.addItem(R.id.favorites_add, R.drawable.favorite, R.string.favorites_add);
-
-				if ((bi instanceof Playlist)) {
-					b.addItem(R.id.youtube_refresh_thumbnail, R.drawable.refresh,
-							R.string.youtube_refresh_thumbnail);
-					if (!me.aap.fermata.spotify.SpotifyApi.LIKED_PLAYLIST_NAME.equals(((Playlist) bi).getName())) {
-						b.addItem(R.id.playlist_rename, R.drawable.edit, R.string.playlist_rename).setData(bi);
-					}
-					boolean pinned = me.aap.fermata.ui.home.HomePins.isPinned(a.getPrefs(), bi.getId());
-					b.addItem(R.id.playlist_pin, R.drawable.pin, pinned ? R.string.playlist_unpin : R.string.playlist_pin)
-							.setData(bi);
-					b.addItem(R.id.playlist_remove, R.drawable.playlist_remove, R.string.playlist_remove)
-							.setData(bi);
-				}
-			}
-
-			if (parent instanceof Folders) {
-				b.addItem(R.id.folders_remove, R.drawable.remove_folder, R.string.remove_folder);
-			}
-
 			if ((hasAudio || hasVideo) && MusicPlayer.isEnabled()) {
 				b.addItem(R.id.music_play, R.drawable.music, R.string.play_as_music);
 				b.addItem(R.id.music_queue_add, R.drawable.queue_music, R.string.music_queue_add);
 			}
 
-			if (hasBookmarks) {
-				b.addItem(R.id.bookmarks, R.drawable.bookmark_filled, R.string.bookmarks)
-						.setFutureSubmenu(this::buildBookmarksMenu);
+			boolean inFavorites = parent instanceof Favorites;
+			if (!inFavorites && (bi instanceof Playlist)) {
+				boolean pinned = me.aap.fermata.ui.home.HomePins.isPinned(a.getPrefs(), bi.getId());
+				b.addItem(R.id.playlist_pin, R.drawable.pin, pinned ? R.string.playlist_unpin : R.string.playlist_pin)
+						.setData(bi);
 			}
+			if (!inFavorites) b.addItem(R.id.favorites_add, R.drawable.favorite, R.string.favorites_add);
 			if (!(bi instanceof Playlist)) {
 				a.addPlaylistMenu(b, () -> bi.getPlayableChildren(true), bi::getName);
 			}
@@ -410,59 +414,85 @@ public class MediaItemMenuHandler implements OverlayMenu.SelectionHandler {
 				if (c instanceof PlayableItem pi) playables.add(pi);
 			}
 			YtDownloadMenu.addTo(b, a, playables);
+			b.addItem(R.id.share_item, R.drawable.share, R.string.share);
 
-			if (hasVideo) {
-				var addUnwatched = hasWatched;
-				b.addItem(R.id.video, R.drawable.video, R.string.video).setSubmenu(sb -> {
-					sb.setSelectionHandler(this);
-					sb.addItem(R.id.mark_watched, R.string.mark_watched);
-					if (addUnwatched) sb.addItem(R.id.mark_unwatched, R.string.mark_unwatched);
-					sb.addItem(R.id.audio_prefs, R.string.audio).setSubmenu(this::buildAudioPrefsMenu);
-					sb.addItem(R.id.video_scaling, R.string.video_scaling)
-							.setSubmenu(this::buildVideoScalingMenu);
-
-					if (a.getMediaSessionCallback().getEngineManager().isVlcPlayerSupported()) {
-						sb.addItem(R.id.hw_accel, R.string.hw_accel)
-								.setSubmenu(this::buildHwAccelMenu);
+			if (!inFavorites && (bi instanceof Playlist pl)) {
+				MenuGroup.add(b, R.id.menu_edit, R.drawable.edit, R.string.edit, this, g -> {
+					if (!me.aap.fermata.spotify.SpotifyApi.LIKED_PLAYLIST_NAME.equals(pl.getName())) {
+						g.addItem(R.id.playlist_rename, R.drawable.edit, R.string.playlist_rename).setData(bi);
 					}
-
-					sb.addItem(R.id.watched_threshold, R.string.watched_threshold)
-							.setSubmenu(this::buildWatchedThresholdMenu);
+					g.addItem(R.id.youtube_refresh_thumbnail, R.drawable.refresh, R.string.youtube_refresh_thumbnail);
+					g.addItem(R.id.playlist_remove, R.drawable.playlist_remove, R.string.playlist_remove).setData(bi);
 				});
 			}
 
-			if (hasVideo || hasAudio) {
-				b.addItem(R.id.subtitle_prefs, R.drawable.subtitles, R.string.subtitles)
-						.setSubmenu(this::buildSubtitlePrefsMenu);
+			if (parent instanceof Folders) {
+				b.addItem(R.id.folders_remove, R.drawable.remove_folder, R.string.remove_folder);
 			}
 
-			b.addItem(R.id.playback_settings, R.drawable.playback_settings, R.string.playback_settings)
-					.setSubmenu(sb -> {
+			boolean audio = hasAudio;
+			boolean video = hasVideo;
+			boolean watched = hasWatched;
+			boolean marks = hasBookmarks;
+			MenuGroup.add(b, R.id.menu_options, R.drawable.playback_settings, R.string.menu_options, this, g -> {
+				if (marks) {
+					g.addItem(R.id.bookmarks, R.drawable.bookmark_filled, R.string.bookmarks)
+							.setFutureSubmenu(this::buildBookmarksMenu);
+				}
+
+				if (video) {
+					var addUnwatched = watched;
+					g.addItem(R.id.video, R.drawable.video, R.string.video).setSubmenu(sb -> {
 						sb.setSelectionHandler(this);
+						sb.addItem(R.id.mark_watched, R.string.mark_watched);
+						if (addUnwatched) sb.addItem(R.id.mark_unwatched, R.string.mark_unwatched);
+						sb.addItem(R.id.audio_prefs, R.string.audio).setSubmenu(this::buildAudioPrefsMenu);
+						sb.addItem(R.id.video_scaling, R.string.video_scaling)
+								.setSubmenu(this::buildVideoScalingMenu);
+
+						if (a.getMediaSessionCallback().getEngineManager().isVlcPlayerSupported()) {
+							sb.addItem(R.id.hw_accel, R.string.hw_accel)
+									.setSubmenu(this::buildHwAccelMenu);
+						}
+
 						sb.addItem(R.id.watched_threshold, R.string.watched_threshold)
 								.setSubmenu(this::buildWatchedThresholdMenu);
-						sb.addItem(R.id.play_next, R.string.play_next_on_completion)
-								.setChecked(bi.getPrefs().getPlayNextPref());
 					});
-
-			if ((hasVideo || hasAudio) && addMediaEngMenu()) {
-				if (hasAudio && hasVideo) {
-					b.addItem(R.id.preferred_media_engine, R.drawable.media_engine,
-							R.string.preferred_media_engine).setSubmenu(sb -> {
-						sb.setSelectionHandler(this);
-						sb.addItem(R.id.preferred_audio_engine, R.string.preferred_audio_engine)
-								.setSubmenu(this::buildAudioEngMenu);
-						sb.addItem(R.id.preferred_video_engine, R.string.preferred_video_engine)
-								.setSubmenu(this::buildVideoEngMenu);
-					});
-				} else if (hasAudio) {
-					b.addItem(R.id.preferred_audio_engine, R.drawable.media_engine,
-							R.string.preferred_audio_engine).setSubmenu(this::buildAudioEngMenu);
-				} else {
-					b.addItem(R.id.preferred_video_engine, R.drawable.media_engine,
-							R.string.preferred_video_engine).setSubmenu(this::buildVideoEngMenu);
 				}
-			}
+
+				if (video || audio) {
+					g.addItem(R.id.subtitle_prefs, R.drawable.subtitles, R.string.subtitles)
+							.setSubmenu(this::buildSubtitlePrefsMenu);
+				}
+
+				g.addItem(R.id.playback_settings, R.drawable.playback_settings, R.string.playback)
+						.setSubmenu(sb -> {
+							sb.setSelectionHandler(this);
+							sb.addItem(R.id.watched_threshold, R.string.watched_threshold)
+									.setSubmenu(this::buildWatchedThresholdMenu);
+							sb.addItem(R.id.play_next, R.string.play_next_on_completion)
+									.setChecked(bi.getPrefs().getPlayNextPref());
+						});
+
+				if ((video || audio) && addMediaEngMenu()) {
+					if (audio && video) {
+						g.addItem(R.id.preferred_media_engine, R.drawable.media_engine,
+								R.string.preferred_media_engine).setSubmenu(sb -> {
+							sb.setSelectionHandler(this);
+							sb.addItem(R.id.preferred_audio_engine, R.string.preferred_audio_engine)
+									.setSubmenu(this::buildAudioEngMenu);
+							sb.addItem(R.id.preferred_video_engine, R.string.preferred_video_engine)
+									.setSubmenu(this::buildVideoEngMenu);
+						});
+					} else if (audio) {
+						g.addItem(R.id.preferred_audio_engine, R.drawable.media_engine,
+								R.string.preferred_audio_engine).setSubmenu(this::buildAudioEngMenu);
+					} else {
+						g.addItem(R.id.preferred_video_engine, R.drawable.media_engine,
+								R.string.preferred_video_engine).setSubmenu(this::buildVideoEngMenu);
+					}
+				}
+			});
 
 			return completedVoid();
 		});

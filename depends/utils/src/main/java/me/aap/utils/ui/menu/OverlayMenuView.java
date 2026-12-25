@@ -113,7 +113,10 @@ public class OverlayMenuView extends ScrollView implements OverlayMenu {
 	}
 
 	private void showMenu(MenuBuilder builder) {
-		ActivityDelegate.get(getContext()).setActiveMenu(this);
+		ActivityDelegate a = ActivityDelegate.get(getContext());
+		// A child menu (or back from it) is this same view: setting it again would first hide it, and so close the menu it
+		// belongs to and forget where on the screen that was opened.
+		if (a.getActiveMenu() != this) a.setActiveMenu(this);
 		this.builder = builder;
 		animate().cancel();
 		setAlpha(0f);
@@ -168,8 +171,13 @@ public class OverlayMenuView extends ScrollView implements OverlayMenu {
 		if (builder == null) return;
 
 		ActivityDelegate a = ActivityDelegate.get(getContext());
-		CloseHandler ch = builder.closeHandler;
-		View f = builder.focus;
+		// Closed from a child menu, the menus it was opened from close too.
+		List<CloseHandler> ch = new ArrayList<>(2);
+		View f = null;
+		for (MenuBuilder b = builder; b != null; b = b.parent) {
+			if (b.closeHandler != null) ch.add(b.closeHandler);
+			if (b.focus != null) f = b.focus;
+		}
 		// The content stays until the fade is over: removing it at once left the menu fading out as an
 		// empty box, which read as a hard cut.
 		finishFade();
@@ -184,8 +192,13 @@ public class OverlayMenuView extends ScrollView implements OverlayMenu {
 		}).start();
 		a.setActiveMenu(null);
 		if (styler != null) styler.onHide(this);
-		if (ch != null) ch.menuClosed(this);
+		for (CloseHandler h : ch) h.menuClosed(this);
 		if (f != null) f.requestFocus();
+	}
+
+	/** Whether a child menu is shown: {@link #back()} goes to the menu it was opened from. */
+	public boolean isSubmenu() {
+		return (builder != null) && (builder.parent != null);
 	}
 
 	/** The colour last given to {@link #setBackgroundColor}: the menu's own fill. */
@@ -328,7 +341,7 @@ public class OverlayMenuView extends ScrollView implements OverlayMenu {
 			removeView(view);
 			view = null;
 			selectionHandler = null;
-			closeHandler = null;
+			// The close handler stays: a menu left for its child menu has not closed yet, see hide().
 			selectedItem = null;
 		}
 

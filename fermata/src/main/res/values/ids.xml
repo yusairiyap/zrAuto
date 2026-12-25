@@ -317,4 +317,13 @@
     <item name="art_orig_stroke" type="id" />
     <item name="art_orig_bgtint" type="id" />
     <item name="art_orig_ripple" type="id" />
+    <item name="menu_playlist" type="id"/>
+    <item name="menu_youtube" type="id"/>
+    <item name="menu_options" type="id"/>
+    <item name="menu_sync" type="id"/>
+    <item name="menu_downloads" type="id"/>
+    <item name="menu_edit" type="id"/>
+    <item name="menu_more" type="id"/>
+    <item name="menu_selected" type="id"/>
+    <item name="menu_all_songs" type="id"/>
 </resources>

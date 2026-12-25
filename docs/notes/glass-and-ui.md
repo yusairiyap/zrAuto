@@ -211,3 +211,23 @@ Moved verbatim out of CLAUDE.md so it is only read when a task touches this area
 A setting's description (`*_sub`, and the `*_hint` on top of a page) says what it does in one short, plain line, about 70 characters, two sentences at
 most. No how-it-works, no exceptions a user would never meet: those belong in these notes. What stays, whatever the length: that data is deleted, what is or
 isn't stored or shared, what else has to be on for it to work, and when to turn it off again.
+
+## Item menus: short, the rest in child menus (`MenuGroup`)
+
+- A menu keeps what is used often (play, queue, favorite, download, share, pin); the rest is in child menus: **Playlist** (add, move, remove), **YouTube**
+  (channel, alternatives, thumbnail), **Downloads**, **Edit** (rename, thumbnail, remove), **Sync**, **Options** (repeat, bookmark, video, subtitles, playback, engine),
+  **N selected** / **All songs** for bulk actions, and **More** in the main menu. The audio control panel's repeat/shuffle/speed/timer are under Playback, as the video one's.
+- `MenuGroup.add(b, id, icon, title, handler, g -> ...)` collects the entries first: none, no child menu; one, straight into the menu (so a video with only
+  "Download" has no Downloads menu). Add a new entry to a group rather than to the top. Views (`setView`, `inflate`) can't go in a group.
+- A child menu's title is a back row (`MenuStyle#styleBack`). A menu's close handler now also runs when it is closed from one of its child menus
+  (`OverlayMenuView#hide`): before, the card's outline stayed and a Home list was not drawn again.
+- Shorter labels were changed in `values/strings.xml` only; the ids and the translations are as they were. `playback_settings` keeps its long title: Settings finds
+  its pages by title, and "Playback" is a category there.
+
+## Dragging in the library lists (Playlists, Favorites, Folders)
+
+- `MovableRecyclerViewAdapter#getItemTouchCallback` has the drag fixes of the All in One and settings pages too (auto-scroll, `onMoved`), and swaps two items as soon as the
+  middle of the dragged one is over the other (the default wants it past the far edge, for which a grid has no room).
+- `ItemTouchHelper` hears a long press **before** the item's own `onLongClick`, so `startDrag()` there is a no-op: `startDragOnLongPress` asks `dragged`, else the menu opens over the drag.
+- Pinned playlists stay on top; moving one among them rewrites the order of the pins (`HomePins#reorder`), and a move over the line is refused with a popup.
+- `tools/app-tests` has `ui/PlaylistDragTest` (a finger on the real screen, list and grid), `ui/PlaylistOrderTest` and `ui/MenusTest` (prints every menu); `ScreenTest` opens the real main screen on the JVM.

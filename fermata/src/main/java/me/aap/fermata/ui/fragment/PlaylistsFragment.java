@@ -27,7 +27,6 @@ import me.aap.fermata.R;
 import me.aap.fermata.media.lib.MediaLib;
 import me.aap.fermata.media.lib.MediaLib.BrowsableItem;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
-import me.aap.fermata.sync.AutoSync;
 import me.aap.fermata.media.lib.MediaLib.Playlist;
 import me.aap.fermata.media.lib.MediaLib.Playlists;
 import me.aap.fermata.media.pref.BrowsableItemPrefs;
@@ -52,6 +51,7 @@ import me.aap.utils.async.FutureSupplier;
 import me.aap.utils.log.Log;
 import me.aap.utils.ui.UiUtils;
 import me.aap.utils.pref.PreferenceStore;
+import me.aap.utils.ui.menu.MenuGroup;
 import me.aap.utils.ui.menu.OverlayMenu;
 import me.aap.utils.ui.menu.OverlayMenuItem;
 
@@ -90,43 +90,61 @@ public class PlaylistsFragment extends MediaLibFragment {
 		super.contributeToNavBarMenu(builder);
 		PlaylistsAdapter a = getAdapter();
 
-		OverlayMenu.Builder b = builder.withSelectionHandler(this::navBarMenuItemSelected);
-
 		if (a.getListView().isSelectionActive() && a.hasSelected() &&
 				(a.getParent() instanceof Playlist)) {
-			addSelectionActions(b);
+			addSelectionActions(builder);
 		} else if (a.getParent() instanceof Playlist) {
 			// An open playlist, nothing selected: all of it.
 			List<PlayableItem> all = new ArrayList<>();
 			for (MediaItemWrapper w : a.getList()) {
 				if (w.getItem() instanceof PlayableItem pi) all.add(pi);
 			}
-			YtDownloadMenu.addTo(b, getMainActivity(), all);
-			YtThumbnails.addTo(b, getMainActivity(), all);
+			String name = ((Playlist) a.getParent()).getName();
 			if (!all.isEmpty()) {
-				b.addItem(R.id.share_item, R.drawable.share, R.string.share).setHandler(i -> {
-					ShareSheet.shareItems(getMainActivity(), ShareOffer.KIND_PLAYLIST,
-							((Playlist) a.getParent()).getName(), all);
-					return true;
-				});
+				MenuGroup.add(builder, R.id.menu_all_songs, R.drawable.queue_music, R.string.menu_all_songs, null,
+						g -> addListActions(g, name, all));
 			}
 		}
 
-		b.addItem(R.id.spotify_import, R.drawable.playlist_import, R.string.spotify_import);
-		b.addItem(R.id.auto_sync, R.drawable.refresh, R.string.auto_sync)
-				.setHandler(i -> {
-					me.aap.fermata.ui.view.AutoSyncCard.show(getMainActivity());
-					return true;
-				});
+		MenuGroup.add(builder, R.id.menu_sync, R.drawable.refresh, R.string.menu_sync, null, g -> {
+			addImport(g);
+			g.addItem(R.id.auto_sync, R.drawable.timer, R.string.auto_sync).setHandler(i -> {
+				me.aap.fermata.ui.view.AutoSyncCard.show(getMainActivity());
+				return true;
+			});
+		});
+	}
+
+	private void addImport(OverlayMenu.Builder b) {
+		b.addItem(R.id.spotify_import, R.drawable.playlist_import, R.string.spotify_import).setHandler(i -> {
+			SpotifyImportFragment.open(getMainActivity());
+			return true;
+		});
+	}
+
+	private void addListActions(OverlayMenu.Builder b, String name, List<PlayableItem> items) {
+		YtDownloadMenu.addTo(b, getMainActivity(), items);
+		b.addItem(R.id.share_item, R.drawable.share, R.string.share).setHandler(i -> {
+			ShareSheet.shareItems(getMainActivity(), ShareOffer.KIND_PLAYLIST, name, items);
+			return true;
+		});
+		YtThumbnails.addTo(b, getMainActivity(), items);
 	}
 
 	/**
 	 * Actions for the selected items of a playlist: favorites, add to / move to another playlist,
 	 * remove. Shared by the nav bar menu and the long-press menu while selecting.
 	 */
-	private void addSelectionActions(OverlayMenu.Builder b) {
+	private void addSelectionActions(OverlayMenu.Builder menu) {
 		PlaylistsAdapter a = getAdapter();
 		if (!(a.getParent() instanceof Playlist pl)) return;
+		List<PlayableItem> sel = a.getSelectedItems();
+		MenuGroup.add(menu, R.id.menu_selected, me.aap.utils.R.drawable.check_box,
+				getString(R.string.selection_count, sel.size()), null, b -> addSelectionActions(b, a, pl, sel));
+	}
+
+	private void addSelectionActions(OverlayMenu.Builder b, PlaylistsAdapter a, Playlist pl,
+																	 List<PlayableItem> sel) {
 		// Own ids and handlers: the long-press menu also has the single-item versions of these.
 		b.addItem(R.id.playlist_selected_favorites, R.drawable.favorite,
 				R.string.playlist_selected_favorites).setHandler(i -> {
@@ -136,14 +154,7 @@ public class PlaylistsFragment extends MediaLibFragment {
 			if (f != null) f.reload();
 			return true;
 		});
-		getMainActivity().addPlaylistMenu(b, completed(a.getSelectedItems()));
-		YtDownloadMenu.addTo(b, getMainActivity(), a.getSelectedItems());
-		YtThumbnails.addTo(b, getMainActivity(), a.getSelectedItems());
-		b.addItem(R.id.share_item, R.drawable.share, R.string.share).setHandler(i -> {
-			ShareSheet.shareItems(getMainActivity(), ShareOffer.KIND_PLAYLIST, pl.getName(),
-					a.getSelectedItems());
-			return true;
-		});
+		getMainActivity().addPlaylistMenu(b, completed(sel));
 		b.addItem(R.id.playlist_move, R.drawable.playlist_move, R.string.playlist_move_selected)
 				.setHandler(i -> {
 					getMainActivity().showMoveToPlaylistDialog(i.getMenu(), pl, a.getSelectedItems());
@@ -154,6 +165,7 @@ public class PlaylistsFragment extends MediaLibFragment {
 			getMainActivity().removeFromPlaylist(pl, a.getSelectedItems());
 			return true;
 		});
+		addListActions(b, pl.getName(), sel);
 	}
 
 	@Override
@@ -176,21 +188,7 @@ public class PlaylistsFragment extends MediaLibFragment {
 
 		// Long-pressing a playlist offers the import too, next to Rename/Remove.
 		if (handler.getItem() instanceof Playlist pl) {
-			builder.addItem(R.id.spotify_sync, R.drawable.refresh, AutoSync.manualLabel(pl.getName()))
-					.setHandler(i -> {
-						AutoSync.syncNow(getMainActivity(), pl);
-						return true;
-					});
-			builder.addItem(R.id.spotify_import, R.drawable.playlist_import, R.string.spotify_import)
-					.setHandler(i -> {
-						SpotifyImportFragment.open(getMainActivity());
-						return true;
-					});
-			builder.addItem(R.id.auto_sync, R.drawable.refresh, R.string.auto_sync)
-					.setHandler(i -> {
-						me.aap.fermata.ui.view.AutoSyncCard.show(getMainActivity());
-						return true;
-					});
+			MediaItemMenuHandler.addSyncMenu(builder, getMainActivity(), pl, this::addImport);
 		}
 	}
 

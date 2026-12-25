@@ -47,6 +47,7 @@ import me.aap.utils.pref.BasicPreferenceStore;
 import me.aap.utils.pref.PreferenceSet;
 import me.aap.utils.pref.PreferenceStore;
 import me.aap.utils.ui.UiUtils;
+import me.aap.utils.ui.menu.MenuGroup;
 import me.aap.utils.ui.menu.OverlayMenu;
 import me.aap.utils.ui.menu.OverlayMenuItem;
 import me.aap.utils.ui.view.ToolBarView;
@@ -649,24 +650,10 @@ public class WebBrowserFragment extends MainActivityFragment
 				ResourcesCompat.getDrawable(res, me.aap.fermata.R.drawable.refresh, theme),
 				res.getString(me.aap.fermata.R.string.refresh)).setHandler(this);
 
-		me.aap.fermata.ui.activity.MainActivityPrefs mp =
-				me.aap.fermata.ui.activity.MainActivityPrefs.get();
-		b.addItem(me.aap.fermata.R.id.private_mode,
-						ResourcesCompat.getDrawable(res, me.aap.fermata.R.drawable.private_mode, theme),
-						res.getString(me.aap.fermata.R.string.private_mode))
-				.setChecked(mp.isPrivateModeEnabled()).setHandler(this);
-
-		if (isDesktopVersionSupported()) {
-			b.addItem(R.id.desktop_version,
-							ResourcesCompat.getDrawable(res, R.drawable.desktop, theme),
-							res.getString(R.string.desktop_version)).setChecked(a.isDesktopVersion())
-					.setHandler(this);
-		}
-
 		FermataChromeClient chrome = v.getWebChromeClient();
-		if (chrome == null) return;
-
-		if (!chrome.isFullScreen()) {
+		if (chrome == null) {
+			// Nothing to fill the screen with.
+		} else if (!chrome.isFullScreen()) {
 			if (chrome.canEnterFullScreen()) {
 				b.addItem(R.id.fullscreen,
 						ResourcesCompat.getDrawable(res, R.drawable.fullscreen, theme),
@@ -681,6 +668,33 @@ public class WebBrowserFragment extends MainActivityFragment
 		b.addItem(me.aap.fermata.R.id.bookmarks,
 				ResourcesCompat.getDrawable(res, me.aap.fermata.R.drawable.bookmark_filled, theme),
 				res.getText(me.aap.fermata.R.string.bookmarks)).setSubmenu(this::bookmarksMenu);
+
+		contributeLibrary(b);
+		MenuGroup.add(b, me.aap.fermata.R.id.menu_options, me.aap.fermata.R.drawable.web,
+				me.aap.fermata.R.string.menu_options, this, g -> {
+			me.aap.fermata.ui.activity.MainActivityPrefs mp =
+					me.aap.fermata.ui.activity.MainActivityPrefs.get();
+			g.addItem(me.aap.fermata.R.id.private_mode,
+							ResourcesCompat.getDrawable(res, me.aap.fermata.R.drawable.private_mode, theme),
+							res.getString(me.aap.fermata.R.string.private_mode))
+					.setChecked(mp.isPrivateModeEnabled()).setHandler(this);
+
+			if (isDesktopVersionSupported()) {
+				g.addItem(R.id.desktop_version,
+								ResourcesCompat.getDrawable(res, R.drawable.desktop, theme),
+								res.getString(R.string.desktop_version)).setChecked(a.isDesktopVersion())
+						.setHandler(this);
+			}
+			contributeOptions(g);
+		});
+	}
+
+	/** Entries of the main menu between the page's own and Options. */
+	protected void contributeLibrary(OverlayMenu.Builder b) {
+	}
+
+	/** More entries of the main menu's Options. */
+	protected void contributeOptions(OverlayMenu.Builder b) {
 	}
 
 	protected boolean isDesktopVersionSupported() {

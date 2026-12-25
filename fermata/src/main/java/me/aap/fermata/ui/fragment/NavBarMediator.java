@@ -57,6 +57,7 @@ import me.aap.utils.ui.UiUtils;
 import me.aap.utils.ui.activity.ActivityDelegate;
 import me.aap.utils.ui.fragment.ActivityFragment;
 import me.aap.utils.ui.fragment.GenericFragment;
+import me.aap.utils.ui.menu.MenuGroup;
 import me.aap.utils.ui.menu.OverlayMenu;
 import me.aap.utils.ui.menu.OverlayMenuItem;
 import me.aap.utils.ui.menu.OverlayMenuItemView;
@@ -308,12 +309,14 @@ public class NavBarMediator extends PrefNavBarMediator
 			ActivityFragment f = a.getActiveFragment();
 			if (f instanceof MainActivityFragment) ((MainActivityFragment) f).contributeToNavBarMenu(b);
 
-			// Sending zrAuto itself to a phone nearby (as Settings > Other does); not on the car screen.
-			if (!a.isCarActivityNotMirror()) b.addItem(R.id.nav_share_app, R.drawable.share, R.string.share_app);
-			// The diagnostic log, when Settings > Diagnostics asks for it here (off by default).
+			// The diagnostic log, when Settings > Diagnostics asks for it here (off by default): one tap away, that is what it is for.
 			if (a.getPrefs().getBooleanPref(MainActivityPrefs.DEBUG_LOG_MENU))
 				b.addItem(R.id.nav_diagnostic_log, R.drawable.diagnostic_log, R.string.diagnostic_log);
-			b.addItem(R.id.nav_about, R.drawable.about, R.string.about);
+			MenuGroup.add(b, R.id.menu_more, R.drawable.more, R.string.music_more, this, g -> {
+				// Sending zrAuto itself to a phone nearby (as Settings > Other does); not on the car screen.
+				if (!a.isCarActivityNotMirror()) g.addItem(R.id.nav_share_app, R.drawable.share, R.string.share_app);
+				g.addItem(R.id.nav_about, R.drawable.about, R.string.about);
+			});
 			b.addItem(R.id.settings_fragment, R.drawable.settings, R.string.settings);
 			b.addItem(R.id.nav_exit, R.drawable.exit, a.isCarActivityNotMirror() ? R.string.restart : R.string.exit);
 		});
