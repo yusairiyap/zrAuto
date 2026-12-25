@@ -2,7 +2,6 @@ package me.aap.fermata.engine.exoplayer;
 
 import androidx.annotation.NonNull;
 import androidx.media3.common.C;
-import androidx.media3.common.audio.AudioProcessor;
 import androidx.media3.common.audio.BaseAudioProcessor;
 import androidx.media3.common.util.UnstableApi;
 
@@ -13,8 +12,8 @@ import java.util.Arrays;
  * What makes a queue of songs sound like one: every song at the same loudness ("Same volume for all songs", see
  * {@link me.aap.fermata.media.engine.loudness.Loudness}), and with gapless playback one song running into the next.
  * <p>
- * ExoPlayer joins two tracks without a pause only when both have
- * the same sample rate and channels: for anything else it plays the first one out and opens a new sound output, which is heard.
+ * ExoPlayer joins two tracks without a pause only when both have the same sample rate and channels: for anything else it plays
+ * the first one out and opens a new sound output, which is heard.
  * And most files carry a little silence at either end (what the encoder padded, what the song was mastered with). So, while
  * gapless playback is on, all songs of a run leave here in the format of the first one, and where one song joins the next, the
  * near-silence at the end of the one and the start of the other is left out.
@@ -246,10 +245,7 @@ final class JoinAudioProcessor extends BaseAudioProcessor {
 				g += (target - g) * k;
 				if (Math.abs(target - g) < 0.0005f) g = target;
 			}
-			for (int c = 0; (c < ch) && (i < to); c++, i++) {
-				int v = Math.round(in[i] * g);
-				in[i] = (short) Math.max(-32768, Math.min(32767, v));
-			}
+			for (int c = 0; (c < ch) && (i < to); c++, i++) in[i] = clip(in[i] * g);
 		}
 	}
 
@@ -277,12 +273,12 @@ final class JoinAudioProcessor extends BaseAudioProcessor {
 		quietRun = (quiet == from) ? (quietRun + n) : (to - quiet);
 	}
 
-	/** Passes on what is held beyond {@code keep} samples; {@code got} came just now. */
-	private void release(int keep, int got, int ch) {
+	/** Passes on what is held beyond {@code keep} samples; {@code added} came just now. */
+	private void release(int keep, int added, int ch) {
 		int len = heldTo - heldFrom;
 		int n = len - keep;
 		// The seconds for a crossfade are put by a little at a time, or nothing would reach the speaker meanwhile.
-		if ((n < got / 2) && (len - got < keep - quietRun)) n = got / 2;
+		if ((n < added / 2) && (len - added < keep - quietRun)) n = added / 2;
 		n = Math.min(len, n / ch * ch);
 		if (n <= 0) return;
 		pass(held, heldFrom, heldFrom + n);
@@ -478,6 +474,5 @@ final class JoinAudioProcessor extends BaseAudioProcessor {
 			at -= used;
 			return o - begin;
 		}
-
 	}
 }

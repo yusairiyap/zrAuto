@@ -129,7 +129,6 @@
     <string name="sleep_set_amb_start">Start my ambience mix with the session</string>
     <string name="sleep_set_amb_start_sub">Play your last mix. Needs the Ambience add-on</string>
     <string name="sleep_set_amb_min">Fade the sounds out after</string>
-    <string name="sleep_set_amb_min_sub">Fade the sounds out while recording goes on</string>
     <string name="sleep_set_amb_stop">Turn the sounds off when the session ends</string>
     <string name="sleep_set_amb_stop_sub">Only if they are still playing</string>
     <string name="sleep_set_animate">Animate the charts</string>
@@ -153,7 +152,6 @@
 
     <!-- Battery use of a night -->
     <string name="sleep_set_stop_playback">Stop what plays too</string>
-    <string name="sleep_set_stop_playback_sub">Stop music and video together with the sounds</string>
     <string name="sleep_battery_used">Battery: %1$d mA on average, %2$d%% used (%3$s%% an hour)</string>
     <string name="sleep_battery_mixed">Battery: %1$d mA on average while it was not charging</string>
     <string name="sleep_battery_charging">Battery: on the charger</string>

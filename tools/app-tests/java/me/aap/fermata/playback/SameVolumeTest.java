@@ -9,6 +9,7 @@ import org.junit.Test;
 import me.aap.fermata.media.engine.loudness.Loudness;
 import me.aap.fermata.media.pref.MediaLibPrefs;
 import me.aap.fermata.media.pref.MediaPrefs;
+import me.aap.utils.app.App;
 
 /** "Same volume for all songs": what comes out of the speaker for songs of known loudness. The page's part: tools/page-tests. */
 public class SameVolumeTest extends QueueTest {
@@ -67,6 +68,8 @@ public class SameVolumeTest extends QueueTest {
 		begin(false);
 		r.run(4000);
 		assertEquals(1f, r.levelAgo(100), 0.02f);
+		// Not remembered as if it had been measured: it is tried again another time.
+		assertTrue(App.get().getSharedPreferences("song_loudness", 0).getAll().isEmpty());
 	}
 
 	@Test

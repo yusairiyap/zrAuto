@@ -1,6 +1,7 @@
 package me.aap.fermata.engine.exoplayer;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 import androidx.media3.common.audio.AudioProcessor;
 import androidx.media3.common.util.UnstableApi;
@@ -35,6 +36,7 @@ final class StageAudioProcessor implements AudioProcessor {
 	/** Whether the YouTube equalizer's effects apply to what is playing: only for a downloaded video. */
 	private volatile boolean fx;
 	/** The same for the song that joins the one playing; null when none does. */
+	@Nullable
 	private volatile Boolean nextFx;
 	private volatile boolean clear;
 	// Takes effect with the next flush: what is still to come of the song before is in the old format.
@@ -53,7 +55,7 @@ final class StageAudioProcessor implements AudioProcessor {
 		clear = true;
 	}
 
-	void setNextFx(Boolean on) {
+	void setNextFx(@Nullable Boolean on) {
 		nextFx = on;
 	}
 

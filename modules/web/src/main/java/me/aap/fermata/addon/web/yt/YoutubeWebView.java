@@ -245,8 +245,12 @@ public class YoutubeWebView extends FermataWebView {
 
 	private String fadeConfigJs() {
 		return "if (window.FermataFade) window.FermataFade.configure({endingEvent: " + JS_VIDEO_ENDING +
-				", warmup: " + getAddon().startWarmup() + ", audioOnly: " + MusicPlayer.isYoutubeAudioMode() +
-				", gapless: " + isGapless() + ", normalize: " + isNormalized() + "});";
+				", warmup: " + getAddon().startWarmup() + ", " + playModeJs() + "});";
+	}
+
+	/** What may change from one song to the next: how it is played, and the app's playback settings the page has a part in. */
+	private String playModeJs() {
+		return "audioOnly: " + MusicPlayer.isYoutubeAudioMode() + ", gapless: " + isGapless() + ", normalize: " + isNormalized();
 	}
 
 	/** Settings > Playback > "Same volume for all songs": the page's part of it is in youtube_fade.js (levelSong). */
@@ -259,10 +263,9 @@ public class YoutubeWebView extends FermataWebView {
 		return MainActivityDelegate.get(getContext()).getLib().getPrefs().getGaplessPref();
 	}
 
-	/** Music mode on or off: the page warms a new song up only while its video is not watched (youtube_fade.js startFade). */
-	void syncFadeAudioOnly() {
-		evaluateJavascript("if (window.FermataFade) window.FermataFade.configure({audioOnly: " +
-				MusicPlayer.isYoutubeAudioMode() + ", gapless: " + isGapless() + ", normalize: " + isNormalized() + "});", null);
+	/** Music mode on or off (the page warms a new song up only while its video is not watched), or another song: see youtube_fade.js. */
+	void syncPlayMode() {
+		evaluateJavascript("if (window.FermataFade) window.FermataFade.configure({" + playModeJs() + "});", null);
 	}
 
 	@Override
@@ -1705,7 +1708,7 @@ public class YoutubeWebView extends FermataWebView {
 		// Playing as music (the page isn't looked at): the player swaps the video itself, see
 		// navigateToVideoJs().
 		boolean inPlayer = MusicPlayer.isYoutubeAudioMode();
-		syncFadeAudioOnly();
+		syncPlayMode();
 		evaluateJavascript(navigateToVideoJs(videoId, fromStart, inPlayer), result -> {
 			me.aap.fermata.util.DiagnosticLog.log(me.aap.fermata.util.LogCat.YT, "video switch", "id=" + videoId,
 					"how=" + ("\"swap\"".equals(result) ? "in the player" : "true".equals(result) ? "page navigation" :

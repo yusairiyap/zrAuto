@@ -23,6 +23,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -59,6 +61,9 @@ public final class Loudness {
 		t.setDaemon(true);
 		return t;
 	});
+	// Could not be measured: they play as they are. Only until the app starts again, it may have been the moment (a file still being
+	// written, no decoder free).
+	private final Set<String> failed = ConcurrentHashMap.newKeySet();
 	// Being measured, with who waits for it. Main thread only.
 	private final Map<String, List<Runnable>> waiting = new HashMap<>();
 
@@ -70,7 +75,7 @@ public final class Loudness {
 	}
 
 	private static SharedPreferences store() {
-		return App.get().getSharedPreferences("loudness", Context.MODE_PRIVATE);
+		return App.get().getSharedPreferences("song_loudness", Context.MODE_PRIVATE);
 	}
 
 	/** The file {@code i} plays from, as it is remembered; null if it is not one on the phone. */
@@ -91,6 +96,7 @@ public final class Loudness {
 		if (key == null) return 1f;
 		String v = store().getString(key, null);
 		if (v != null) return parse(v);
+		if (failed.contains(key)) return 1f;
 		measure(key, i, known);
 		return factor(GUESS);
 	}
@@ -147,20 +153,18 @@ public final class Loudness {
 		Uri u = i.getLocation();
 		worker.execute(() -> {
 			long t = SystemClock.elapsedRealtime();
-			double lufs = Double.NaN;
-			float peak = 1;
 			try {
 				LoudnessMeter m = decode(App.get(), u);
-				lufs = m.getLoudness();
-				peak = m.getPeak();
+				double lufs = m.getLoudness();
+				float peak = m.getPeak();
+				put(key, lufs, peak);
 				DiagnosticLog.log(LogCat.ENGINE, "loudness measured", "file=" + u.getLastPathSegment(), "lufs=" + round(lufs),
 						"peak=" + round(20 * Math.log10(Math.max(peak, 1e-4))), "gainDb=" + round(gainDb(lufs, peak)),
 						"took=" + (SystemClock.elapsedRealtime() - t) + "ms");
 			} catch (Throwable ex) {
 				DiagnosticLog.w(LogCat.ENGINE, "loudness not measured", "file=" + u.getLastPathSegment(), ex);
+				failed.add(key);
 			}
-			// One that can't be measured plays as it is, and is not tried each time.
-			put(key, lufs, peak);
 			main.post(() -> {
 				List<Runnable> w = waiting.remove(key);
 				if (w != null) for (Runnable r : w) r.run();

@@ -85,34 +85,27 @@
 
     <!-- Settings -->
     <string name="power_pref_log_interval">Background reading</string>
-    <string name="power_pref_log_interval_sub">How often to read the battery in the background: %s</string>
     <string name="power_log_15">Every 15 seconds</string>
     <string name="power_log_30">Every 30 seconds</string>
     <string name="power_log_60">Every minute</string>
     <string name="power_pref_units">Current unit</string>
-    <string name="power_pref_units_sub">The unit the phone reports. Automatic is usually right: %s</string>
     <string name="power_units_auto">Automatic</string>
     <string name="power_units_micro">Microamperes (µA)</string>
     <string name="power_units_milli">Milliamperes (mA)</string>
     <string name="power_pref_sign">Charging reads</string>
-    <string name="power_pref_sign_sub">Change this if charging shows as negative: %s</string>
     <string name="power_sign_auto">Automatic</string>
     <string name="power_sign_normal">Positive</string>
     <string name="power_sign_inverted">Negative</string>
     <string name="power_pref_reset_session">Reset session min and max</string>
-    <string name="power_pref_reset_session_sub">Restart this session\'s lowest, highest and average</string>
     <string name="power_pref_reset_history">Reset power history</string>
-    <string name="power_pref_reset_history_sub">Delete the hourly and daily history</string>
     <string name="power_reset_history_question">Forget everything the Power tab has recorded?</string>
     <string name="power_reset_history_done">Power history cleared</string>
     <string name="power_pref_saver_auto_level">Start power saver at battery level</string>
     <string name="power_pref_saver_auto_level_sub">When unplugged and at or below this level. 0 never</string>
     <string name="power_pref_saver_car">Start when Android Auto connects</string>
-    <string name="power_pref_saver_car_sub">Turn on power saver while Android Auto is connected</string>
     <string name="power_pref_saver_system">Follow Android\'s Battery Saver</string>
     <string name="power_pref_saver_system_sub">Power saver is on whenever the system\'s own is</string>
     <string name="power_pref_saver_brightness">Phone screen brightness cap (%)</string>
-    <string name="power_pref_saver_brightness_sub">Highest screen brightness in power saver</string>
     <string name="power_pref_saver_car_screen">Phone screen at its lowest in the car</string>
     <string name="power_pref_saver_car_screen_sub">While Android Auto is connected and power saver is on</string>
     <string name="power_pref_saver_refresh">Hold the screen to 60 Hz</string>
@@ -121,7 +114,6 @@
     <string name="power_pref_saver_downloads_sub">They carry on when power saver ends</string>
     <string name="info_item_power">Power</string>
     <string name="info_overlay_show_power">Show power draw</string>
-    <string name="power_overlay_sub">Show the live battery current in the info overlay</string>
     <string name="info_overlay_show_power_icon">Show the power icon</string>
     <string name="power_overlay_text">%1$s mA</string>
 

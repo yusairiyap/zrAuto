@@ -536,7 +536,6 @@
     <string name="playlist_selected_favorites">Add selected to favorites</string>
     <string name="playlist_selected_remove">Remove selected from playlist</string>
     <string name="playlist_moved">Moved %1$d item(s) to %2$s</string>
-    <string name="playlist_select_hint">Tap to select more, then open the menu for actions.</string>
     <string name="spotify_import">Import from Spotify</string>
     <string name="spotify_import_sub">Turn public Spotify playlists into local YouTube playlists</string>
     <string name="spotify_import_link_hint">Paste one or more Spotify playlist or album links</string>
@@ -626,7 +625,6 @@
     <string name="spotify_rename">Rename before import</string>
     <string name="spotify_remove_from_list">Remove from this list</string>
     <string name="spotify_picker_summary">%1$d of %2$d playlists selected</string>
-    <string name="spotify_picker_hint">Tap playlists to select them, then tap Add. Playlists you don\'t own bring only their first 100 tracks.</string>
     <string name="spotify_add_this_playlist">Add this playlist to the import</string>
     <string name="spotify_browse_note">Just looking: YouTube videos are matched once you add this playlist (here, or by ticking it in the list and tapping Add).</string>
     <string name="spotify_picker_add">Add (%1$d)</string>
@@ -648,7 +646,6 @@
     <string name="youtube_refreshed">Refreshed. Found details for %d videos.</string>
     <string name="youtube_refreshing_thumbnail">Reloading the thumbnail…</string>
     <string name="youtube_alternatives_in">In: %1$s</string>
-    <string name="youtube_alternatives_hint">Tap a video to use it instead. Tap ▶ to preview it.</string>
     <string name="youtube_alternatives_no_title">This video\'s title isn\'t known yet. Play it once so its title is saved, then search again.</string>
     <string name="action_youtube_alternatives">Alternative video</string>
     <string name="action_youtube_comments">Comments</string>
@@ -1054,7 +1051,6 @@
     <string name="diagnostics">Diagnostics</string>
     <string name="diagnostic_log">Diagnostic log</string>
     <string name="debug_log_enabled">Record diagnostic log</string>
-    <string name="debug_log_enabled_sub">Record what the app does, to help find a problem. Leave off otherwise</string>
     <string name="debug_log_toasts">Show events on screen</string>
     <string name="debug_log_toasts_sub">See problems as they happen, for example while driving</string>
     <string name="debug_log_menu">Show the log in the main menu</string>
@@ -1613,7 +1609,6 @@
     <string name="caption_color_gray">Dark gray</string>
     <string name="caption_color_red">Red</string>
     <string name="lyrics_size">Lyrics size (%)</string>
-    <string name="lyrics_size_sub">Size of the lyrics text</string>
     <string name="comments_split">Comments beside the video</string>
     <string name="comments_split_sub">Show comments next to the video on big screens and in the car</string>
     <string name="yt_comments_resize">Drag to resize the comments</string>

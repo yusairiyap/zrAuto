@@ -1495,7 +1495,7 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 		qualityUrl = null;
 		manualQualityVideoId = null;
 		String preferred = web.getAddon().preferredQuality();
-		web.syncFadeAudioOnly();
+		web.syncPlayMode();
 		// Switched by the user (into music or back to video): at once, the song playing too.
 		if (MusicPlayer.isYoutubeAudioMode()) web.applyQualityPolicy("lowest");
 		else if (preferred != null) web.applyQualityPolicy(preferred);

@@ -326,7 +326,7 @@ Items marked resolved were tested OK on the device; the numbers are kept so refe
      (`(page hidden)` on the trace line), its steps also driven from `timeupdate` in case the page's timers are held back, and the
      effects path's gain curves run whatever the page's visibility (they are sample-accurate in the audio renderer).
      **Only while the video is not watched** (`startFade`: `pageHidden()` or `cfg.audioOnly`, music mode, sent by `fadeConfigJs` and
-     `YoutubeWebView#syncFadeAudioOnly` from `loadVideo` and `YoutubeMediaEngine#applyQuality`): the stutter was only ever heard there, and a
+     `YoutubeWebView#syncPlayMode` from `loadVideo` and `YoutubeMediaEngine#applyQuality`): the stutter was only ever heard there, and a
      watched video showed its first moment playing and jumping back. Hiding the picture was tried five ways and dropped (the `<video>`'s opacity,
      a black box in its container, the fullscreen cover held through the warm-up and lifted by page events, asked for again when a tapped video went
      fullscreen, a failsafe): in fullscreen the video is drawn outside the page, and the start still showed. **Do not try hiding the picture again.**
@@ -392,7 +392,7 @@ the clock is under 2 s, the ad flag is set, or the clock is within 3 s of the le
 
 ## Smooth playback round (December): fixes, gapless, loading ahead, Go to channel, tests off the device
 
-**Nothing in this section has run on a device or against live YouTube.** It was checked with the tools at the end of the section.
+Gapless playback and "Same volume for all songs" were tried on the phone by the user and work. The rest was checked with the tools at the end of the section.
 
 **Fixes to what was there**
 - Hidden page (Home or Music tab in front): the end of a song was cut about 1.5 s early in loudness and the next one jumped in at full volume, because
@@ -460,4 +460,5 @@ Car mode's own use of the key and key bindings still come first. Tested off the 
   `loudnessDb`, corrects the volume if the player did not, and raises a quiet song (up to 6 dB) **only when the page's effects are on**, as an element's
   volume can't go over 1 and Web Audio only for this would bring back the choppy starts. Log: `level: loudness=.. want=.. boost=..`.
 - Streamed songs can't be crossfaded: the page has one player.
-- Not covered by the tests: decoding with the phone's own codecs (`Loudness#decode`); look for `loudness measured` / `loudness not measured`.
+- Not covered by the tests: decoding with the phone's own codecs (`Loudness#decode`); look for `loudness measured` / `loudness not measured`. A file
+  that could not be measured plays as it is and is tried again after the app's next start.

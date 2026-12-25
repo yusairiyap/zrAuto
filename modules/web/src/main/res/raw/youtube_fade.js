@@ -153,7 +153,7 @@
   // volume has to be; a player that did not apply it is corrected, and a quiet song is raised where the sound goes through the
   // equalizer (an element's volume can't go over 1). Called often, does its work once per video.
   const MAX_BOOST_DB = 6;
-  const leveled = {id: null, want: 0, tries: 0};
+  const leveled = {id: null, want: 0, boost: 1, tries: 0};
   function levelSong(v) {
     if (!cfg.normalize || isAd()) return;
     try {
