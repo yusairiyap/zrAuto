@@ -439,6 +439,10 @@ Car mode's own use of the key and key bindings still come first. Tested off the 
 - `tools/gw compile`: the app and the web module in Java, seconds instead of a CI round.
 - `tools/gw app-tests [--tests "*Gapless*"]`: the real media service, queue and ExoPlayer on the JVM (Robolectric) with a fake sound output (`Speaker`) that records every sample.
 - `xvfb-run -a node tools/page-tests/test.js [part of a name]`: the app's own page scripts, taken out of the Java source, in Chromium on a stand-in for YouTube's player.
+- `tools/pictures/banner.sh`: not a test, draws `docs/banner.png` (the README's banner, laid out in `docs/banner.html`; `banner.sh banner` redraws only that). The app's real screens
+  draw themselves on the JVM (`tools/app-tests/.../ui/Pictures`, with the phone and car ones beside it; skipped unless `SHOTS` is set), playing made-up songs with our own covers
+  (`tools/pictures/covers.js`): never put real artwork or someone's playlists in there. Run it again when Home or the Music tab changes its looks. A stand-in activity needs the real one's
+  `ActivityInfo` (hardware acceleration), or round corners and glass are gone; what glides needs several frames drawn.
 - They cannot show: YouTube's real page, a phone's sound output (open issue 6), Android Auto, how anything looks.
 - `tools/gw test` (the older unit tests): `SubtitlesTest.testScheduler` can wait for ever on a slow start, since it needs every 10 ms caption to be shown in time. Not caused by the app; run the others by name.
 

@@ -25,11 +25,15 @@ public abstract class ScreenTest {
 	MainActivityDelegate a;
 
 	void open() {
+		open(MainActivity.class);
+	}
+
+	void open(Class<? extends MainActivity> type) {
 		FermataMediaService s = Robolectric.setupService(FermataMediaService.class);
 		shadowOf((Application) FermataApplication.get()).setComponentNameAndServiceForBindService(
 				new ComponentName(s, FermataMediaService.class),
 				s.onBind(new Intent(FermataMediaService.ACTION_MEDIA_SERVICE).putExtra(FermataMediaService.INTENT_ATTR_NOTIF_COLOR, 0)));
-		act = Robolectric.buildActivity(MainActivity.class).setup().get();
+		act = Robolectric.buildActivity(type).setup().get();
 		a = (MainActivityDelegate) get(act.getActivityDelegate());
 		// Kept in memory from the test before.
 		a.getPrefs().applyStringPref(MainActivityPrefs.PINNED_PLAYLISTS, "");
