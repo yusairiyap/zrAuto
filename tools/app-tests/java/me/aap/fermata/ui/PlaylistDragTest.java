@@ -19,7 +19,9 @@ import org.robolectric.ParameterizedRobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import me.aap.fermata.R;
 import me.aap.fermata.media.lib.MediaLib.Item;
@@ -158,6 +160,47 @@ public class PlaylistDragTest extends ScreenTest {
 		assertFalse(menuShown());
 		drag(2, 1);
 		assertEquals("acbd", order());
+	}
+
+	/** From one column to the other where the screen does not divide evenly: one of them is a pixel wider then. */
+	@Test
+	@Config(qualifiers = "w359dp-h780dp-480dpi")
+	public void draggedAcrossTwoUnevenColumns() {
+		draggedAcross();
+	}
+
+	@Test
+	@Config(qualifiers = "w411dp-h891dp-420dpi")
+	public void draggedAcrossThreeUnevenColumns() {
+		draggedAcross();
+	}
+
+	private void draggedAcross() {
+		for (String n : new String[]{"e", "f", "g", "h", "i", "j"}) get(a.getLib().getPlaylists().addItem(n));
+		f.getAdapter().reload();
+		run(500);
+		list.select(true);
+		run(300);
+		Set<Integer> widths = new HashSet<>();
+		for (int i = 0; i < 4; i++) widths.add(f.getAdapter().getList().get(i).getView().getWidth());
+		assertEquals(widths.toString(), grid ? 2 : 1, widths.size());
+		drag(3, 0);
+		assertEquals("dabcefghij", order());
+		drag(0, 3);
+		assertEquals("abcdefghij", order());
+		drag(1, 2);
+		assertEquals("acbdefghij", order());
+		drag(2, 1);
+		assertEquals("abcdefghij", order());
+		pin("d", "c", "b", "a");
+		list.select(true);
+		run(300);
+		drag(3, 0);
+		assertEquals("dabcefghij", order());
+		get(a.getLib().getPlaylists().refresh());
+		f.getAdapter().reload();
+		run(500);
+		assertEquals("dabcefghij", order());
 	}
 
 	@Test

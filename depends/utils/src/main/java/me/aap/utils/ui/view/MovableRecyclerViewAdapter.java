@@ -98,7 +98,8 @@ public abstract class MovableRecyclerViewAdapter<VH extends ViewHolder>
 			/**
 			 * The default swaps two items only once the dragged one is past the far edge of the other: a card of a grid at
 			 * the side of the screen, or the last row, has no room for that. Here it is enough that its middle is over the
-			 * other one. Only for items of one size: with others the two would keep changing places.
+			 * other one. Only for items of about one size (with others the two would keep changing places): the columns of a grid
+			 * differ by a pixel when the screen's width does not divide evenly.
 			 */
 			@Override
 			public ViewHolder chooseDropTarget(@NonNull ViewHolder selected, @NonNull List<ViewHolder> targets,
@@ -110,10 +111,14 @@ public abstract class MovableRecyclerViewAdapter<VH extends ViewHolder>
 				ViewHolder over = null;
 				for (ViewHolder t : targets) {
 					View v = t.itemView;
-					if ((v.getWidth() != w) || (v.getHeight() != h)) return super.chooseDropTarget(selected, targets, curX, curY);
+					if (differ(v.getWidth(), w) || differ(v.getHeight(), h)) return super.chooseDropTarget(selected, targets, curX, curY);
 					if ((cx >= v.getLeft()) && (cx < v.getRight()) && (cy >= v.getTop()) && (cy < v.getBottom())) over = t;
 				}
 				return over;
+			}
+
+			private boolean differ(int size1, int size2) {
+				return Math.abs(size1 - size2) > Math.max(size1, size2) / 10;
 			}
 
 			@Override
