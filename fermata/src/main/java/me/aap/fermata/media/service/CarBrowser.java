@@ -54,6 +54,7 @@ import me.aap.fermata.media.lib.ItemContainer;
 import me.aap.fermata.media.lib.MediaLib.BrowsableItem;
 import me.aap.fermata.media.lib.MediaLib.Item;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
+import me.aap.fermata.provider.CoverArt;
 import me.aap.fermata.provider.FermataContentProvider;
 import me.aap.fermata.provider.IconTile;
 import me.aap.fermata.spotify.SpotifyImportModel.Video;
@@ -92,6 +93,8 @@ final class CarBrowser {
 	private static final String SEARCH = PREFIX + "search";
 	private static final String LIST = PREFIX + "list/";
 	private static final String PLAY = PREFIX + "play/";
+	/** The queue as it was left: whatever that is when it is tapped, not when the tile was made. */
+	private static final String CONTINUE = PREFIX + "continue";
 	private static final String SHUFFLE = PREFIX + "shuffle/";
 	private static final String RADIO = PREFIX + "radio/";
 	private static final String RADIO_CURRENT = "now";
@@ -332,8 +335,8 @@ final class CarBrowser {
 			if (at == null) at = q.getTrack(0);
 			String name = q.getOrigin();
 			if (at != null) {
-				l.add(playable(playId(QUEUE, at.getId()), str(R.string.car_continue),
-						(name == null) ? at.getName() : name, art(at.getVideoId(), R.drawable.play, GREEN), group, null));
+				l.add(playable(CONTINUE, str(R.string.car_continue), (name == null) ? at.getName() : at.getName() + " · " + name,
+						art(at.getVideoId(), R.drawable.play, GREEN), group, null));
 			}
 		}
 		Set<String> hidden = NavBarMediator.getHiddenTabs(DiscoverPrefs.store());
@@ -539,7 +542,7 @@ final class CarBrowser {
 			Uri art = d.getIconUri();
 			boolean browsable = i instanceof BrowsableItem;
 			if (vid != null) art = art(vid, R.drawable.music, GREY);
-			else if ((art != null) && FermataContentProvider.isSupportedFileScheme(art.getScheme())) art = FermataContentProvider.toImgUri(art);
+			else if ((art != null) && FermataContentProvider.isSupportedFileScheme(art.getScheme())) art = CoverArt.uri(art);
 			else if (browsable) art = IconTile.uri(i.getIcon(), (i instanceof me.aap.fermata.media.lib.MediaLib.Playlist) ? BLUE : GREY);
 			else art = IconTile.uri(((PlayableItem) i).isVideo() ? R.drawable.video : R.drawable.music, GREY);
 			CharSequence title = (d.getTitle() == null) ? i.getName() : d.getTitle();
@@ -583,7 +586,7 @@ final class CarBrowser {
 
 	private static Uri art(@Nullable String videoId, @DrawableRes int icon, int color) {
 		if (videoId == null) return IconTile.uri(icon, color);
-		return FermataContentProvider.toImgUri(Uri.parse("https://i.ytimg.com/vi/" + videoId + "/mqdefault.jpg"));
+		return CoverArt.ofVideo(videoId);
 	}
 
 	private MediaItem folder(String id, CharSequence title, @Nullable CharSequence sub, Uri art, @Nullable String group, int style) {
@@ -625,7 +628,9 @@ final class CarBrowser {
 	/** Plays what was tapped (its {@code id} is one of this class's). */
 	void play(String id) {
 		DiagnosticLog.log(LogCat.HOST, "media screen play", "id=" + id);
-		if (id.startsWith(RADIO)) {
+		if (CONTINUE.equals(id)) {
+			continueQueue();
+		} else if (id.startsWith(RADIO)) {
 			radio(id);
 		} else if (id.startsWith(SHUFFLE)) {
 			String list = decode(id, SHUFFLE);
@@ -653,16 +658,28 @@ final class CarBrowser {
 		if (s != null) RadioPlayer.get().start(cb, s);
 	}
 
+	/** The queue goes on with the song it was left at, from where that song was left. */
+	private void continueQueue() {
+		MusicQueue q = queueOf();
+		if ((q == null) || q.isEmpty()) return;
+		MusicTrackItem cur = MusicPlayer.getCurrentTrack(cb);
+		if (cur != null) {
+			MusicPlayer.playQueued(cb, cur);
+			return;
+		}
+		MusicTrackItem t = q.getSavedCurrent();
+		DiagnosticLog.log(LogCat.HOST, "media screen continue", "saved=" + t, "pos=" + (q.getSavedPosition() / 1000) + 's', "queue=" + q.size());
+		if (t != null) MusicPlayer.playQueuedFrom(cb, t, q.getSavedPosition());
+		else MusicPlayer.playQueued(cb, q.getPlayOrder().get(0));
+	}
+
 	private void play(String list, String key) {
 		if (QUEUE.equals(list)) {
 			MusicQueue q = queueOf();
 			if (q == null) return;
 			for (MusicTrackItem t : q.getTracks()) {
 				if (!t.getId().equals(key)) continue;
-				MusicTrackItem cur = MusicPlayer.getCurrentTrack(cb);
-				// "Continue" goes on from where the song was left.
-				if ((cur == null) && t.equals(q.getSavedCurrent()) && (cb.getEngine() == null)) MusicPlayer.playQueuedFrom(cb, t, q.getSavedPosition());
-				else MusicPlayer.playQueued(cb, t);
+				MusicPlayer.playQueued(cb, t);
 				return;
 			}
 			return;

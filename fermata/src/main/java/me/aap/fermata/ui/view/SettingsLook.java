@@ -80,6 +80,7 @@ public final class SettingsLook {
 		put(R.string.key_car_mode, R.drawable.set_directions_car);
 		put(R.string.discover, R.drawable.set_explore);
 		put(R.string.new_releases_wifi, R.drawable.wifi);
+		put(R.string.moods_mine, R.drawable.mood_chill);
 		put(R.string.new_releases_look, R.drawable.new_releases);
 		put(R.string.play_history, R.drawable.history);
 		put(R.string.play_history_clear, R.drawable.delete);
@@ -198,7 +199,7 @@ public final class SettingsLook {
 		put(R.string.sleep_set_sensitivity, R.drawable.set_tune);
 		put(R.string.sleep_set_screen, R.drawable.phone);
 		put(R.string.sleep_set_auto_stop, R.drawable.stop);
-		put(R.string.sleep_set_reminder, R.drawable.notification);
+		put(R.string.sleep_set_reminder, R.drawable.set_notifications_active);
 		put(R.string.sleep_set_lead, R.drawable.timer);
 		put(R.string.sleep_set_amb_start, R.drawable.ambience);
 		put(R.string.sleep_set_amb_stop, R.drawable.stop);
@@ -327,7 +328,7 @@ public final class SettingsLook {
 		put(R.string.cover_chip_pref, R.drawable.cover_hidden);
 		put(R.string.data_usage_networks, R.drawable.wifi);
 		put(R.string.data_usage_limit_gb, R.drawable.set_block);
-		put(R.string.data_usage_warning_gb, R.drawable.notification);
+		put(R.string.data_usage_warning_gb, R.drawable.set_notifications_active);
 		put(R.string.data_usage_cycle, R.drawable.set_date_range);
 		put(R.string.data_usage_cycle_start, R.drawable.set_event_repeat);
 		put(R.string.info_overlay_show_data_usage, R.drawable.data_usage);

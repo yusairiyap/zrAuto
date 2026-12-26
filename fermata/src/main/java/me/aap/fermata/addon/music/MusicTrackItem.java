@@ -63,6 +63,12 @@ public class MusicTrackItem extends ExtPlayable {
 	/** The song's sound for the app's own player, when YouTube's page has no window to play in: see {@link #prepareSource}. */
 	@Nullable
 	private volatile YtDirect direct;
+	/** The address its server refused, and how many in a row. */
+	@Nullable
+	private YtDirect refused;
+	private int directTries;
+	private long directTriedAt;
+	private static final int DIRECT_TRIES = 6;
 
 	MusicTrackItem(String id, MusicQueue queue, String sourceId, @Nullable PlayableItem source,
 								 @Nullable String title, @Nullable String artist, long durationMs) {
@@ -380,15 +386,45 @@ public class MusicTrackItem extends ExtPlayable {
 	/** With no address to be had it is left to YouTube's page, whose engine says that it can't play. */
 	private FutureSupplier<Void> resolveDirect() {
 		long start = android.os.SystemClock.uptimeMillis();
-		return App.get().getExecutor().submitTask(() -> YtDirect.of(videoId)).main().map(d -> {
+		YtDirect not = refused;
+		return App.get().getExecutor().submitTask(() -> {
+			try {
+				return YtDirect.of(videoId, not);
+			} catch (java.io.IOException ex) {
+				// The phone may just be getting its connection as the car starts.
+				Thread.sleep(1500);
+				return YtDirect.of(videoId, not);
+			}
+		}).main().map(d -> {
 			direct = d;
-			DiagnosticLog.log(LogCat.MUSIC, "no window for YouTube's page: played directly", "id=" + videoId, "took=" + (android.os.SystemClock.uptimeMillis() - start) + "ms");
+			DiagnosticLog.log(LogCat.MUSIC, "no window for YouTube's page: played directly", "id=" + videoId, "client=" + d.client,
+					"took=" + (android.os.SystemClock.uptimeMillis() - start) + "ms");
 			return (Void) null;
 		}).ifFail(err -> {
 			direct = null;
 			DiagnosticLog.w(LogCat.MUSIC, "no direct stream", "id=" + videoId, err);
 			return null;
 		});
+	}
+
+	/** The direct stream could not be played: whether another address is worth a try (it is asked for when it is played again). */
+	public boolean retryDirect() {
+		YtDirect d = direct;
+		if ((d == null) || isDownloaded()) return false;
+		long now = android.os.SystemClock.elapsedRealtime();
+		// It played on for a while since: this is another trouble (the connection changed).
+		if (now - directTriedAt > 90_000) directTries = 0;
+		directTriedAt = now;
+		if (++directTries >= DIRECT_TRIES) return false;
+		refused = d;
+		direct = null;
+		return true;
+	}
+
+	/** Its direct stream plays. */
+	public void directWorks() {
+		YtDirect d = direct;
+		if (d != null) d.works();
 	}
 
 	/** The same song played on in another queue goes on from the same address. */

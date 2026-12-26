@@ -102,6 +102,9 @@ public class FermataContentProvider extends ContentProvider {
 				case IconTile.SCHEME -> {
 					return IconTile.open(u);
 				}
+				case CoverArt.SCHEME -> {
+					return CoverArt.open(u);
+				}
 				case SCHEME_CONTENT, SCHEME_ANDROID_RESOURCE -> {
 					return FermataApplication.get().getBitmapCache().openResourceImage(u);
 				}

@@ -41,6 +41,29 @@ Built December 2026. The parts that only a car can show are listed at the end: n
   YouTube song's menu (`RadioMenu`), `Action.START_RADIO`, the page `DiscoverFragment` (Settings > Interface > Music discovery: New releases, play history).
   **Shared settings go there**, never in `CarMediaFragment` (Android Auto media screen), which only has that screen's own tabs and rows.
 
+## First round in the car (26 December 2026), from the user's photos
+
+- **Covers were squeezed**: Android Auto puts whatever it gets into a square. `provider/CoverArt` cuts the middle out (`cover:<address>`, drawn by the
+  provider when asked, like `IconTile`), for the lists and the session's queue; the session's own cover is made square only while a car uses the screen
+  (`MediaSessionCallback#forCar`), the phone keeps the wide one.
+- **The brown square** in the player's header was the app's icon: `SmallIcon` / `TintableAttributionIcon` have to be a shape on nothing, both were the
+  launcher picture (the phone's status bar showed a square for the same reason). Now `zr_mark`; `launcher_mono` for themed launcher icons.
+- **"Continue listening" said it failed and went on with another song.** A song played directly has an address its server may refuse. Now: asked for in
+  parts and through the same kind of connection it was resolved with (`ChunkedDataSource`, not Cronet), and when refused the same song is tried again from
+  another address (`MediaSessionCallback#retryDirect`, `YtDirect.of(id, refused)`: sound and picture in one, then YouTube's next app), before it is ever
+  passed over. The tile's id is `car:continue`, so it is the queue as it is when tapped. A position was dropped where a song's length is not known yet.
+  The user's log showed it: `ENGINE engine error ... Response code: 403`, 4 s after the start (ExoPlayer tried the refused address again and again; it no
+  longer does, `ExoPlayerEngine.RefusedPolicy`), and the same address again on the next tap. `direct stream refused` in a log says the new way was taken.
+- **The Queue button showed one song**: the session's queue was only set when a song started with a new list, and never from YouTube's page or as a radio
+  grew. `syncSessionQueue` follows the list of what plays (`getListItem`) and its changes.
+- **Moods** play from YouTube Music's own playlists for the mood (`Mood`'s ids, `YoutubeMusic#playlist`, shuffled; the next one follows when it has played).
+  They started from a search before, which finds almost only hour-long mixes: Workout found nothing at all, Road trip the same one song each time. YouTube's
+  page of a mood (`FEmusic_moods_and_genres_category`) answers only some of the requests (seen from the cloud session), the playlists all of them, so their
+  ids are kept in the app. "Moods from my artists" (`MOODS_MINE`, Music discovery) is off by default; a search is still the last resort.
+- A song that takes 10 to 20 s to begin, or a pause of that length after one, in YouTube's page may be YouTube's advert (`page paused during a switch`
+  every 10 s, `ad=true` in the `PLAY` line).
+- "Show the queue when playing" also counts for Start radio / Play in a row's menu (`MediaItemMenuHandler#onPlay`), and the New, Radio and Recent widgets have it.
+
 ## Tests
 
 - `tools/gw app-tests --tests "*CarBrowserTest"` asks as Android Auto does and plays what it taps; `DiscoverTest`, `YoutubeMusicTest`.

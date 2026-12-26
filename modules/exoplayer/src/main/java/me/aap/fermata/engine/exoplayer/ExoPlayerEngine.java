@@ -102,6 +102,18 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		}
 	}
 
+	/** An address of a YouTube stream that was refused stays refused: no four seconds of trying it again before another is asked for. */
+	private static final class RefusedPolicy extends androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy {
+		@Override
+		public long getRetryDelayMsFor(@NonNull LoadErrorInfo info) {
+			if ((info.exception instanceof androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException ex) &&
+					((ex.responseCode == 403) || (ex.responseCode == 410)) && ChunkedDataSource.isStream(ex.dataSpec.uri)) {
+				return androidx.media3.common.C.TIME_UNSET;
+			}
+			return super.getRetryDelayMsFor(info);
+		}
+	}
+
 	private final Accessor accessor = new Accessor(this);
 	/** Sent with the requests of what plays; read by the loading threads. */
 	private volatile String userAgent;
@@ -129,12 +141,17 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 	public ExoPlayerEngine(Context ctx, Listener listener) {
 		super(listener);
 		// A YouTube song played directly: the stream's server expects the app its address was asked as.
-		DataSource.Factory dsFactory = new ResolvingDataSource.Factory(new DefaultDataSource.Factory(ctx, httpDsFactory), spec -> {
+		DataSource.Factory plain = new DefaultDataSource.Factory(ctx, httpDsFactory);
+		// Its address is only good for the network address it was asked from. Cronet may take the other one of the phone's
+		// (IPv4 / IPv6), and is then refused: the same kind of connection as the asking (YtStreamResolver) is used.
+		DataSource.Factory direct = () -> new ChunkedDataSource(new DefaultHttpDataSource.Factory()
+				.setConnectTimeoutMs(15000).setReadTimeoutMs(15000).setAllowCrossProtocolRedirects(true).createDataSource());
+		DataSource.Factory dsFactory = new ResolvingDataSource.Factory(() -> new SwitchingDataSource(plain, direct), spec -> {
 			String ua = userAgent;
 			return (ua == null) ? spec : spec.withAdditionalHeaders(java.util.Collections.singletonMap("User-Agent", ua));
 		});
 		MediaSource.Factory msFactory =
-				new DefaultMediaSourceFactory(ctx).setDataSourceFactory(dsFactory);
+				new DefaultMediaSourceFactory(ctx).setDataSourceFactory(dsFactory).setLoadErrorHandlingPolicy(new RefusedPolicy());
 		player = new ExoPlayer.Builder(ctx, new DefaultRenderersFactory(ctx) {
 			{
 				setEnableDecoderFallback(true);

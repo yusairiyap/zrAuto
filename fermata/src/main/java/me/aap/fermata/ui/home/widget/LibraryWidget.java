@@ -433,7 +433,7 @@ abstract class LibraryWidget extends HomeWidgetView {
 			// Whatever the menu did (removed from Favorites, added to a playlist, queued...) shows in the cards at once: the
 			// library gives no notice of its own, so every list on Home is read again when the menu closes, and once more
 			// shortly after for changes that finish in the background.
-			new MediaItemMenuHandler(a.getContextMenu(), r.art(), true).onClosed(() -> {
+			new MediaItemMenuHandler(a.getContextMenu(), r.art(), true).onPlay(this::queueOnPlay).onClosed(() -> {
 				a.fireBroadcastEvent(ActivityListener.FRAGMENT_CONTENT_CHANGED);
 				postDelayed(() -> a.fireBroadcastEvent(ActivityListener.FRAGMENT_CONTENT_CHANGED), 450);
 			}).show();

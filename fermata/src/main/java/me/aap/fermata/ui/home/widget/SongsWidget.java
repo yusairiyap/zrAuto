@@ -152,6 +152,7 @@ abstract class SongsWidget extends HomeWidgetView {
 				ctx.getString(R.string.home_songs_covers), ctx.getString(R.string.home_songs_list)));
 		l.add(HomeOption.sw("names", ctx.getString(R.string.home_opt_songs_names), true));
 		l.add(HomeOption.sw("menu", ctx.getString(R.string.home_opt_row_menu), true));
+		l.add(HomeOption.sw("queueOnPlay", ctx.getString(R.string.home_opt_queue_on_play), false));
 		return l;
 	}
 
@@ -274,11 +275,17 @@ abstract class SongsWidget extends HomeWidgetView {
 		}
 		if (MusicPlayer.isEnabled()) Discover.playSongs(a.getMediaSessionCallback(), songs, idx, name);
 		else itemOf(s, i -> HomePlay.tapped(a, i));
+		queueOnPlay();
+	}
+
+	/** Something of the card plays: the Queue it is stacked with comes to the top, if the option says so. */
+	private void queueOnPlay() {
+		if (MusicPlayer.isEnabled() && optBool("queueOnPlay", false)) bringStackTo("queue");
 	}
 
 	/** The same menu the song has in the library's tabs. */
 	private void showMenu(Song s) {
-		itemOf(s, i -> new MediaItemMenuHandler(act().getContextMenu(), i, true).show());
+		itemOf(s, i -> new MediaItemMenuHandler(act().getContextMenu(), i, true).onPlay(this::queueOnPlay).show());
 	}
 
 	private void itemOf(Song s, java.util.function.Consumer<PlayableItem> then) {
@@ -295,7 +302,7 @@ abstract class SongsWidget extends HomeWidgetView {
 	}
 
 	protected final void startRadio(Song station) {
-		RadioPlayer.get().start(act().getMediaSessionCallback(), station);
+		if (RadioPlayer.get().start(act().getMediaSessionCallback(), station)) queueOnPlay();
 	}
 
 	// ---- Drawing ----

@@ -272,7 +272,7 @@ public final class MusicPlayer {
 	/** Plays a song of the queue, from anywhere (see {@link #playList}). */
 	public static void playQueued(MediaSessionCallback cb, MusicTrackItem t) {
 		markStarted();
-		if (t.equals(getCurrentTrack(cb)) && (cb.getEngine() != null)) {
+		if (t.equals(getCurrentTrack(cb)) && (cb.getEngine() != null) && !(cb.getEngine() instanceof YoutubeStartEngine)) {
 			resumeIfPaused(cb);
 			return;
 		}

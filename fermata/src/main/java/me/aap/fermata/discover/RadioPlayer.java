@@ -101,24 +101,24 @@ public final class RadioPlayer extends SongStore {
 		else get().start(a.getMediaSessionCallback(), s);
 	}
 
-	public void start(MediaSessionCallback cb, PlayableItem i) {
+	public boolean start(MediaSessionCallback cb, PlayableItem i) {
 		Song s = Song.of(i);
-		if (s != null) start(cb, s);
+		return (s != null) && start(cb, s);
 	}
 
-	/** Starts {@code station} (a song that is a YouTube video, or a mood). On the main thread. */
-	public void start(MediaSessionCallback cb, Song station) {
+	/** Starts {@code station} (a song that is a YouTube video, or a mood). On the main thread. False, and the user told, if it can't. */
+	public boolean start(MediaSessionCallback cb, Song station) {
 		if (!isAvailable()) {
 			TopToast.show(R.drawable.radio, R.string.radio_unavailable);
-			return;
+			return false;
 		}
 		if (!NetworkState.isOnline()) {
 			TopToast.show(R.drawable.network_off, R.string.radio_needs_network);
-			return;
+			return false;
 		}
 		Mood mood = moodOf(station);
 		Video song = station.video();
-		if ((mood == null) && (song == null)) return;
+		if ((mood == null) && (song == null)) return false;
 		int gen = ++generation;
 		MediaLib lib = cb.getMediaLib();
 		String name = nameOf(lib.getContext(), station);
@@ -132,10 +132,11 @@ public final class RadioPlayer extends SongStore {
 			alone = true;
 		}
 		boolean queued = alone;
+		String artist = ((mood != null) && DiscoverPrefs.is(DiscoverPrefs.MOODS_MINE)) ? someArtist() : null;
 		if (!alone && !watching) cb.showLookingUp();
 		App.get().getExecutor().submitTask(() -> {
-			Video seed = (mood != null) ? pickSeed(mood) : song;
-			return new Loaded(seed, YoutubeMusic.radio(seed.videoId));
+			if (mood != null) return moodStation(mood, artist);
+			return new Loaded(song, YoutubeMusic.radio(song.videoId));
 		}).main().onCompletion((l, err) -> {
 			if (gen != generation) return;
 			if ((l == null) || (l.station.videos.isEmpty())) {
@@ -155,6 +156,7 @@ public final class RadioPlayer extends SongStore {
 			else e.putString(KEY_MORE, l.station.more);
 			e.apply();
 		});
+		return true;
 	}
 
 	/** Plays the best YouTube has for what was asked for by voice or typed, and its radio after it. */
@@ -178,13 +180,64 @@ public final class RadioPlayer extends SongStore {
 		return l;
 	}
 
-	/** A song to start a mood's radio from: one of the first found, another one each time, no hour-long mix. */
-	private Video pickSeed(Mood m) throws IOException {
+	/** Songs for a mood: by one of the user's own artists where that was asked for, else what YouTube Music picks for it. */
+	private Loaded moodStation(Mood m, @Nullable String artist) throws IOException {
+		if (artist != null) {
+			List<Video> l = new ArrayList<>();
+			songs(artist + ' ' + m.query, l);
+			if (!l.isEmpty()) return fromSearch(l);
+		}
+		YoutubeMusic.Station s = moodSongs(m);
+		if (s != null) return new Loaded(s.videos.get(0), s);
+		// The playlists are gone, then: a song that a search finds, and its radio.
 		List<Video> l = new ArrayList<>();
-		for (Video v : YoutubeSearch.search(m.query, 20)) {
-			if ((v.durationMs >= 90_000) && (v.durationMs <= 8 * 60_000)) l.add(v);
+		for (String more : new String[]{"", " official video"}) {
+			if (l.isEmpty()) songs(m.query + more, l);
 		}
 		if (l.isEmpty()) throw new IOException("Nothing found for " + m.query);
+		return fromSearch(l);
+	}
+
+	/** One of the first found, another one each time. */
+	private Loaded fromSearch(List<Video> l) throws IOException {
+		Video seed = l.get(random.nextInt(Math.min(10, l.size())));
+		return new Loaded(seed, YoutubeMusic.radio(seed.videoId));
+	}
+
+	/** The songs of one of {@code m}'s playlists; null if none answers. When they have all played, the next one's follow. */
+	@Nullable
+	private static YoutubeMusic.Station moodSongs(Mood m) {
+		int tries = 0;
+		for (String id : m.playlists()) {
+			if (++tries > 3) break;
+			try {
+				YoutubeMusic.Station s = YoutubeMusic.playlist(id);
+				if (s.videos.size() < 5) continue;
+				return new YoutubeMusic.Station(s.videos, (s.more != null) ? s.more : (MOOD + m.name()));
+			} catch (IOException ex) {
+				DiagnosticLog.w(LogCat.MUSIC, "mood playlist failed", ex, "mood=" + m.name(), "playlist=" + id);
+			}
+		}
+		return null;
+	}
+
+	private static void songs(String query, List<Video> to) throws IOException {
+		for (Video v : YoutubeSearch.search(query, 20)) {
+			if ((v.durationMs >= 90_000) && (v.durationMs <= 8 * 60_000)) to.add(v);
+		}
+	}
+
+	/** One of the artists played most, another one each time; null with nothing played yet. */
+	@Nullable
+	private String someArtist() {
+		java.util.Map<String, Integer> plays = new java.util.HashMap<>();
+		for (Song s : PlayHistory.get().list()) {
+			String a = s.shownArtist();
+			if ((a != null) && !a.isEmpty()) plays.merge(a, Math.max(1, s.plays), Integer::sum);
+		}
+		List<String> l = new ArrayList<>(plays.keySet());
+		if (l.isEmpty()) return null;
+		l.sort((a, b) -> Integer.compare(plays.get(b), plays.get(a)));
 		return l.get(random.nextInt(Math.min(10, l.size())));
 	}
 
@@ -270,7 +323,12 @@ public final class RadioPlayer extends SongStore {
 
 	/** The next songs of a station that are not in {@code have}; when it has run dry, the radio of its last song. */
 	private static YoutubeMusic.Station more(@Nullable String token, String last, Set<String> have) throws IOException {
-		if (token != null) {
+		Mood mood = ((token != null) && token.startsWith(MOOD)) ? Mood.find(token.substring(MOOD.length())) : null;
+		if (mood != null) {
+			YoutubeMusic.Station s = moodSongs(mood);
+			List<Video> l = (s == null) ? List.of() : fresh(s.videos, have);
+			if (l.size() >= FEW_LEFT) return new YoutubeMusic.Station(l, s.more);
+		} else if (token != null) {
 			try {
 				YoutubeMusic.Station s = YoutubeMusic.more(token);
 				List<Video> l = fresh(s.videos, have);

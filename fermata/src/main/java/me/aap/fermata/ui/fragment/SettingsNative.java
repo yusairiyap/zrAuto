@@ -122,7 +122,7 @@ final class SettingsNative {
 					R.string.car_media_classic, R.string.car_media_classic_sub,
 			}),
 			new Page(R.id.discover_fragment, R.string.settings_group_playback, R.string.discover, Open.PLAIN, new int[]{
-					R.string.new_releases_wifi, R.string.new_releases_wifi_sub,
+					R.string.new_releases_wifi, R.string.new_releases_wifi_sub, R.string.moods_mine, R.string.moods_mine_sub,
 					R.string.new_releases_look, R.string.new_releases_look_sub,
 					R.string.play_history, R.string.play_history_sub,
 					R.string.play_history_clear, R.string.play_history_clear_sub,

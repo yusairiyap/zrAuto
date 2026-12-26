@@ -12,6 +12,8 @@ public interface DiscoverPrefs {
 	Pref<BooleanSupplier> HISTORY = Pref.b("PLAY_HISTORY", true);
 	/** Look for new releases by itself only where data is free; asked for by hand it always does. */
 	Pref<BooleanSupplier> NEW_WIFI_ONLY = Pref.b("NEW_RELEASES_WIFI_ONLY", true);
+	/** The mood stations start from the user's own artists; off, from what is popular for the mood. */
+	Pref<BooleanSupplier> MOODS_MINE = Pref.b("RADIO_MOODS_MINE", false);
 	/** The rows of the Home tab of Android Auto's media screen, in order, and the ones not shown. */
 	Pref<Supplier<String[]>> CAR_ROWS = Pref.sa("CAR_MEDIA_ROWS");
 	Pref<Supplier<String[]>> CAR_ROWS_HIDDEN = Pref.sa("CAR_MEDIA_ROWS_HIDDEN");

@@ -15,10 +15,17 @@ public final class RadioMenu {
 
 	/** Adds the entry if {@code pi} is a YouTube video (streamed or downloaded) and radio can play. */
 	public static void addTo(OverlayMenu.Builder b, MainActivityDelegate a, @Nullable PlayableItem pi) {
+		addTo(b, a, pi, null);
+	}
+
+	/** @param started run once the radio was started from the entry */
+	public static void addTo(OverlayMenu.Builder b, MainActivityDelegate a, @Nullable PlayableItem pi, @Nullable Runnable started) {
 		if ((YtDownloads.videoIdOf(pi) == null) || !RadioPlayer.isAvailable()) return;
 		b.addItem(R.id.radio_start, R.drawable.radio, R.string.radio_start).setHandler(i -> {
 			// Posted: this menu is still closing.
-			a.post(() -> RadioPlayer.get().start(a.getMediaSessionCallback(), pi));
+			a.post(() -> {
+				if (RadioPlayer.get().start(a.getMediaSessionCallback(), pi) && (started != null)) started.run();
+			});
 			return true;
 		});
 	}

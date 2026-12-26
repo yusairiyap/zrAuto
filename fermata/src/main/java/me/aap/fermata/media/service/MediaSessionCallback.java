@@ -237,16 +237,16 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		customFastForward = new PlaybackStateCompat.CustomAction.Builder(CUSTOM_ACTION_FF,
 				ctx.getString(R.string.fast_forward), R.drawable.ff).build();
 		customRepeatEnable = new PlaybackStateCompat.CustomAction.Builder(CUSTOM_ACTION_REPEAT_ENABLE,
-				ctx.getString(R.string.repeat), R.drawable.repeat).build();
+				ctx.getString(R.string.repeat), R.drawable.car_repeat).build();
 		customRepeatDisable =
 				new PlaybackStateCompat.CustomAction.Builder(CUSTOM_ACTION_REPEAT_DISABLE,
-						ctx.getString(R.string.repeat_disable), R.drawable.repeat_filled).build();
+						ctx.getString(R.string.repeat_disable), R.drawable.car_repeat_on).build();
 		customShuffleEnable =
 				new PlaybackStateCompat.CustomAction.Builder(CUSTOM_ACTION_SHUFFLE_ENABLE,
-						ctx.getString(R.string.shuffle), R.drawable.shuffle).build();
+						ctx.getString(R.string.shuffle), R.drawable.car_shuffle).build();
 		customShuffleDisable =
 				new PlaybackStateCompat.CustomAction.Builder(CUSTOM_ACTION_SHUFFLE_DISABLE,
-						ctx.getString(R.string.shuffle_disable), R.drawable.shuffle_filled).build();
+						ctx.getString(R.string.shuffle_disable), R.drawable.car_shuffle_on).build();
 		customFavoritesAdd = new PlaybackStateCompat.CustomAction.Builder(CUSTOM_ACTION_FAVORITES_ADD,
 				ctx.getString(R.string.favorites_add), R.drawable.favorite).build();
 		customFavoritesRemove =
@@ -946,7 +946,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			setPlaybackState(state);
 		}
 
-		session.setQueue(null);
+		dropSessionQueue();
 		session.setActive(false);
 	}
 
@@ -1377,7 +1377,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		if (i.getParent() == favorites) {
 			favorites.getQueue().main().onSuccess(q -> {
 				if (i != getCurrentItem()) return;
-				session.setQueue(q);
+				publishQueue(q);
 				String id = i.getId();
 
 				for (QueueItem qi : q) {
@@ -1395,10 +1395,16 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 
 	@Override
 	public void onSkipToQueueItem(long queueId) {
-		PlayableItem pi = getCurrentItem();
+		PlayableItem pi = getListItem();
 		if (pi == null) return;
 
 		playerTask.cancel();
+		// A song of the Music queue, whichever player is to play it.
+		if ((pi.getParent() instanceof me.aap.fermata.addon.music.MusicQueue q)) {
+			List<MusicTrackItem> l = q.getPlayOrder();
+			if ((queueId >= 0) && (queueId < l.size())) MusicPlayer.playQueued(this, l.get((int) queueId));
+			return;
+		}
 		playerTask = skipToQueueItem(pi, queueId);
 	}
 
@@ -1486,11 +1492,13 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			FutureSupplier<Long> dur = i.getDuration();
 
 			if (dur.isDone()) {
-				if (pos <= dur.get(() -> 0L)) engine.setPosition(pos);
+				// 0: not known (a song played for the first time without its page).
+				long d = dur.get(() -> 0L);
+				if ((d <= 0) || (pos <= d)) engine.setPosition(pos);
 			} else {
 				dur.main().onSuccess(d -> {
 					if ((this.engine != engine) || (engine.getSource() != i)) return;
-					engine.setPosition((pos > d) ? 0 : pos);
+					engine.setPosition(((d > 0) && (pos > d)) ? 0 : pos);
 				});
 			}
 		}
@@ -1518,6 +1526,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		preloadedId = null;
 		handOverFrom = null;
 		unplayable = 0;
+		if ((engine.getId() != MediaPrefs.MEDIA_ENG_YT) && (engine.getSource() instanceof MusicTrackItem t)) t.directWorks();
 		engine.getPosition().and(engine.getSpeed()).main().onSuccess(h -> {
 			// Another engine took over while the position was fetched: not this one's state to publish.
 			if ((engine != getEngine()) || (engine.getSource() == null)) return;
@@ -1667,7 +1676,9 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		session.setRepeatMode(repeat);
 		session.setShuffleMode(shuffle);
 
-		FutureSupplier<Long> getQid = i.getQueueId();
+		PlayableItem listed = (engine == getEngine()) ? getListItem() : i;
+		FutureSupplier<Long> getQid = ((listed == null) ? i : listed).getQueueId();
+		syncSessionQueue();
 		Holder<MediaMetadataCompat> mdHolder = new Holder<>();
 		Holder<Consumer<MediaMetadataCompat>> update = new Holder<>(mdHolder::set);
 
@@ -1931,6 +1942,8 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		Log.w(ex, msg);
 		DiagnosticLog.e(LogCat.ENGINE, "engine error", "engine=" + engine.getClass().getSimpleName(), "item=" + i, "cause=" + describe(ex), "location=" + ((i == null) ? null : safeHost(i)));
 
+		if (retryDirect(engine, i)) return;
+
 		if (tryAnotherEngine && (engine.getSource() != null) &&
 				(engine.getId() != MediaPrefs.MEDIA_ENG_YT)) {
 			// The next engine carries on from where this one gave out, not from the start.
@@ -1958,6 +1971,24 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 				.setErrorMessage(PlaybackStateCompat.ERROR_CODE_UNKNOWN_ERROR, msg).build();
 		setPlaybackState(state);
 		onStop(true);
+	}
+
+	/** Where the item playing was asked to start: a direct stream refused before its first sound starts there again. */
+	private long askedPos;
+
+	/**
+	 * A YouTube song played directly whose address was refused (they are at times, for all the addresses of one kind): the same
+	 * song again from another address, where it used to be passed over for the next one.
+	 */
+	private boolean retryDirect(MediaEngine engine, @Nullable PlayableItem i) {
+		if (!(i instanceof MusicTrackItem t) || (engine.getId() == MediaPrefs.MEDIA_ENG_YT) || !t.retryDirect()) return false;
+		Long at = engine.getPosition().peek();
+		long pos = ((at != null) && (at > 1000)) ? at : askedPos;
+		DiagnosticLog.w(LogCat.ENGINE, "direct stream refused, another address", "item=" + i, "pos=" + (pos / 1000) + 's');
+		this.engine = null;
+		engine.close();
+		MusicPlayer.startWithoutWindow(this, t, pos);
+		return true;
 	}
 
 	// Files of the Music tab's queue that no engine could play, one after another, see skipUnplayable().
@@ -2066,8 +2097,25 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 
 	private void publishMetadata(MediaMetadataCompat m) {
 		publishedMetadata = m;
-		session.setMetadata(m);
+		session.setMetadata(forCar(m));
 	}
+
+	/** With a square cover while a car's media screen is used, which puts a wide one small in the middle of its place. */
+	private MediaMetadataCompat forCar(MediaMetadataCompat m) {
+		CarBrowser car = service.carBrowser;
+		Bitmap bm = ((car == null) || !car.isInUse()) ? null : m.getBitmap(METADATA_KEY_ALBUM_ART);
+		if (bm == null) return m;
+		if (squareOf != bm) {
+			square = me.aap.fermata.provider.CoverArt.square(bm);
+			squareOf = bm;
+		}
+		return (square == bm) ? m : new MediaMetadataCompat.Builder(m).putBitmap(METADATA_KEY_ALBUM_ART, square).build();
+	}
+
+	@Nullable
+	private Bitmap squareOf;
+	@Nullable
+	private Bitmap square;
 
 	@Nullable
 	MediaMetadataCompat getPublishedMetadata() {
@@ -2138,6 +2186,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 
 	private void playItemNow(PlayableItem i, long pos) {
 		playerTask.cancel();
+		askedPos = Math.max(0, pos);
 		playedBeforeItem = isPlaying();
 		setLastPlayed(i, pos);
 		PlaybackStateCompat state = new PlaybackStateCompat.Builder().setActions(SUPPORTED_ACTIONS)
@@ -2166,9 +2215,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			if ((engine == eng) && (eng.getSource() == to))
 				setPlayingState(eng, playing, h.value1, h.value2);
 		});
-		to.getParent().getQueue().main().onSuccess(q -> {
-			if ((engine == eng) && (eng.getSource() == to)) session.setQueue(q);
-		});
+		syncSessionQueue();
 		return true;
 	}
 
@@ -2252,11 +2299,92 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		ensureAudioEffectsBeforePrepare(eng, i);
 		eng.prepare(i);
 
-		if (updateQueue) {
-			p.getQueue().main().onSuccess(q -> {
-				if ((engine != null) && (engine.getSource() == i)) session.setQueue(q);
+		if (updateQueue) syncSessionQueue();
+	}
+
+	// ---- The list what plays belongs to, as the session's queue (Android Auto's Queue button) ----
+
+	/** The list the session's queue was made from. */
+	@Nullable
+	private BrowsableItem queueOf;
+	private int queueGen;
+	/** The queue as the session has it. */
+	@Nullable
+	List<QueueItem> sessionQueue;
+	/** Songs added, moved or taken out (a radio's come in after its first one plays), their artists found. */
+	private final me.aap.fermata.addon.music.MusicQueue.Listener queueListener = q -> {
+		if (this.queueOf == q) queueChanged();
+	};
+	private boolean queueChanging;
+
+	private void queueChanged() {
+		if (queueChanging) return;
+		queueChanging = true;
+		handler.postDelayed(() -> {
+			queueChanging = false;
+			if (queueOf == null) return;
+			queueOf = null;
+			syncSessionQueue();
+		}, 400);
+	}
+
+	/** What plays, as an entry of its list: YouTube's page plays stand-ins that are in none. */
+	@Nullable
+	private PlayableItem getListItem() {
+		MediaEngine eng = getEngine();
+		if (eng == null) return null;
+		PlayableItem i = eng.getSource();
+		if (eng.getId() != MediaPrefs.MEDIA_ENG_YT) return i;
+		PlayableItem q = eng.getQueueItem();
+		return (q == null) ? i : q;
+	}
+
+	/** Gives the session the list what plays is in, if it has another one. */
+	private void syncSessionQueue() {
+		PlayableItem i = getListItem();
+		BrowsableItem p = (i == null) ? null : i.getParent();
+		if ((p == null) || (p == queueOf)) return;
+		if (queueOf instanceof me.aap.fermata.addon.music.MusicQueue q) q.removeListener(queueListener);
+		if (p instanceof me.aap.fermata.addon.music.MusicQueue q) q.addListener(queueListener);
+		queueOf = p;
+		int gen = ++queueGen;
+		p.getQueue().main().onCompletion((q, err) -> {
+			if ((gen != queueGen) || (getEngine() == null)) return;
+			DiagnosticLog.d(LogCat.META, "session queue", "list=" + p, "songs=" + ((q == null) ? -1 : q.size()));
+			publishQueue((q == null) ? new java.util.ArrayList<>() : q);
+			// Which of them plays.
+			PlayableItem now = getListItem();
+			if (now == null) return;
+			now.getQueueId().main().onSuccess(id -> {
+				PlaybackStateCompat s = getPlaybackState();
+				if ((gen != queueGen) || (now != getListItem()) || (s.getActiveQueueItemId() == id)) return;
+				setPlaybackState(new PlaybackStateCompat.Builder(s).setActiveQueueItemId(id).build());
 			});
+		});
+	}
+
+	private void dropSessionQueue() {
+		if (queueOf instanceof me.aap.fermata.addon.music.MusicQueue q) q.removeListener(queueListener);
+		queueOf = null;
+		queueGen++;
+		sessionQueue = null;
+		session.setQueue(null);
+	}
+
+	/** With square covers: a car shows them in a square, whatever their shape. */
+	private void publishQueue(List<QueueItem> l) {
+		List<QueueItem> out = new java.util.ArrayList<>(l.size());
+		for (QueueItem i : l) {
+			MediaDescriptionCompat d = i.getDescription();
+			Uri u = d.getIconUri();
+			if (u != null) {
+				d = new MediaDescriptionCompat.Builder().setMediaId(d.getMediaId()).setTitle(d.getTitle()).setSubtitle(d.getSubtitle())
+						.setIconUri(me.aap.fermata.provider.CoverArt.uri(u)).build();
+			}
+			out.add(new QueueItem(d, i.getQueueId()));
 		}
+		sessionQueue = out;
+		session.setQueue(out);
 	}
 
 	private PlaybackStateCompat createPlayingState(PlayableItem i, boolean pause, long qid,

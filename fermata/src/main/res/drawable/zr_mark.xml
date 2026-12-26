@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's mark as a shape on nothing: the status bar and Android Auto colour an icon by its shape, so the launcher icon came out as a plain square. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="240"
+    android:viewportHeight="240">
+    <group
+        android:translateX="-72"
+        android:translateY="-72">
+        <path
+            android:fillAlpha="0.5"
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M121,104a16,16 0,0 1,24 -14L292,178a16,16 0,0 1,0 28L145,296a16,16 0,0 1,-24 -14zM156,148L156,236L230,192z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M84,130H197V154L126,231H200V257H83V233L154,156H84zM217,130H248V150C256,134 272,127 300,129V161C268,158 251,168 251,196V257H217z" />
+    </group>
+</vector>

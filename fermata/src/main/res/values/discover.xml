@@ -66,6 +66,8 @@
     <string name="car_media_hint">Drag to reorder. Switch off the ones you don\'t want.</string>
     <string name="car_media_reset">Reset to defaults</string>
     <string name="car_media_reset_question">Put its tabs and rows back to how they were at first?</string>
+    <string name="moods_mine">Moods from my artists</string>
+    <string name="moods_mine_sub">Off: popular songs for the mood</string>
     <string name="new_releases_wifi">Only on Wi-Fi</string>
     <string name="new_releases_wifi_sub">Don\'t use mobile data to look for new songs</string>
     <string name="new_releases_look">Look now</string>

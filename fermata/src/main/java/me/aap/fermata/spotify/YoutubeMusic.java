@@ -74,6 +74,18 @@ public final class YoutubeMusic {
 		}
 	}
 
+	/** The songs of YouTube Music's playlist {@code id}, shuffled: the first ones, the others as a station's ({@link Station#more}). */
+	public static Station playlist(String id) throws IOException {
+		try {
+			JSONObject body = new JSONObject();
+			body.put("playlistId", id);
+			body.put("params", "wAEB8gECGAE%3D");
+			return stationIn(music("next", body));
+		} catch (JSONException ex) {
+			throw new IOException("Unexpected YouTube response", ex);
+		}
+	}
+
 	/** The songs after a part of a station ({@link Station#more}); some may have been in it already. */
 	public static Station more(String token) throws IOException {
 		try {

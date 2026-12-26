@@ -15,5 +15,6 @@ gradle.beforeProject { p ->
         p.dependencies.add('testImplementation', 'org.robolectric:robolectric:4.16')
         p.dependencies.add('testImplementation', 'junit:junit:4.13.2')
         for (m in [':exoplayer', ':web']) p.dependencies.add('testImplementation', p.dependencies.project(path: m))
+        p.dependencies.add('testImplementation', 'androidx.media3:media3-datasource:' + p.rootProject.extensions.getByType(org.gradle.api.artifacts.VersionCatalogsExtension).named('libs').findVersion('media3').get().requiredVersion)
     }
 }

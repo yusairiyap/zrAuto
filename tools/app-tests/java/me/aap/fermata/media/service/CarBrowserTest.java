@@ -49,6 +49,7 @@ import me.aap.fermata.media.lib.MediaLib.Folders;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
 import me.aap.fermata.media.lib.MediaLib.Playlist;
 import me.aap.fermata.media.pref.MediaPrefs;
+import me.aap.fermata.provider.CoverArt;
 import me.aap.fermata.provider.FermataContentProvider;
 import me.aap.fermata.playback.Speaker;
 import me.aap.fermata.ui.fragment.NavBarMediator;
@@ -89,7 +90,9 @@ public class CarBrowserTest {
 	}
 
 	private static <T> T get(FutureSupplier<T> f) {
-		for (int i = 0; (i < 1000) && !f.isDone(); i++) run(10);
+		// Folders are read by a thread that works in real time.
+		long end = System.nanoTime() + 20_000_000_000L;
+		while (!f.isDone() && (System.nanoTime() < end)) run(10);
 		return f.getOrThrow();
 	}
 
@@ -253,6 +256,88 @@ public class CarBrowserTest {
 		run(3000);
 		awaitPlaying();
 		assertEquals(songs.get(2).getDescription().getTitle().toString(), MusicPlayer.getCurrentTrack(cb).getName());
+	}
+
+	@Test
+	public void aWidePictureIsCutToASquare() throws Exception {
+		Bitmap wide = Bitmap.createBitmap(480, 270, Bitmap.Config.ARGB_8888);
+		wide.eraseColor(Color.RED);
+		// The cover YouTube puts in the middle of the picture of a song it made.
+		new android.graphics.Canvas(wide).drawRect(105, 0, 375, 270, paint(Color.BLUE));
+		File png = new File(FermataApplication.get().getCacheDir(), "wide.png");
+		try (var out = new java.io.FileOutputStream(png)) {
+			wide.compress(Bitmap.CompressFormat.PNG, 100, out);
+		}
+		FermataContentProvider p = Robolectric.setupContentProvider(FermataContentProvider.class);
+		Uri u = CoverArt.uri(FermataContentProvider.toImgUri(Uri.fromFile(png)));
+		assertEquals(u, CoverArt.uri(u));
+		try (ParcelFileDescriptor fd = p.openFile(u, "r")) {
+			Bitmap b = BitmapFactory.decodeFileDescriptor(fd.getFileDescriptor());
+			assertEquals(270, b.getWidth());
+			assertEquals(270, b.getHeight());
+			assertTrue(Color.blue(b.getPixel(4, 135)) > 200);
+			assertTrue(Color.blue(b.getPixel(265, 135)) > 200);
+		}
+		assertEquals(270, CoverArt.square(wide).getWidth());
+		Bitmap square = Bitmap.createBitmap(300, 302, Bitmap.Config.ARGB_8888);
+		assertTrue(square == CoverArt.square(square));
+	}
+
+	private static android.graphics.Paint paint(int color) {
+		android.graphics.Paint p = new android.graphics.Paint();
+		p.setColor(color);
+		return p;
+	}
+
+	@Test
+	public void theQueueButtonShowsTheWholeQueueAsItGrows() throws Exception {
+		root(AUTO, 0);
+		Playlist pl = playlist(4);
+		List<PlayableItem> songs = get(pl.getPlayableChildren(false));
+		// As a radio does: one song at once, the others when they are known.
+		assertTrue(MusicPlayer.playList(cb, songs.subList(0, 1), 0));
+		awaitPlaying();
+		run(1000);
+		assertEquals(1, cb.sessionQueue.size());
+		var q = MusicAddon.get().getQueue(lib);
+		q.add(songs.subList(1, 4));
+		run(1500);
+		assertEquals(4, cb.sessionQueue.size());
+		assertEquals(0, cb.getPlaybackState().getActiveQueueItemId());
+		cb.onSkipToQueueItem(2);
+		run(3000);
+		awaitPlaying();
+		assertEquals(q.getPlayOrder().get(2), MusicPlayer.getCurrentTrack(cb));
+		assertEquals(2, cb.getPlaybackState().getActiveQueueItemId());
+	}
+
+	@Test
+	public void continueGoesOnWhereTheQueueWasLeft() throws Exception {
+		root(AUTO, 0);
+		List<PlayableItem> songs = get(playlist(4).getPlayableChildren(false));
+		assertTrue(MusicPlayer.playList(cb, songs, 1));
+		awaitPlaying();
+		run(12_000);
+		MusicTrackItem at = MusicPlayer.getCurrentTrack(cb);
+		// The tile made now, and tapped once another song was reached.
+		String id = find(load("car:home"), "Continue listening").getMediaId();
+		cb.onSkipToNext();
+		run(8000);
+		MusicTrackItem later = MusicPlayer.getCurrentTrack(cb);
+		assertNotEquals(at, later);
+		cb.onPause();
+		run(500);
+		cb.onStop();
+		run(500);
+		assertNull(cb.getEngine());
+		long left = MusicAddon.get().getQueue(lib).getSavedPosition();
+		assertTrue("" + left, left > 3000);
+		cb.onPlayFromMediaId(id, null);
+		awaitPlaying();
+		run(500);
+		assertEquals(later, MusicPlayer.getCurrentTrack(cb));
+		long pos = get(cb.getEngine().getPosition());
+		assertTrue(pos + " from " + left, pos >= left - 500);
 	}
 
 	@Test

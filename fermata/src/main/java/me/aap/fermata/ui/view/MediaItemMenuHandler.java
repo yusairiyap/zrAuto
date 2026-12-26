@@ -111,6 +111,19 @@ public class MediaItemMenuHandler implements OverlayMenu.SelectionHandler {
 	@Nullable
 	private Runnable onClosed;
 
+	@Nullable
+	private Runnable onPlay;
+
+	/** Called when something picked in the menu plays (Play, Play as music, Start radio). */
+	public MediaItemMenuHandler onPlay(@Nullable Runnable r) {
+		onPlay = r;
+		return this;
+	}
+
+	private void playing() {
+		if (onPlay != null) onPlay.run();
+	}
+
 	/** Called when the menu has closed, whatever was picked (a Home row's list is drawn again then). */
 	public MediaItemMenuHandler onClosed(@Nullable Runnable r) {
 		onClosed = r;
@@ -214,7 +227,7 @@ public class MediaItemMenuHandler implements OverlayMenu.SelectionHandler {
 				b.addItem(R.id.favorites_add, R.drawable.favorite, R.string.favorites_add);
 			}
 
-			me.aap.fermata.discover.RadioMenu.addTo(b, a, pi);
+			me.aap.fermata.discover.RadioMenu.addTo(b, a, pi, this::playing);
 			MenuGroup.add(b, R.id.menu_playlist, R.drawable.playlist, R.string.menu_playlist, this, g -> {
 				a.addPlaylistMenu(g, completed(Collections.singletonList(pi)));
 				if (pi.getParent() instanceof Playlist) {
@@ -666,11 +679,13 @@ public class MediaItemMenuHandler implements OverlayMenu.SelectionHandler {
 					if (id == R.id.item_play) me.aap.fermata.ui.home.HomePlay.tapped(getMainActivity(), pi);
 					else me.aap.fermata.ui.home.HomePlay.asVideo(getMainActivity(), pi);
 				} else getMainActivity().getMediaServiceBinder().playItem(pi);
+				if (id == R.id.item_play) playing();
 			}
 		} else if (id == R.id.share_item) {
 			ShareSheet.share(getMainActivity(), item);
 		} else if (id == R.id.music_play) {
 			MusicPlayer.play(getMainActivity(), item);
+			playing();
 		} else if (id == R.id.music_queue_add) {
 			MusicPlayer.addToQueue(getMainActivity(), item);
 		} else if (id == R.id.folders_remove) {
