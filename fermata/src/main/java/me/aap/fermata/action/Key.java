@@ -171,7 +171,7 @@ public enum Key {
 			case MEDIA_STOP -> R.drawable.stop;
 			case MEDIA_PLAY -> R.drawable.play;
 			case MEDIA_PAUSE -> R.drawable.pause;
-			case MEDIA_PLAY_PAUSE -> R.drawable.play_pause;
+			case MEDIA_PLAY_PAUSE -> R.drawable.set_play_pause;
 			case MEDIA_PREVIOUS, MEDIA_SKIP_BACKWARD -> R.drawable.prev;
 			case MEDIA_NEXT, MEDIA_SKIP_FORWARD -> R.drawable.next;
 			case MEDIA_REWIND, MEDIA_STEP_BACKWARD -> R.drawable.rw;

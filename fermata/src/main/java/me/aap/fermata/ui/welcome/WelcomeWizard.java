@@ -1210,7 +1210,7 @@ public final class WelcomeWizard {
 
 	private static final Key[] SIM_KEYS = {Key.MEDIA_PREVIOUS, Key.MEDIA_PLAY_PAUSE, Key.MEDIA_NEXT,
 			Key.VOICE_ASSIST};
-	private static final int[] SIM_ICONS = {R.drawable.prev, R.drawable.play_pause, R.drawable.next,
+	private static final int[] SIM_ICONS = {R.drawable.prev, R.drawable.set_play_pause, R.drawable.next,
 			R.drawable.record_voice};
 	private static final int[] SIM_LABELS = {R.string.key_label_previous, R.string.key_label_play_pause,
 			R.string.key_label_next, R.string.key_label_voice};

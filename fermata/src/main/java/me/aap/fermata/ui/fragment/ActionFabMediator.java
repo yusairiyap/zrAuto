@@ -285,7 +285,7 @@ public abstract class ActionFabMediator implements FloatingButton.Mediator,
 		FloatingButton fb = (FloatingButton) v;
 		OverlayMenu menu = a.findViewById(R.id.control_menu);
 		menu.show(b -> {
-			category(a, fb, b, R.id.fab_cat_playback, R.drawable.play_pause, R.string.fab_cat_playback,
+			category(a, fb, b, R.id.fab_cat_playback, R.drawable.set_play_pause, R.string.fab_cat_playback,
 					sb -> {
 						addAction(a, fb, sb, Action.PLAY_PAUSE, 0);
 						if (MusicPlayer.isEnabled()) addAction(a, fb, sb, Action.PLAY_AS_MUSIC, 1);

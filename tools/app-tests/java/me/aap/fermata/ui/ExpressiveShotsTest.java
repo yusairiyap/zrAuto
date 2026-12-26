@@ -101,6 +101,42 @@ public class ExpressiveShotsTest extends Pictures {
 		shot(name + "-after");
 	}
 
+	/** The settings pages that are built in code. PAGES=name,name takes only those. */
+	@Test
+	@Config(qualifiers = "w384dp-h1500dp-night-xhdpi")
+	public void pages() throws Exception {
+		pages("pages", MainActivity.class);
+	}
+
+	@Test
+	@Config(qualifiers = "w764dp-h480dp-land-night-hdpi")
+	public void pagesCar() throws Exception {
+		CarPicturesTest.addActivity();
+		pages("pagescar", CarPicturesTest.Car.class);
+	}
+
+	private void pages(String name, Class<? extends MainActivity> type) throws Exception {
+		Glass.applyStyle(MainActivityPrefs.get(), Glass.FROSTED);
+		start(type, "media 4 2");
+		String only = System.getenv("PAGES");
+		for (int id : new int[]{R.id.captions_fragment, R.id.lyrics_fragment, R.id.car_mode_fragment, R.id.all_in_one_fragment, R.id.key_tester_fragment,
+				R.id.diagnostic_log_fragment, R.id.info_overlay_fragment, R.id.fab_settings_fragment, R.id.nav_tabs_fragment, R.id.search_settings_fragment,
+				R.id.sleep_settings_fragment, R.id.power_settings_fragment, R.id.spotify_import_fragment, R.id.theme_settings_fragment,
+				R.id.glass_settings_fragment, R.id.transition_settings_fragment}) {
+			String n = a.getContext().getResources().getResourceEntryName(id).replace("_fragment", "");
+			if ((only != null) && !java.util.List.of(only.split(",")).contains(n)) continue;
+			a.showFragment(id);
+			shot(name + "-" + n);
+		}
+		if (only != null) {
+			a.getPrefs().applyBooleanPref(MainActivityPrefs.DEBUG_LOG_MENU, true);
+			a.showFragment(R.id.favorites_fragment);
+			run(600);
+			new me.aap.fermata.ui.fragment.NavBarMediator().showMenu(a);
+			shot(name + "-mainmenu");
+		}
+	}
+
 	private void tour(String name, int style) throws Exception {
 		tour(name, style, MainActivity.class);
 	}

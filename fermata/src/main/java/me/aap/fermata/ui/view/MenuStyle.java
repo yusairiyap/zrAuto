@@ -295,6 +295,11 @@ public final class MenuStyle implements OverlayMenuView.Styler {
 		float h = menu.getHeight();
 		float low = lowest(menu, parent.getHeight(), h, 12 * d, 0f);
 		menu.setTranslationY(Math.min(0f, low - h - menu.getTop()));
+		// Nor against the screen's side (the main menu, at the end of the nav bar).
+		float m = BARS_GAP * d;
+		float w = menu.getWidth();
+		float left = menu.getLeft();
+		if (w <= parent.getWidth() - 2 * m) menu.setTranslationX(Math.max(m, Math.min(left, parent.getWidth() - w - m)) - left);
 	}
 
 	/** Beside and below the finger, flipped left / up where the menu would not fit, never off the screen. */

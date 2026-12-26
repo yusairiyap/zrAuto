@@ -63,6 +63,7 @@ import me.aap.fermata.ui.activity.MainActivityPrefs;
 import me.aap.fermata.ui.view.ChipFlowLayout;
 import me.aap.fermata.ui.view.EffectsUi;
 import me.aap.fermata.ui.view.MenuStyle;
+import me.aap.fermata.ui.view.SettingsLook;
 import me.aap.fermata.ui.view.SwitchStyle;
 import me.aap.fermata.ui.view.TopToast;
 import me.aap.fermata.util.DiagnosticLog;
@@ -538,8 +539,13 @@ public class DiagnosticLogFragment extends MainActivityFragment {
 		rec.setOrientation(LinearLayout.HORIZONTAL);
 		rec.setGravity(Gravity.CENTER_VERTICAL);
 		rec.setPadding(0, dp(6), 0, 0);
+		// (Its line under the title says what it does now, so that one always shows.)
+		ImageView recIcon = new ImageView(palette);
+		SettingsLook.badge(recIcon, R.drawable.save, accent, false);
+		rec.addView(recIcon, new LinearLayout.LayoutParams(dp(SettingsLook.BADGE), dp(SettingsLook.BADGE)));
 		LinearLayout labels = new LinearLayout(palette);
 		labels.setOrientation(LinearLayout.VERTICAL);
+		labels.setPadding(dp(14), 0, dp(8), 0);
 		labels.addView(text(getString(R.string.diag_recording), 15, textPrimary, true));
 		recordingSub = text("", 12.5f, textSecondary, false);
 		labels.addView(recordingSub);
@@ -557,7 +563,7 @@ public class DiagnosticLogFragment extends MainActivityFragment {
 		rec.setOnClickListener(v -> recordingSwitch.toggle());
 		card.addView(rec);
 		TextView keeps = text(getString(R.string.diag_retention), 12, textSecondary, false);
-		keeps.setPadding(0, dp(2), 0, dp(6));
+		keeps.setPadding(dp(14 + SettingsLook.BADGE), dp(2), 0, dp(6));
 		card.addView(keeps);
 		card.addView(prefSwitch(R.string.debug_log_toasts, R.string.debug_log_toasts_sub, MainActivityPrefs.DEBUG_LOG_TOASTS));
 		card.addView(prefSwitch(R.string.debug_log_menu, R.string.debug_log_menu_sub, MainActivityPrefs.DEBUG_LOG_MENU));
@@ -579,11 +585,7 @@ public class DiagnosticLogFragment extends MainActivityFragment {
 		row.setOrientation(LinearLayout.HORIZONTAL);
 		row.setGravity(Gravity.CENTER_VERTICAL);
 		row.setPadding(0, dp(10), 0, 0);
-		LinearLayout labels = new LinearLayout(palette);
-		labels.setOrientation(LinearLayout.VERTICAL);
-		labels.addView(text(getString(title), 15, textPrimary, true));
-		labels.addView(text(getString(sub), 12.5f, textSecondary, false));
-		row.addView(labels, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
+		SettingsLook.head(palette, row, row, title, sub, 0, accent, textPrimary, textSecondary);
 		SwitchCompat sw = new SwitchCompat(palette);
 		SwitchStyle.apply(sw, palette);
 		sw.setChecked(getActivityDelegate().getPrefs().getBooleanPref(pref));

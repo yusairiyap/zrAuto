@@ -27,6 +27,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.appcompat.widget.SwitchCompat;
+import androidx.core.graphics.ColorUtils;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
@@ -41,7 +42,10 @@ import me.aap.fermata.ui.activity.ScrollBarsController;
 import me.aap.fermata.ui.view.CaptionStyle;
 import me.aap.fermata.ui.view.CaptionsOverlayView;
 import me.aap.fermata.ui.view.EffectsUi;
+import me.aap.fermata.ui.view.Expressive;
+import me.aap.fermata.ui.view.Glass;
 import me.aap.fermata.ui.view.LyricsView;
+import me.aap.fermata.ui.view.SettingsLook;
 import me.aap.fermata.ui.view.SwitchStyle;
 import me.aap.utils.function.BooleanSupplier;
 import me.aap.utils.function.IntSupplier;
@@ -58,6 +62,8 @@ import me.aap.utils.ui.view.ToolBarView;
  * swatches. Every change is applied at once; Reset puts the page's options back.
  */
 public abstract class TextStyleFragment extends MainActivityFragment {
+	/** A chip that is not the picked one, as on the other settings pages. */
+	private static final int CHIP = 0x1F808080;
 	private Context palette;
 	private int textPrimary;
 	private int textSecondary;
@@ -140,6 +146,7 @@ public abstract class TextStyleFragment extends MainActivityFragment {
 		if (forCaptions()) buildCaptionRows(col);
 		else buildLyricsRows(col);
 		addReset(col);
+		Expressive.join(col);
 
 		View preview = forCaptions() ? captionsPreview() : lyricsPreview();
 		preview.setElevation(dp(4));
@@ -362,10 +369,30 @@ public abstract class TextStyleFragment extends MainActivityFragment {
 	// ---------------------------------------------------------------------------------------------
 	// Rows
 
+	/** The settings' own tile: it follows the UI style, and neighbours join into a group ({@link Expressive#join}). */
+	private GradientDrawable tile() {
+		return Glass.tile(tileFill, dp((int) Expressive.OUTER), ColorUtils.calculateLuminance(textPrimary | 0xFF000000) < 0.5, false, accent, density);
+	}
+
+	/** A row's picture, name and description, as on every other settings page. */
+	private void head(LinearLayout line, LinearLayout row, @StringRes int title, @StringRes int sub) {
+		int c = SettingsLook.colour(settingsEntryTitle());
+		SettingsLook.head(palette, line, row, title, sub, 0, (c != 0) ? c : accent, textPrimary, textSecondary);
+	}
+
+	/** The first line of a row that has its control under it. */
+	private LinearLayout titleLine(LinearLayout row, @StringRes int title) {
+		LinearLayout top = new LinearLayout(palette);
+		top.setGravity(Gravity.CENTER_VERTICAL);
+		head(top, row, title, 0);
+		row.addView(top);
+		return top;
+	}
+
 	private LinearLayout card(LinearLayout parent) {
 		LinearLayout c = new LinearLayout(palette);
 		c.setOrientation(LinearLayout.VERTICAL);
-		c.setBackground(rounded(tileFill, 16));
+		c.setBackground(tile());
 		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
 		lp.topMargin = dp(10);
 		parent.addView(c, lp);
@@ -374,7 +401,7 @@ public abstract class TextStyleFragment extends MainActivityFragment {
 
 	private void section(LinearLayout col, @StringRes int title) {
 		TextView t = text(getString(title), 13, accent, true);
-		me.aap.fermata.ui.view.Expressive.heading(t);
+		Expressive.heading(t);
 		t.setPadding(dp(4), dp(18), 0, dp(0));
 		col.addView(t);
 	}
@@ -385,14 +412,10 @@ public abstract class TextStyleFragment extends MainActivityFragment {
 		row.setOrientation(LinearLayout.HORIZONTAL);
 		row.setGravity(Gravity.CENTER_VERTICAL);
 		row.setPadding(dp(16), dp(12), dp(12), dp(12));
-		row.setBackground(pressable(rounded(tileFill, 16)));
+		row.setBackground(pressable(tile()));
 		row.setClickable(true);
 		row.setFocusable(true);
-		LinearLayout labels = new LinearLayout(palette);
-		labels.setOrientation(LinearLayout.VERTICAL);
-		labels.addView(text(getString(title), 15, textPrimary, true));
-		if (sub != 0) labels.addView(text(getString(sub), 12.5f, textSecondary, false));
-		row.addView(labels, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
+		head(row, row, title, sub);
 		SwitchCompat sw = new SwitchCompat(palette);
 		SwitchStyle.apply(sw, palette);
 		row.addView(sw);
@@ -415,11 +438,9 @@ public abstract class TextStyleFragment extends MainActivityFragment {
 												 int min, int max, int step, String unit) {
 		LinearLayout row = card(col);
 		row.setPadding(dp(16), dp(12), dp(16), dp(6));
-		LinearLayout top = new LinearLayout(palette);
-		top.addView(text(getString(title), 15, textPrimary, true), new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
+		LinearLayout top = titleLine(row, title);
 		TextView value = text("", 14, textSecondary, true);
 		top.addView(value);
-		row.addView(top);
 		SeekBar bar = newSeekBar();
 		bar.setMax((max - min) / step);
 		row.addView(bar, new LinearLayout.LayoutParams(MATCH_PARENT, dp(36)));
@@ -485,16 +506,18 @@ public abstract class TextStyleFragment extends MainActivityFragment {
 	private List<TextView> chipsCard(LinearLayout col, @StringRes int title, String[] labels,
 																	 java.util.function.IntConsumer onPick) {
 		LinearLayout row = card(col);
-		row.setPadding(dp(16), dp(12), dp(8), dp(12));
-		row.addView(text(getString(title), 15, textPrimary, true));
+		row.setPadding(dp(16), dp(12), dp(16), dp(12));
+		titleLine(row, title);
 		HorizontalScrollView hs = new HorizontalScrollView(palette);
 		hs.setHorizontalScrollBarEnabled(false);
-		hs.setClipToPadding(false);
+		// What goes on past the edge fades out there instead of being cut.
+		hs.setHorizontalFadingEdgeEnabled(true);
+		hs.setFadingEdgeLength(dp(28));
 		LinearLayout chips = new LinearLayout(palette);
 		chips.setOrientation(LinearLayout.HORIZONTAL);
 		hs.addView(chips, new ViewGroup.LayoutParams(WRAP_CONTENT, WRAP_CONTENT));
 		LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
-		hlp.topMargin = dp(8);
+		hlp.topMargin = dp(10);
 		row.addView(hs, hlp);
 		List<TextView> list = new ArrayList<>();
 		for (int i = 0; i < labels.length; i++) {
@@ -502,7 +525,7 @@ public abstract class TextStyleFragment extends MainActivityFragment {
 			c.setGravity(Gravity.CENTER);
 			c.setSingleLine(true);
 			c.setPadding(dp(16), 0, dp(16), 0);
-			GradientDrawable fill = rounded(panelFill, 18);
+			GradientDrawable fill = rounded(CHIP, 18);
 			c.setBackground(pressable(fill));
 			c.setTag(fill);
 			c.setClickable(true);
@@ -521,7 +544,7 @@ public abstract class TextStyleFragment extends MainActivityFragment {
 		for (int i = 0; i < chips.size(); i++) {
 			TextView c = chips.get(i);
 			boolean sel = i == selected;
-			((GradientDrawable) c.getTag()).setColor(sel ? accent : panelFill);
+			((GradientDrawable) c.getTag()).setColor(sel ? accent : CHIP);
 			c.setTextColor(sel ? onAccent : textPrimary);
 		}
 	}
@@ -533,15 +556,18 @@ public abstract class TextStyleFragment extends MainActivityFragment {
 	private void swatchRow(LinearLayout col, @StringRes int title, Pref<? extends IntSupplier> pref,
 												 boolean auto) {
 		LinearLayout row = card(col);
-		row.setPadding(dp(16), dp(12), dp(8), dp(12));
-		row.addView(text(getString(title), 15, textPrimary, true));
+		row.setPadding(dp(16), dp(12), dp(16), dp(12));
+		titleLine(row, title);
 		HorizontalScrollView hs = new HorizontalScrollView(palette);
 		hs.setHorizontalScrollBarEnabled(false);
+		// What goes on past the edge fades out there instead of being cut.
+		hs.setHorizontalFadingEdgeEnabled(true);
+		hs.setFadingEdgeLength(dp(28));
 		LinearLayout line = new LinearLayout(palette);
 		line.setOrientation(LinearLayout.HORIZONTAL);
 		hs.addView(line, new ViewGroup.LayoutParams(WRAP_CONTENT, WRAP_CONTENT));
 		LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
-		hlp.topMargin = dp(8);
+		hlp.topMargin = dp(10);
 		row.addView(hs, hlp);
 		int off = auto ? 1 : 0;
 		int n = CaptionStyle.COLORS.length + off;

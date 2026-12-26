@@ -893,26 +893,7 @@ public abstract class ReorderListFragment extends MainActivityFragment {
 	 * @return the texts
 	 */
 	protected final View head(LinearLayout line, View row, @StringRes int title, @StringRes int sub, @DrawableRes int icon) {
-		row.setTag(R.id.settings_title_tag, title);
-		int colour = pageColour();
-		int ic = SettingsLook.icon(palette, title, icon);
-		if (ic != 0) {
-			ImageView iv = new ImageView(palette);
-			SettingsLook.badge(iv, ic, colour, false);
-			line.addView(iv, new LinearLayout.LayoutParams(dp(SettingsLook.BADGE), dp(SettingsLook.BADGE)));
-		}
-		LinearLayout labels = new LinearLayout(palette);
-		labels.setOrientation(LinearLayout.VERTICAL);
-		labels.setPadding((ic != 0) ? dp(14) : 0, 0, dp(8), 0);
-		labels.addView(text(title, 15, textPrimary, true));
-		line.addView(labels, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
-		if (sub != 0) {
-			TextView st = text(sub, 12.5f, textSecondary, false);
-			labels.addView(st);
-			View info = SettingsLook.info(st, row, textSecondary);
-			if (info != null) line.addView(info);
-		}
-		return labels;
+		return SettingsLook.head(palette, line, row, title, sub, icon, pageColour(), textPrimary, textSecondary);
 	}
 
 	// ---- A setting picked in the search ----

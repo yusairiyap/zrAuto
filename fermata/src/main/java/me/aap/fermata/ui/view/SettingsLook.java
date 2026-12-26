@@ -10,6 +10,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.DrawableRes;
@@ -338,7 +339,7 @@ public final class SettingsLook {
 		put(R.string.info_overlay_show_data_icon, R.drawable.visibility);
 		put(R.string.data_usage_reset, R.drawable.refresh);
 		put(R.string.ambience_set_fade, R.drawable.set_compare_arrows);
-		put(R.string.ambience_set_follow, R.drawable.play_pause);
+		put(R.string.ambience_set_follow, R.drawable.set_play_pause);
 		put(R.string.ambience_set_noisy, R.drawable.set_headphones);
 		put(R.string.ambience_set_anim_music, R.drawable.set_animation);
 		put(R.string.ambience_set_anim_tab, R.drawable.set_animation);
@@ -371,6 +372,11 @@ public final class SettingsLook {
 		put(R.string.lyrics_align, R.drawable.set_format_align_center);
 		put(R.string.lyrics_highlight, R.drawable.set_colorize);
 		put(R.string.lyrics_veil, R.drawable.set_opacity);
+
+		put(R.string.car_mode_enable, R.drawable.set_directions_car);
+		put(R.string.all_in_one_music_more, R.drawable.music);
+		put(R.string.debug_log_toasts, R.drawable.set_notifications_active);
+		put(R.string.debug_log_menu, R.drawable.set_menu_open);
 
 		MODULES.put("force_dark", R.drawable.set_dark_mode);
 		MODULES.put("home_bg_enabled", R.drawable.set_wallpaper);
@@ -452,6 +458,50 @@ public final class SettingsLook {
 
 	private static int lighter(int c) {
 		return androidx.core.graphics.ColorUtils.blendARGB(c, 0xFFFFFFFF, 0.22f);
+	}
+
+	/**
+	 * What a row of a page built in code starts with: its picture, its title and its description, which stays behind an (i) until
+	 * asked for (see {@link #info}). The search finds the row again by its title ({@link SettingsJump}).
+	 *
+	 * @param palette the page's context, with the Music palette
+	 * @param line    what the picture and the texts go into, side by side
+	 * @param row     the whole row (the same view, or the one {@code line} is the first line of)
+	 * @param icon    for a title that is not in the table, 0 for none
+	 * @param colour  of the picture: the category's
+	 * @return the texts
+	 */
+	public static LinearLayout head(Context palette, LinearLayout line, View row, @StringRes int title, @StringRes int sub,
+																	@DrawableRes int icon, int colour, int textPrimary, int textSecondary) {
+		row.setTag(R.id.settings_title_tag, title);
+		float d = palette.getResources().getDisplayMetrics().density;
+		int ic = icon(palette, title, icon);
+		if (ic != 0) {
+			ImageView iv = new ImageView(palette);
+			badge(iv, ic, colour, false);
+			line.addView(iv, new LinearLayout.LayoutParams(Math.round(BADGE * d), Math.round(BADGE * d)));
+		}
+		LinearLayout labels = new LinearLayout(palette);
+		labels.setOrientation(LinearLayout.VERTICAL);
+		labels.setPadding((ic != 0) ? Math.round(14 * d) : 0, 0, Math.round(8 * d), 0);
+		labels.addView(text(palette, title, 15, textPrimary, true));
+		line.addView(labels, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+		if (sub != 0) {
+			TextView st = text(palette, sub, 12.5f, textSecondary, false);
+			labels.addView(st);
+			View info = info(st, row, textSecondary);
+			if (info != null) line.addView(info);
+		}
+		return labels;
+	}
+
+	private static TextView text(Context ctx, @StringRes int res, float sp, int color, boolean bold) {
+		TextView t = new TextView(ctx);
+		t.setText(res);
+		t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, sp);
+		t.setTextColor(color);
+		if (bold) t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+		return t;
 	}
 
 	/** Whether every description is always shown (Appearance); off, a row shows its own when its (i) is tapped. */

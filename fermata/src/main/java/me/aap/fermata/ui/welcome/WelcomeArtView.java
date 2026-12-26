@@ -603,7 +603,7 @@ final class WelcomeArtView extends View {
 	}
 
 	private void keys(Canvas c, float cx, float cy, float s) {
-		int[] ic = {R.drawable.prev, R.drawable.play_pause, R.drawable.next};
+		int[] ic = {R.drawable.prev, R.drawable.set_play_pause, R.drawable.next};
 		int step = (int) (t / 1.1f) % 3;
 		float within = (t / 1.1f) % 1f;
 		float ks = s * 0.22f;

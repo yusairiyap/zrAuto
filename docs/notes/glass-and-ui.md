@@ -230,6 +230,9 @@ Moved verbatim out of CLAUDE.md so it is only read when a task touches this area
 - **A page that wants the whole screen** (the transition screen's editor): `keepsOverlaysAway` + `MainActivityDelegate#setNavBarAway`; the tool bar stays.
 - A tab left while it was still coming in stayed visible behind the next pages: `ActivityDelegate#putAwayHidden`.
 - An animation that posts itself again must ask `isShown()`, not `getVisibility()`: `HomeLayoutPreview` ran on behind a hidden page.
+- **One head for every row built in code**: `SettingsLook#head` (coloured picture, name, (i)); `ReorderListFragment#head` and the pages with rows of their own
+  (Captions, Lyrics, Car mode, All in One, Diagnostic log) all call it, on a `Glass.tile` and with `Expressive.join`. Never build a title and subtitle by hand.
+  `SHOTS=<dir> [PAGES=captions,lyrics] tools/gw app-tests --tests "*ExpressiveShotsTest.pages"` (or `pagesCar`) draws those pages.
 - **What is on, under each settings heading**: `SettingsSummary` (one line per category). A new category needs its line there.
 - On a screen under 480dp wide the tool bar's Search is only its icon (`SettingsSearchChip`).
 - **Looking at every size**: `SHOTS=<dir> tools/gw app-tests --tests "*ExpressiveShotsTest.<normal|glass|small|tablet|wide|car>"`, one at a time (the start is once
