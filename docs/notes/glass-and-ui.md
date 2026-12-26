@@ -270,3 +270,10 @@ isn't stored or shared, what else has to be on for it to work, and when to turn 
 - `ItemTouchHelper` hears a long press **before** the item's own `onLongClick`, so `startDrag()` there is a no-op: `startDragOnLongPress` asks `dragged`, else the menu opens over the drag.
 - Pinned playlists stay on top; moving one among them rewrites the order of the pins (`HomePins#reorder`), and a move over the line is refused with a popup.
 - `tools/app-tests` has `ui/PlaylistDragTest` (a finger on the real screen, list and grid), `ui/PlaylistOrderTest` and `ui/MenusTest` (prints every menu); `ScreenTest` opens the real main screen on the JVM.
+
+## The app's icon
+
+One mark for all of it: "zr" over a play sign of frosted glass, blue to teal (#0A5BF0, #0A9BE0, #05CDC4). `tools/pictures/icon.py` holds the
+shape and writes `launcher_fg` and `launcher_bg` (adaptive icon, also Android Auto's `media_service`), `launcher_mono` (themed icons), `zr_mark` (status bar, one
+colour), `fermata_bg` (the gradient elsewhere) and `docs/logo.svg`; `tools/pictures/banner.sh banner` then draws the README's banner and Android TV's
+(`drawable-nodpi/banner.png`) from the logo. Change the script, not the files.

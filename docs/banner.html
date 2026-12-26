@@ -3,14 +3,14 @@
 <meta charset="utf-8">
 <style>
 * { margin: 0; box-sizing: border-box }
-.all { width: 1600px; height: 1000px; position: relative; overflow: hidden; border-radius: 36px; font: 500 30px "Inter Display", Inter, sans-serif; color: #fff; background: #12081f }
+.all { width: 1600px; height: 1000px; position: relative; overflow: hidden; border-radius: 36px; font: 500 30px "Inter Display", Inter, sans-serif; color: #fff; background: #0a86e4 }
 
-/* The scene behind it all: the covers of the songs playing on the three screens, out of focus. */
+/* The scene behind it all: the colours of the app's icon, out of focus. */
 .scene { position: absolute; border-radius: 50%; filter: blur(70px) }
-.scene.a { left: -260px; top: -240px; width: 1200px; height: 1200px; background: url(../build/pictures/covers/midnight-exit.jpg) center/cover }
-.scene.b { left: 880px; top: -380px; width: 1000px; height: 860px; background: url(../build/pictures/covers/greenhouse.jpg) center/cover; opacity: .8 }
-.scene.c { left: 760px; top: 520px; width: 1100px; height: 760px; background: url(../build/pictures/covers/midnight-exit.jpg) center 70%/cover; opacity: .9 }
-.shade { position: absolute; inset: 0; background: linear-gradient(100deg, #0a051433, #0a0514a0 60%) }
+.scene.a { left: -200px; top: -200px; width: 900px; height: 800px; background: #0a5bf0 }
+.scene.b { left: 180px; top: 560px; width: 900px; height: 700px; background: #05cdc4; opacity: .9 }
+.scene.c { left: 1000px; top: -300px; width: 900px; height: 800px; background: #05cdc4; opacity: .35 }
+.shade { position: absolute; inset: 0; background: linear-gradient(100deg, #04102e00 30%, #04102ea6 75%) }
 
 .screen { position: absolute; background: #000; overflow: hidden }
 .screen img { display: block; width: 100%; height: 100% }
@@ -20,13 +20,13 @@
 
 /* The half that is glass: what passes under it is blurred. */
 .glass { position: absolute; left: 40px; top: 40px; width: 572px; height: 920px; border-radius: 48px; overflow: hidden;
-  background: linear-gradient(150deg, #ffffff30, #ffffff0d 38%, #0a051466); backdrop-filter: blur(34px) saturate(1.5); box-shadow: 0 40px 100px #0009 }
+  background: linear-gradient(150deg, #ffffff30, #ffffff0d 38%, #04102e66); backdrop-filter: blur(34px) saturate(1.1); box-shadow: 0 40px 100px #0009 }
 .glass::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 2px; pointer-events: none;
   background: linear-gradient(140deg, #ffffffd9, #ffffff2e 32%, #ffffff1a 62%, #ffffff8c); -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0) }
 .name { position: absolute; left: 44px; top: 42px; display: flex; gap: 18px; align-items: center; font-weight: 700; font-size: 46px; letter-spacing: -.03em }
-.name img { width: 68px; height: 68px }
+.name img { width: 72px; height: 72px; filter: drop-shadow(0 6px 14px #04102e80) }
 h1 { position: absolute; left: 44px; top: 134px; font-weight: 700; font-size: 58px; line-height: 1.02; letter-spacing: -.035em }
-h1 b { color: #3fe3ea; font-weight: inherit }
+h1 b { color: #8dfff0; font-weight: inherit }
 p { position: absolute; left: 46px; top: 330px; font-size: 27px; line-height: 1.32; letter-spacing: -.01em; color: #ffffffe6 }
 
 /* One phone, two halves: Home as it is, and Home being arranged. */
@@ -41,7 +41,7 @@ p { position: absolute; left: 46px; top: 330px; font-size: 27px; line-height: 1.
 <div class="screen tablet"><img src="../build/pictures/tablet-home.png"></div>
 <div class="screen car"><img src="../build/pictures/car-home.png"></div>
 <div class="glass">
-  <div class="name"><img src="../fermata/src/main/res/drawable-xxxhdpi/fermata_l.png">zrAuto</div>
+  <div class="name"><img src="logo.svg">zrAuto</div>
   <h1>The media player<br><b>your dashboard</b><br>has been missing.</h1>
   <p>YouTube and your own music, on phone,<br>tablet and car. Free, without ads.</p>
   <div class="screen phone"><img src="../build/pictures/phone-home.png"><img class="edit" src="../build/pictures/phone-edit.png"><i></i></div>

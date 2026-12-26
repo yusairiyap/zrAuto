@@ -1,20 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The mark for the launcher's themed icons, in the middle where every mask leaves it. -->
+<!-- The mark for the launcher's themed icons, in the middle where every mask leaves it. Written by tools/pictures/icon.py. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="400"
-    android:viewportHeight="400">
+    android:viewportWidth="108"
+    android:viewportHeight="108">
     <group
-        android:translateX="8"
-        android:translateY="8">
+        android:translateX="0"
+        android:translateY="0">
         <path
-            android:fillAlpha="0.5"
+            android:fillAlpha="0.45"
             android:fillColor="#FFFFFFFF"
-            android:fillType="evenOdd"
-            android:pathData="M121,104a16,16 0,0 1,24 -14L292,178a16,16 0,0 1,0 28L145,296a16,16 0,0 1,-24 -14zM156,148L156,236L230,192z" />
+            android:pathData="M35.50,32.00A6.2,6.2 0 0 1 44.88,26.67L81.78,48.67A6.2,6.2 0 0 1 81.78,59.33L44.88,81.33A6.2,6.2 0 0 1 35.50,76.00Z" />
         <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M84,130H197V154L126,231H200V257H83V233L154,156H84zM217,130H248V150C256,134 272,127 300,129V161C268,158 251,168 251,196V257H217z" />
+            android:pathData="M29.440,42.790H46.690L30.300,65.210H47.550M58.760,65.210V42.790M58.760,52.300C58.760,45.800 63,42.300 69.900,42.790"
+            android:strokeWidth="7.8"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
     </group>
 </vector>

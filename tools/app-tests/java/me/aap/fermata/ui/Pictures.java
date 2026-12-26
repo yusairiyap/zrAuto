@@ -87,6 +87,10 @@ abstract class Pictures extends ScreenTest {
 	private static final String[] LYRICS = {"Streetlights count the miles for me", "Radio low, the windows down", "Every sign says somewhere else",
 			"I take the exit after town", "Midnight exit, keep the engine warm", "We were never lost, we were only late",
 			"Midnight exit, sail around the storm", "Tell the morning it can wait", "Coffee steam and dashboard glow", "One more song and then we're home"};
+	/** Of the song on the car's screen. */
+	private static final String[] SEA_LYRICS = {"Low tide on the radio", "Salt on the window, static in the air", "I keep the harbour lights in view",
+			"Turn the dial until it's you", "Salt and static, wave on wave", "Every mile a little more blue",
+			"Salt and static, all the way", "Carry me home on the morning news", "Gulls above the motorway", "One more song before the shore"};
 	List<PlayableItem> songs;
 
 	@Before
@@ -120,6 +124,7 @@ abstract class Pictures extends ScreenTest {
 		}
 		((VideoTitleCache) AddonManager.get().getAddon(VideoTitleCache.YOUTUBE_ADDON_CLASS)).cacheVideoInfo(info);
 		captions.put(SONGS[0][2], DemoLyrics.of(4000, LYRICS));
+		captions.put(SONGS[5][2], DemoLyrics.of(4000, SEA_LYRICS));
 		String[] names = {"Road trip", "Rainy evening", "Sunday slow", "Gym", "Long way home"};
 		for (int i = 0; i < names.length; i++) {
 			Playlist pl = get(a.getLib().getPlaylists().addItem(names[i]));

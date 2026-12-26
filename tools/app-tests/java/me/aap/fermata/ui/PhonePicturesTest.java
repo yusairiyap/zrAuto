@@ -17,7 +17,7 @@ public class PhonePicturesTest extends Pictures {
 		looks(Glass.FROSTED, 1);
 		start(MainActivity.class, "media 4 2", "pages 4 1", "favorites 2 2", "playlists 2 2 \"openlast\":false", "ambience 4 2 \"style\":3", "data 2 2", "power 2 2");
 		// Another song than the car's and the tablet's: Home takes its colours from the cover.
-		MusicPlayer.play(a, songs, 1);
+		MusicPlayer.play(a, songs, 2);
 		a.showFragment(R.id.favorites_fragment);
 		run(600);
 		a.showFragment(R.id.home_fragment);

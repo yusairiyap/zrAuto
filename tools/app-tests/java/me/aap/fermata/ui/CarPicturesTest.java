@@ -37,6 +37,10 @@ public class CarPicturesTest extends Pictures {
 		addActivity();
 		looks(me.aap.fermata.ui.view.Glass.FROSTED, 1);
 		start(Car.class, "media 4 2", "queue 2 3 \"remove\":false,\"handle\":false", "lyrics 2 2", "fuel 2 1", "aio 2 1", "data 2 1", "favorites 2 2", "playlists 2 2", "ambience 2 2", "power 2 2");
+		// Home takes its colours from the cover: on all three screens one that goes with the app's own blue and teal.
+		me.aap.fermata.addon.music.MusicPlayer.play(a, songs, 5);
+		a.showFragment(R.id.favorites_fragment);
+		run(600);
 		a.showFragment(R.id.home_fragment);
 		picture("car-home");
 	}

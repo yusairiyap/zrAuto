@@ -1,4 +1,4 @@
-// Draws docs/banner.html as docs/banner.webp (a PNG of it is ten times the size).
+// Draws docs/banner.html as docs/banner.webp (a PNG of it is ten times the size), and tools/pictures/tv.html as Android TV's banner.
 const { chromium } = require('playwright');
 const docs = require('path').resolve(__dirname, '../../docs');
 (async () => {
@@ -17,5 +17,8 @@ const docs = require('path').resolve(__dirname, '../../docs');
     return c.toDataURL('image/webp', .88);
   }, 'data:image/png;base64,' + png.toString('base64'));
   require('fs').writeFileSync(`${docs}/banner.webp`, Buffer.from(webp.split(',')[1], 'base64'));
+  await p.setViewportSize({ width: 480, height: 270 });
+  await p.goto(`file://${__dirname}/tv.html`, { waitUntil: 'networkidle' });
+  await p.screenshot({ path: `${docs}/../fermata/src/main/res/drawable-nodpi/banner.png` });
   await b.close();
 })();
