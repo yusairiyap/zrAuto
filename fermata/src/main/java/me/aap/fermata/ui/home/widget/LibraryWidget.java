@@ -700,6 +700,7 @@ abstract class LibraryWidget extends HomeWidgetView {
 		removeCallbacks(readAgain);
 		removeCallbacks(refreshBadges);
 		removeCallbacks(revealStep);
+		removeCallbacks(placeholders);
 		me.aap.fermata.ui.view.ArtAccent.removeListener(artRows);
 		if (watchesPlaying()) act().getMediaServiceBinder().removeBroadcastListener(playingListener);
 	}
@@ -806,6 +807,7 @@ abstract class LibraryWidget extends HomeWidgetView {
 		focusRow = -1;
 		lastFocusKey = null;
 		shownSignature = "";
+		placeholdersFrom = SystemClock.uptimeMillis() + PLACEHOLDER_WAIT_MS;
 		updateCapacity();
 		refresh(true);
 		render();
@@ -857,9 +859,25 @@ abstract class LibraryWidget extends HomeWidgetView {
 		});
 	}
 
+	/**
+	 * When something is opened in the card its rows are mostly there within this time: placeholders fading in for only a moment,
+	 * and then the rows fading in over them, looked like two fades.
+	 */
+	private static final long PLACEHOLDER_WAIT_MS = 350;
+	private long placeholdersFrom;
+	private final Runnable placeholders = () -> {
+		if (built) updateBusy();
+	};
+
 	/** Placeholder rows (a spinner in a strip) show while there is nothing to show yet. */
 	private void updateBusy() {
 		boolean on = loading && rows.isEmpty();
+		removeCallbacks(placeholders);
+		long wait = placeholdersFrom - SystemClock.uptimeMillis();
+		if (on && (wait > 0)) {
+			postDelayed(placeholders, wait);
+			on = false;
+		}
 		boolean rowsWait = on && !isCompact();
 		if ((skeleton.getVisibility() == VISIBLE) != rowsWait) {
 			skeleton.setVisibility(rowsWait ? VISIBLE : GONE);
