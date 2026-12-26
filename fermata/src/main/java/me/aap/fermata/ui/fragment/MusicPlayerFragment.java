@@ -2940,7 +2940,7 @@ public class MusicPlayerFragment extends MainActivityFragment implements
 				MusicTrackItem t = track;
 				if (t != null) MusicPlayer.playTrack(getActivityDelegate(), t, 0);
 			});
-			// Its menu, as on Home's queue card: play next, as video, its channel, download, share, remove.
+			// Its menu, the same as on Home's queue card.
 			v.setOnLongClickListener(x -> {
 				MusicTrackItem t = track;
 				if (t == null) return false;
