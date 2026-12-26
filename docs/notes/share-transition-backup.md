@@ -181,3 +181,10 @@ preference. If anything fails while reading, nothing is applied. Tests: `BackupT
 
 The transition screen's editor (`TransitionSettingsFragment`) has the screen to itself: `barsAway` puts the control panel, the floating buttons and the nav
 bar away while it is open; the tool bar, with Back, stays.
+
+### Restoring from Google Drive
+
+- `openAssetFileDescriptor` on a Drive file returns only once Drive has downloaded all of it. `BackupFlow.Opening` shows a card with the size meanwhile (after 250 ms); Cancel goes through a
+  `CancellationSignal`. Drive does not tell how far it is, so the bar has no percentage until the restore itself.
+- A file picked while the activity was made anew behind the picker was dropped without a word: `ActivityBase.orphans` hands it to the new one, and `MainActivityDelegate.live(a)` is the screen to
+  show things on. Log: `BACKUP file picker closed | picked=.. newScreen=..`, `opening a backup`, `backup opened | took=..`.

@@ -68,6 +68,7 @@ import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.activity.MainActivityListener;
 import me.aap.fermata.ui.activity.MainActivityPrefs;
 import me.aap.fermata.util.DiagnosticLog;
+import me.aap.fermata.util.LogCat;
 import me.aap.fermata.util.Utils;
 import me.aap.utils.app.App;
 import me.aap.utils.collection.CollectionUtils;
@@ -1935,7 +1936,7 @@ public class SettingsFragment extends MainActivityFragment
 		int rw = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
 		a.startActivityForResult(() -> new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
 				.addFlags(rw | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)).onCompletion((d, err) -> {
-			Context ctx = a.getContext();
+			Context ctx = MainActivityDelegate.live(a).getContext();
 			if (err != null) {
 				UiUtils.showAlert(ctx, ctx.getString(R.string.export_prefs_failed, err));
 				return;
@@ -1972,7 +1973,9 @@ public class SettingsFragment extends MainActivityFragment
 			a.startActivityForResult(
 							() -> new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/zip"))
 					.onCompletion((d, err) -> {
-						Context ctx = a.getContext();
+						Context ctx = MainActivityDelegate.live(a).getContext();
+						DiagnosticLog.log(LogCat.BACKUP, "file picker closed", "picked=" + ((d != null) && (d.getData() != null)),
+								"newScreen=" + (MainActivityDelegate.live(a) != a));
 
 						if (err != null) {
 							UiUtils.showAlert(ctx, ctx.getString(R.string.import_prefs_failed, err));

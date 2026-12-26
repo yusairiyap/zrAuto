@@ -481,6 +481,19 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		assistants.add(new Prioritized<>(a, priority));
 	}
 
+	/** Of several with the same priority (two of the phone's screens) {@code a} is the one asked from now on. */
+	public void bringAssistantToFront(MediaSessionCallbackAssistant a) {
+		if ((assistants == null) || (assistants.size() < 2) || (getAssistant() == a)) return;
+		for (Prioritized<MediaSessionCallbackAssistant> p : assistants) {
+			if (p.obj != a) continue;
+			assistants.remove(p);
+			assistants.add(new Prioritized<>(a, p.priority, --frontOrder));
+			return;
+		}
+	}
+
+	private int frontOrder;
+
 	public void removeAssistant(MediaSessionCallbackAssistant a) {
 		removeFromQueue(assistants, a);
 	}
@@ -2981,15 +2994,22 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	private static final class Prioritized<T> implements Comparable<Prioritized<T>> {
 		final T obj;
 		final int priority;
+		/** Among those with the same priority. */
+		final int order;
 
 		Prioritized(T obj, int priority) {
+			this(obj, priority, 0);
+		}
+
+		Prioritized(T obj, int priority, int order) {
 			this.obj = obj;
 			this.priority = priority;
+			this.order = order;
 		}
 
 		@Override
 		public int compareTo(Prioritized<T> o) {
-			return Integer.compare(priority, o.priority);
+			return (priority != o.priority) ? Integer.compare(priority, o.priority) : Integer.compare(order, o.order);
 		}
 
 		@SuppressWarnings("EqualsWhichDoesntCheckParameterClass")

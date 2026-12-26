@@ -484,3 +484,12 @@ Car mode's own use of the key and key bindings still come first. Tested off the 
 - Up next (fullscreen panel and the tab's search panel) shows each video's channel (`YoutubeAddon#channelOf`); unknown ones are asked for once (`lookUpChannels`, oEmbed).
 - Not covered by the tests: decoding with the phone's own codecs (`Loudness#decode`); look for `loudness measured` / `loudness not measured`. A file
   that could not be measured plays as it is and is tried again after the app's next start.
+
+### Two of the phone's screens at once (blank video from Home)
+
+- Android can make a second `MainActivity` (opened from the installer or a file picker, then from the launcher). The app asked the one **made last**
+  (`MusicPlayer.activity`, `MainActivityDelegate.phoneDelegate`, the session's assistant), which was hidden or gone, so `needsDirectStream()` said there was no window and
+  a song on screen was played directly, sound only. "Video" then took it for a downloaded one and opened an empty video screen.
+- Now the one **in front** counts: `onActivityResume` sets all three; `MainActivity.finish` only lets go of the service with the last one. Log: `STATE one more screen of the app`,
+  `STATE another screen of the app is in front now`.
+- "Video" of a song played directly goes to YouTube's page (`MusicPlayer#streamVideo`), also when it was started with the app closed. `TwoScreensTest` covers all of it.

@@ -546,7 +546,13 @@ public final class MusicPlayer {
 	}
 
 	static void activityDestroyed(MainActivityDelegate a) {
-		if (activity.get() == a) activity = new WeakReference<>(null);
+		// Another one may still be there: the phone's after the car's, or the first of two.
+		if (activity.get() == a) activity = new WeakReference<>(MainActivityDelegate.getUiDelegate());
+	}
+
+	/** {@code a} is in front, whichever was made last. */
+	static void activityResumed(MainActivityDelegate a) {
+		if (activity.get() != a) activity = new WeakReference<>(a);
 	}
 
 	/**
@@ -1289,14 +1295,13 @@ public final class MusicPlayer {
 			if (!t.hasVideo()) {
 				if (!t.isAudioOnlyDownload()) return;
 				DiagnosticLog.log(LogCat.MUSIC, "switch to video (streamed: the download is sound only)", "id=" + t.getVideoId());
-				eng.getPosition().main().onSuccess(pos -> {
-					if (cb.getEngine() != eng) return;
-					YtOffline.forceStream(t.getVideoId());
-					// Out of music mode before the page sets the video up: the quality is chosen then, and is
-					// never switched on a playing video (it stayed at the lowest, 144p).
-					setYoutubeAudioMode(false);
-					startTrack(a, t, pos, true);
-				});
+				streamVideo(a, cb, eng, t, true);
+				return;
+			}
+			// Not downloaded: its sound is played directly (started with no window), and has no picture.
+			if (!t.isDownloaded()) {
+				DiagnosticLog.log(LogCat.MUSIC, "switch to video (streamed: only its sound was played directly)", "id=" + t.getVideoId());
+				streamVideo(a, cb, eng, t, false);
 				return;
 			}
 			// A downloaded video: its file has the picture, on the very same engine.
@@ -1358,6 +1363,19 @@ public final class MusicPlayer {
 				src.getPrefs().setPositionPref(pos);
 				cb.playItem(src, pos);
 			}
+		});
+	}
+
+	/** YouTube's page takes over from the sound played by {@code eng}, from where that is. */
+	private static void streamVideo(MainActivityDelegate a, MediaSessionCallback cb, MediaEngine eng, MusicTrackItem t,
+																	boolean force) {
+		eng.getPosition().main().onSuccess(pos -> {
+			if (cb.getEngine() != eng) return;
+			if (force) YtOffline.forceStream(t.getVideoId());
+			// Out of music mode before the page sets the video up: the quality is chosen then, and is
+			// never switched on a playing video (it stayed at the lowest, 144p).
+			setYoutubeAudioMode(false);
+			startTrack(a, t, pos, true);
 		});
 	}
 

@@ -323,6 +323,15 @@ public class MainActivityDelegate extends ActivityDelegate
 		return (d != null) ? d : phoneDelegate.get();
 	}
 
+	private boolean destroyed;
+
+	/** {@code a}, or the phone's UI there is now when {@code a} is gone (made anew while a file was being picked). */
+	@NonNull
+	public static MainActivityDelegate live(@NonNull MainActivityDelegate a) {
+		MainActivityDelegate now = a.destroyed ? phoneDelegate.get() : null;
+		return (now != null) ? now : a;
+	}
+
 	/**
 	 * Puts any keyboard away and takes the focus off the text field it was typing into: Android
 	 * Auto's own keyboard (the car's text input) as well as the phone's. For car mode, whose keys
@@ -733,6 +742,15 @@ public class MainActivityDelegate extends ActivityDelegate
 	@Override
 	public void onActivityResume() {
 		super.onActivityResume();
+		if (!getAppActivity().isCarActivity()) {
+			// There can be two of the phone's screens (opened from the installer, then from the launcher): the one in front counts,
+			// not the one made last.
+			if (phoneDelegate.get() != this) {
+				DiagnosticLog.log(LogCat.STATE, "another screen of the app is in front now", "had=" + (phoneDelegate.get() != null));
+				phoneDelegate = new WeakReference<>(this);
+			}
+			getMediaServiceBinder().getMediaSessionCallback().bringAssistantToFront(this);
+		}
 		me.aap.fermata.share.ShareManager.get().onUiVisible(true);
 		me.aap.fermata.sync.AutoSync.onAppVisible();
 		refreshContentInsets();
@@ -794,6 +812,7 @@ public class MainActivityDelegate extends ActivityDelegate
 	@Override
 	public void onActivityDestroy() {
 		super.onActivityDestroy();
+		destroyed = true;
 		if (getAppActivity().isCarActivity()) {
 			carActivityActive = false;
 			if (carDelegate.get() == this) carDelegate = new WeakReference<>(null);

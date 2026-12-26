@@ -31,7 +31,8 @@
     <string name="restore_card_button">Restore</string>
 
     <string name="backup_looking">Checking what there is to back up…</string>
-    <string name="backup_reading">Reading the backup…</string>
+    <string name="restore_fetching">Getting the backup (%1$s). From Google Drive all of it is downloaded first, which can take minutes.</string>
+    <string name="restore_fetching_unknown">Getting the backup. From Google Drive all of it is downloaded first, which can take minutes.</string>
     <string name="backup_running">Backing up</string>
     <string name="restore_running">Restoring</string>
     <string name="backup_keep_open">%1$s of %2$s. Keep zrAuto open.</string>

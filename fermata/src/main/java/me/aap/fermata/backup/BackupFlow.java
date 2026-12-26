@@ -1,8 +1,12 @@
 package me.aap.fermata.backup;
 
 import android.content.Context;
+import android.content.res.AssetFileDescriptor;
+import android.database.Cursor;
 import android.net.Uri;
+import android.os.CancellationSignal;
 import android.os.SystemClock;
+import android.provider.OpenableColumns;
 import android.text.format.Formatter;
 import android.view.View;
 
@@ -89,15 +93,23 @@ public final class BackupFlow {
 	 *
 	 * @param onRestored run instead of the message and the restart, once only the restart is left
 	 */
-	public static void restore(@NonNull MainActivityDelegate a, @NonNull Uri uri, @Nullable Runnable onRestored) {
+	public static void restore(@NonNull MainActivityDelegate from, @NonNull Uri uri, @Nullable Runnable whenRestored) {
 		if (busy) return;
 		busy = true;
 		Context app = App.get();
+		// The screen it was asked from may have been made anew while the file was picked: what that one waits for is gone too.
+		MainActivityDelegate a = MainActivityDelegate.live(from);
+		Runnable onRestored = (a == from) ? whenRestored : null;
+		Opening opening = new Opening(a);
 		new Thread(() -> {
 			BackupArchive.Contents c = null;
 			String err = null;
-			try (InputStream in = open(app, uri)) {
+			long start = SystemClock.elapsedRealtime();
+			opening.size(size(app, uri));
+			DiagnosticLog.log(LogCat.BACKUP, "opening a backup", "from=" + uri.getAuthority(), "size=" + opening.size);
+			try (InputStream in = open(app, uri, opening.signal)) {
 				c = BackupArchive.read(in);
+				DiagnosticLog.log(LogCat.BACKUP, "backup opened", "took=" + (SystemClock.elapsedRealtime() - start) + "ms");
 			} catch (Exception ex) {
 				DiagnosticLog.w(LogCat.BACKUP, "failed to read a backup", ex);
 				err = String.valueOf(ex.getMessage());
@@ -105,6 +117,8 @@ public final class BackupFlow {
 			BackupArchive.Contents contents = c;
 			String error = err;
 			App.get().getHandler().post(() -> {
+				// Cancelled: another one may be on its way by now.
+				if (!opening.end()) return;
 				busy = false;
 				if (error != null) {
 					TopToast.show(R.drawable.set_restore, R.string.restore_failed, error);
@@ -132,7 +146,7 @@ public final class BackupFlow {
 						Formatter.formatShortFileSize(app, free)));
 			}
 			boolean restart;
-			try (InputStream in = open(app, uri)) {
+			try (InputStream in = open(app, uri, job.signal)) {
 				restart = BackupArchive.stage(app, in, contents, parts, job);
 			}
 			DiagnosticLog.log(LogCat.BACKUP, "restore read", "parts=" + BackupArchive.names(parts), "restart=" + restart);
@@ -151,10 +165,81 @@ public final class BackupFlow {
 		}, R.string.restore_cancelled, R.string.restore_failed);
 	}
 
-	private static InputStream open(Context ctx, Uri uri) throws IOException {
-		InputStream in = ctx.getContentResolver().openInputStream(uri);
+	/** Google Drive downloads the whole file before it hands it over, so this may take minutes: {@code signal} ends it. */
+	private static InputStream open(Context ctx, Uri uri, CancellationSignal signal) throws IOException {
+		InputStream in;
+		if ("content".equals(uri.getScheme())) {
+			AssetFileDescriptor fd = ctx.getContentResolver().openAssetFileDescriptor(uri, "r", signal);
+			in = (fd == null) ? null : fd.createInputStream();
+		} else {
+			in = ctx.getContentResolver().openInputStream(uri);
+		}
 		if (in == null) throw new IOException("Can't open " + uri);
 		return in;
+	}
+
+	/** 0 if the storage does not say. */
+	private static long size(Context ctx, Uri uri) {
+		try (Cursor c = ctx.getContentResolver().query(uri, new String[]{OpenableColumns.SIZE}, null, null, null)) {
+			return ((c != null) && c.moveToFirst() && !c.isNull(0)) ? c.getLong(0) : 0;
+		} catch (RuntimeException ex) {
+			return 0;
+		}
+	}
+
+	/** The card shown while a backup is opened, unless that is done at once. */
+	private static final class Opening {
+		final CancellationSignal signal = new CancellationSignal();
+		volatile long size;
+		private final MainActivityDelegate a;
+		private final Runnable show = this::show;
+		@Nullable
+		private ModalProgressPopup popup;
+		private boolean over;
+
+		Opening(MainActivityDelegate a) {
+			this.a = a;
+			App.get().getHandler().postDelayed(show, 250);
+		}
+
+		void size(long size) {
+			this.size = size;
+			App.get().getHandler().post(this::text);
+		}
+
+		private void show() {
+			popup = ModalProgressPopup.show(a, R.drawable.set_restore, a.getContext().getString(R.string.restore_card_title), this::cancel);
+			View body = a.getBody();
+			if (body != null) body.setKeepScreenOn(true);
+			text();
+		}
+
+		private void text() {
+			if (popup == null) return;
+			Context ctx = App.get();
+			popup.setProgress((size > 0) ? ctx.getString(R.string.restore_fetching, Formatter.formatShortFileSize(ctx, size)) :
+					ctx.getString(R.string.restore_fetching_unknown), 0, 0);
+		}
+
+		private void cancel() {
+			if (!end()) return;
+			busy = false;
+			DiagnosticLog.log(LogCat.BACKUP, "cancelled while opening");
+			new Thread(signal::cancel, "backup-cancel").start();
+		}
+
+		/** Main thread. False if it was over already. */
+		boolean end() {
+			if (over) return false;
+			over = true;
+			App.get().getHandler().removeCallbacks(show);
+			if (popup != null) {
+				popup.dismiss();
+				View body = a.getBody();
+				if (body != null) body.setKeepScreenOn(false);
+			}
+			return true;
+		}
 	}
 
 	private interface Work {
@@ -169,10 +254,15 @@ public final class BackupFlow {
 		@Nullable
 		private final View body;
 		private volatile boolean cancelled;
+		/** Ends the opening of a file that a cloud storage still downloads. */
+		final CancellationSignal signal = new CancellationSignal();
 		private long told;
 
 		Job(MainActivityDelegate a, @DrawableRes int icon, @StringRes int title) {
-			popup = ModalProgressPopup.show(a, icon, a.getContext().getString(title), () -> cancelled = true);
+			popup = ModalProgressPopup.show(a, icon, a.getContext().getString(title), () -> {
+				cancelled = true;
+				new Thread(signal::cancel, "backup-cancel").start();
+			});
 			body = a.getBody();
 			if (popup != null) popup.setProgress(App.get().getString(R.string.backup_keep_open_short), 0, 0);
 		}
@@ -185,6 +275,9 @@ public final class BackupFlow {
 				try {
 					end = w.run();
 				} catch (BackupArchive.Cancelled ex) {
+					DiagnosticLog.log(LogCat.BACKUP, "cancelled");
+					end = () -> result(App.get().getString(cancelledMsg), false);
+				} catch (android.os.OperationCanceledException ex) {
 					DiagnosticLog.log(LogCat.BACKUP, "cancelled");
 					end = () -> result(App.get().getString(cancelledMsg), false);
 				} catch (Throwable ex) {

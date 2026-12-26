@@ -86,6 +86,8 @@ public class MainActivity extends SplitCompatActivityBase
 	private static final String FRAGMENTS_STATE_KEY = "android:support:fragments";
 	private static MainActivity activeInstance;
 	private int nightMode;
+	/** All that are there: the last one to finish lets go of the service. */
+	private static final java.util.Set<MainActivity> all = new java.util.HashSet<>();
 
 	@Nullable
 	public static MainActivity getActiveInstance() {
@@ -114,9 +116,12 @@ public class MainActivity extends SplitCompatActivityBase
 
 	@Override
 	public void finish() {
-		FermataMediaServiceConnection s = service;
-		service = null;
-		if (s != null) s.disconnect();
+		all.remove(this);
+		if (all.isEmpty()) {
+			FermataMediaServiceConnection s = service;
+			service = null;
+			if (s != null) s.disconnect();
+		}
 		super.finish();
 	}
 
@@ -149,6 +154,10 @@ public class MainActivity extends SplitCompatActivityBase
 		if ((savedInstanceState != null) && ((s == null) || !s.isConnected())) {
 			dropFragmentState(savedInstanceState);
 		}
+		all.add(this);
+		if (all.size() > 1) {
+			DiagnosticLog.log(LogCat.STATE, "one more screen of the app", "count=" + all.size(), "firstOfItsTask=" + isTaskRoot());
+		}
 		super.onCreate(savedInstanceState);
 	}
 
@@ -161,6 +170,7 @@ public class MainActivity extends SplitCompatActivityBase
 	@Override
 	protected void onDestroy() {
 		AddonManager.get().removeBroadcastListener(this);
+		all.remove(this);
 		super.onDestroy();
 	}
 
