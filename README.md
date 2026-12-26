@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/banner.webp" alt="zrAuto: play YouTube in your car, and your own music too. Three screens: a phone with Home half finished and half being arranged, a tablet, and a car display, each with its own layout and colours">
+  <img src="docs/banner.webp" alt="zrAuto: play YouTube your way, and your own music too. Three screens: a phone with Home half finished and half being arranged, a tablet, and a car display, each with its own layout and colours">
 </p>
 
-zrAuto plays YouTube in your car, through Android Auto, and your own music and videos right next to it. It works just as well on the phone or tablet you carry anyway, and you decide what every screen looks like.
+zrAuto plays YouTube, with your own music and videos right next to it. Use it on your phone, your tablet or the car screen through Android Auto, and decide what each of them looks like.
 
 It's free, has no ads, and won't ask you for money.
 
