@@ -31,10 +31,19 @@ import me.aap.fermata.ui.activity.MainActivityPrefs;
  */
 public final class AutoLook {
 	private static final String FRAME_TAG = "zrauto_frame";
-	/** The rounded corner of the whole window, dp. */
-	static final int WINDOW_RADIUS_DP = 26;
-	/** The largest corner of a floating bar, dp (the nav bar's ends are fully round below this). */
-	public static final int PILL_RADIUS_DP = 40;
+	/**
+	 * The corner Android Auto itself gives the app's window next to its own bar, dp, measured from a photo of the car's screen: the
+	 * rim light follows it.
+	 */
+	static final int WINDOW_RADIUS_DP = 24;
+	/**
+	 * The corner the window is cut to here, dp, for where Android Auto does not round it. Always less than Android Auto's: the
+	 * window is opaque black behind the cut, and with a larger corner (it was 26) that black showed between the two as a dark
+	 * line round the corner.
+	 */
+	static final int CLIP_RADIUS_DP = 20;
+	/** The largest corner of a bar that lies flat (tool bar, control panel), dp. */
+	private static final int PILL_RADIUS_DP = 40;
 
 	private AutoLook() {
 	}
@@ -70,7 +79,7 @@ public final class AutoLook {
 				g.addView(f, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
 						ViewGroup.LayoutParams.MATCH_PARENT));
 			}
-			float radius = toPx(g.getContext(), WINDOW_RADIUS_DP);
+			float radius = toPx(g.getContext(), CLIP_RADIUS_DP);
 			g.setOutlineProvider(new ViewOutlineProvider() {
 				@Override
 				public void getOutline(View view, Outline outline) {
@@ -86,11 +95,22 @@ public final class AutoLook {
 		// The bars take their look from the same switch.
 		View fb = a.findViewById(me.aap.fermata.R.id.floating_bars);
 		if (fb != null) fb.invalidate();
+		if (a.getNavBar() != null) a.getNavBar().invalidate();
 		View tb = a.getToolBar();
 		if (tb != null) {
 			tb.invalidateOutline();
 			tb.invalidate();
 		}
+	}
+
+	/**
+	 * The corner of a floating bar with the bounds {@code r}, whatever paints it (this look or the glass one): a side nav bar has
+	 * fully round ends, as Android Auto's own bar has. {@code usual} is the largest corner without the look.
+	 */
+	public static float barRadius(@NonNull View v, @NonNull RectF r, float usual) {
+		float round = Math.min(r.width(), r.height()) / 2f;
+		if (!on(v)) return Math.min(usual, round);
+		return (r.height() > r.width()) ? round : Math.min(toPx(v.getContext(), PILL_RADIUS_DP), round);
 	}
 
 	/**

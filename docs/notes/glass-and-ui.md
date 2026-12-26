@@ -201,10 +201,15 @@ Moved verbatim out of CLAUDE.md so it is only read when a task touches this area
 - **Switch**: Settings > Layout > Car screen > "Material 3 Expressive" (`AA_GOOGLE_STYLE`, on by default, car screen only; `AutoLook.on(..)` is false
   on the phone whatever the pref says). `ui/view/AutoLook` holds everything: `sync(delegate)` (from `MainActivityDelegate#init` and the pref
   listener) adds/removes the `Frame` view (the rim light round the window, elevation 20dp, takes no touches) and turns the rounded clip of
-  `main_activity` (`WINDOW_RADIUS_DP`, an outline provider with `clipToOutline`) on or off.
+  `main_activity` (`CLIP_RADIUS_DP`, an outline provider with `clipToOutline`) on or off.
 - **Bars**: `FloatingBarsView#drawPill` (nav bar, control panel) and `ToolBarPill` (tool bar) call `AutoLook.paintPill`: a dark panel with a slight lift at
-  the top, a faint bloom and a hairline edge lit diagonally (bright top left and bottom right), corners up to `PILL_RADIUS_DP`, no drop shadow. The glass
-  UI style wins when it is on the bars. **Never run on a car**, so the colours (`AutoLook#rim`) are first guesses from a photo of the new Android Auto screen.
+  the top, a faint bloom and a hairline edge lit diagonally (bright top left and bottom right), no drop shadow. The glass
+  UI style wins when it is on the bars, for the paint but not for the shape: `AutoLook#barRadius` gives the corner either way. A side nav bar has fully
+  round ends, as Android Auto's own bar has, and so has its selected tab (`FermataNavBarView`); a flat bar stops at `PILL_RADIUS_DP`.
+- **The window's corner**: Android Auto rounds our window itself where it meets its bar, about 23dp in a photo of the user's car. The window is opaque
+  black behind our own cut, so **our cut must be the smaller one** (`CLIP_RADIUS_DP`, 20): at 26 a thin black line showed round the corner between the
+  two. The rim light runs at `WINDOW_RADIUS_DP` (24). The same black is why the window is not inset from the screen's edges (tried, taken back).
+- The colours (`AutoLook#rim`) are guesses from a photo of the new Android Auto screen.
 
 ## Settings descriptions: one short line
 

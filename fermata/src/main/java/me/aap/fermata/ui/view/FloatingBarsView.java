@@ -293,8 +293,7 @@ public class FloatingBarsView extends View implements ViewTreeObserver.OnPreDraw
 			return;
 		}
 		boolean auto = !Glass.onBars() && AutoLook.on(this);
-		float radius = Math.min(auto ? toPx(getContext(), AutoLook.PILL_RADIUS_DP) : maxRadius,
-				Math.min(r.width(), r.height()) / 2f);
+		float radius = AutoLook.barRadius(this, r, maxRadius);
 		if (auto) {
 			// Android Auto look: a dark panel with a lit edge, no drop shadow.
 			AutoLook.paintPill(canvas, r, radius, pillColor, alpha,
