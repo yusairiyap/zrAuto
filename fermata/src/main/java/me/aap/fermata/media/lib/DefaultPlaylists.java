@@ -104,7 +104,7 @@ class DefaultPlaylists extends ItemContainer<Playlist> implements Playlists, Pla
 	}
 
 	/**
-	 * The pinned playlists first (the newest pin on top), then the rest in the saved order {@code order} (the numeric ids). Stable, so
+	 * The pinned playlists first (the newest pin on top, or as the user arranged them), then the rest in the saved order {@code order} (the numeric ids). Stable, so
 	 * with nothing pinned the list is untouched.
 	 */
 	private static void pinFirst(List<? extends Item> l, int[] order) {
@@ -210,6 +210,9 @@ class DefaultPlaylists extends ItemContainer<Playlist> implements Playlists, Pla
 
 	@Override
 	protected void saveChildren(List<Playlist> children) {
+		// The pinned ones are listed in the order of the pins, so a pinned one that was moved needs that order changed too.
+		me.aap.fermata.ui.home.HomePins.reorder(me.aap.fermata.FermataApplication.get().getPreferenceStore(),
+				CollectionUtils.map(children, Playlist::getId));
 		setPlaylistIdsPref(CollectionUtils.map(children, (i, t, a) -> a[i] = ((DefaultPlaylist) t).getPlaylistId(), int[]::new));
 	}
 

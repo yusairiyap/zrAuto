@@ -741,9 +741,13 @@ public abstract class MediaLibFragment extends MainActivityFragment implements M
 			multiDrag = false;
 			MediaItemWrapper dragged = (vh instanceof MediaItemViewHolder h) ? h.getItemWrapper() : null;
 			if ((dragged == null) || !dragged.isSelected() || !getListView().isSelectionActive() ||
-					!isReorderable() || (getSelectedItems().size() < 2)) {
+					!isReorderable()) {
 				return;
 			}
+			// Not getSelectedItems(): that is songs only, and playlists are dragged together too.
+			int selected = 0;
+			for (MediaItemWrapper w : getList()) if (w.isSelected()) selected++;
+			if (selected < 2) return;
 			multiDrag = true;
 			// The others fade while dragging: they'll be gathered around the dragged one on drop.
 			for (MediaItemWrapper w : getList()) {

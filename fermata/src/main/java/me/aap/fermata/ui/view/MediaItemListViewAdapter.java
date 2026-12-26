@@ -26,6 +26,8 @@ import me.aap.fermata.media.lib.MediaLib.BrowsableItem;
 import me.aap.fermata.media.lib.MediaLib.Item;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
+import me.aap.fermata.util.DiagnosticLog;
+import me.aap.fermata.util.LogCat;
 import me.aap.utils.app.App;
 import me.aap.utils.async.Async;
 import me.aap.utils.async.FutureSupplier;
@@ -53,7 +55,13 @@ public class MediaItemListViewAdapter extends MovableRecyclerViewAdapter<MediaIt
 	@Nullable
 	private MediaItemViewHolder menuAfterDrag;
 	private boolean movedDuringDrag;
-	private boolean dragStarted;
+	/** The item being dragged right now, whoever started it (us, or ItemTouchHelper's own long press). */
+	@Nullable
+	private RecyclerView.ViewHolder dragged;
+	/** For the Diagnostic log: where the drag began, how many places it was moved to and how many it was refused. */
+	private int dragFrom;
+	private int dragMoves;
+	private int dragRefused;
 
 	public MediaItemListViewAdapter(MainActivityDelegate activity) {
 		this.activity = activity;
@@ -245,30 +253,46 @@ public class MediaItemListViewAdapter extends MovableRecyclerViewAdapter<MediaIt
 		}
 		menuAfterDrag = h;
 		movedDuringDrag = false;
-		dragStarted = false;
-		th.startDrag(h);
-		if (dragStarted) return true;
+		// ItemTouchHelper hears the same long press, usually just before the item does: the drag is on then, and
+		// startDrag() does nothing. Taking that for "could not start" opened the menu over the drag.
+		if (dragged != h) th.startDrag(h);
+		if (dragged == h) return true;
 		menuAfterDrag = null;
 		return false;
 	}
 
 	@Override
 	protected void onDragStarted(@NonNull RecyclerView.ViewHolder vh) {
-		if (vh == menuAfterDrag) dragStarted = true;
+		dragged = vh;
+		dragFrom = vh.getBindingAdapterPosition();
+		dragMoves = dragRefused = 0;
 	}
 
 	@Override
 	protected void onDragEnded(@NonNull RecyclerView.ViewHolder vh) {
 		MediaItemViewHolder h = menuAfterDrag;
 		menuAfterDrag = null;
+		if (dragged != null) {
+			DiagnosticLog.log(LogCat.UI, "list drag ended", "from=" + dragFrom, "to=" + vh.getBindingAdapterPosition(), "moves=" + dragMoves,
+					"refused=" + dragRefused, "items=" + list.size(), "card=" + vh.itemView.getWidth() + "x" + vh.itemView.getHeight(),
+					"list=" + listView.getWidth(), "layoutPending=" + listView.isLayoutRequested());
+		}
+		dragged = null;
 		if ((h == null) || (h != vh) || movedDuringDrag) return;
 		h.getItemView().showItemMenu();
+	}
+
+	/** The dragged item was over a place it can't go to: letting it go is not a long press any more. */
+	protected void moveRefused() {
+		dragRefused++;
+		movedDuringDrag = true;
 	}
 
 	@CallSuper
 	@Override
 	protected boolean onItemMove(int fromPosition, int toPosition) {
 		movedDuringDrag = true;
+		dragMoves++;
 		activity.getContextMenu().hide();
 		move(list, fromPosition, toPosition);
 		return true;

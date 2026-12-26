@@ -103,6 +103,13 @@ public abstract class BrowsableItemBase extends ItemBase implements BrowsableIte
 		return (c != null) ? c : load;
 	}
 
+	/** The children if they are made already; null otherwise, and nothing is started. */
+	@Nullable
+	protected List<Item> peekChildren() {
+		FutureSupplier<List<Item>> c = CHILDREN.get(this);
+		return ((c != null) && c.isDone()) ? c.peek() : null;
+	}
+
 	private boolean isDone(FutureSupplier<List<Item>> children) {
 		if (children == null) return false;
 		if (children.isDone()) {

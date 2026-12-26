@@ -201,13 +201,45 @@ Moved verbatim out of CLAUDE.md so it is only read when a task touches this area
 - **Switch**: Settings > Layout > Car screen > "Material 3 Expressive" (`AA_GOOGLE_STYLE`, on by default, car screen only; `AutoLook.on(..)` is false
   on the phone whatever the pref says). `ui/view/AutoLook` holds everything: `sync(delegate)` (from `MainActivityDelegate#init` and the pref
   listener) adds/removes the `Frame` view (the rim light round the window, elevation 20dp, takes no touches) and turns the rounded clip of
-  `main_activity` (`WINDOW_RADIUS_DP`, an outline provider with `clipToOutline`) on or off.
+  `main_activity` (`CLIP_RADIUS_DP`, an outline provider with `clipToOutline`) on or off.
 - **Bars**: `FloatingBarsView#drawPill` (nav bar, control panel) and `ToolBarPill` (tool bar) call `AutoLook.paintPill`: a dark panel with a slight lift at
-  the top, a faint bloom and a hairline edge lit diagonally (bright top left and bottom right), corners up to `PILL_RADIUS_DP`, no drop shadow. The glass
-  UI style wins when it is on the bars. **Never run on a car**, so the colours (`AutoLook#rim`) are first guesses from a photo of the new Android Auto screen.
+  the top, a faint bloom and a hairline edge lit diagonally (bright top left and bottom right), no drop shadow. The glass
+  UI style wins when it is on the bars, for the paint but not for the shape: `AutoLook#barRadius` gives the corner either way. A side nav bar has fully
+  round ends, as Android Auto's own bar has, and so has its selected tab (`FermataNavBarView`); a flat bar stops at `PILL_RADIUS_DP`.
+- **The window's corner**: Android Auto rounds our window itself where it meets its bar, about 23dp in a photo of the user's car. The window is opaque
+  black behind our own cut, so **our cut must be the smaller one** (`CLIP_RADIUS_DP`, 20): at 26 a thin black line showed round the corner between the
+  two. The rim light runs at `WINDOW_RADIUS_DP` (24). The same black is why the window is not inset from the screen's edges (tried, taken back).
+- The colours (`AutoLook#rim`) are guesses from a photo of the new Android Auto screen.
 
 ## Settings descriptions: one short line
 
 A setting's description (`*_sub`, and the `*_hint` on top of a page) says what it does in one short, plain line, about 70 characters, two sentences at
 most. No how-it-works, no exceptions a user would never meet: those belong in these notes. What stays, whatever the length: that data is deleted, what is or
 isn't stored or shared, what else has to be on for it to work, and when to turn it off again.
+
+## Item menus: short, the rest in child menus (`MenuGroup`)
+
+- A menu keeps what is used often (play, queue, favorite, download, share, pin); the rest is in child menus: **Playlist** (add, move, remove), **YouTube**
+  (channel, alternatives, thumbnail), **Downloads**, **Edit** (rename, thumbnail, remove), **Sync**, **Options** (repeat, bookmark, video, subtitles, playback, engine),
+  **N selected** / **All songs** for bulk actions, and **More** in the main menu. The audio control panel's repeat/shuffle/speed/timer are under Playback, as the video one's.
+- `MenuGroup.add(b, id, icon, title, handler, g -> ...)` collects the entries first: none, no child menu; one, straight into the menu (so a video with only
+  "Download" has no Downloads menu). Add a new entry to a group rather than to the top. Views (`setView`, `inflate`) can't go in a group.
+- **Select** is in the menu of a song in a list and of a playlist in the Playlists tab: selecting starts with that one ticked (`PlaylistsFragment#addSelect`); not offered while selecting.
+- A child menu's title is a back row (`MenuStyle#styleBack`). A menu's close handler now also runs when it is closed from one of its child menus
+  (`OverlayMenuView#hide`): before, the card's outline stayed and a Home list was not drawn again.
+- Shorter labels were changed in `values/strings.xml` only; the ids and the translations are as they were. `playback_settings` keeps its long title: Settings finds
+  its pages by title, and "Playback" is a category there.
+
+## Dragging in the library lists (Playlists, Favorites, Folders)
+
+- `MovableRecyclerViewAdapter#getItemTouchCallback` has the drag fixes of the All in One and settings pages too (auto-scroll, `onMoved`), and swaps two items as soon as the
+  middle of the dragged one is over the other (the default wants it past the far edge, for which a grid has no room).
+  Never compare card sizes exactly: the columns of a grid differ by a pixel when the width does not divide evenly (it did on the test phone, not on a real one). Each drag
+  is logged (`UI list drag ended`: from, to, moves, refused, sizes, layoutPending).
+- **An item that follows the finger and always goes back, with `moves=0 refused=0`: a layout is always pending.** `ItemTouchHelper` skips every swap while the list's
+  `isLayoutRequested()`. Something asks for a layout after each layout: it was `ArtAccent` (the album art colour) giving the check boxes of Select a new tint list every
+  time, for which `MaterialCheckBox` makes its button anew. Anything run from a global layout listener must change a view only when the value really changes; the loop
+  also draws every frame for nothing. Tests with the default settings never saw it: turn the options on that the user has on.
+- `ItemTouchHelper` hears a long press **before** the item's own `onLongClick`, so `startDrag()` there is a no-op: `startDragOnLongPress` asks `dragged`, else the menu opens over the drag.
+- Pinned playlists stay on top; moving one among them rewrites the order of the pins (`HomePins#reorder`), and a move over the line is refused with a popup.
+- `tools/app-tests` has `ui/PlaylistDragTest` (a finger on the real screen, list and grid), `ui/PlaylistOrderTest` and `ui/MenusTest` (prints every menu); `ScreenTest` opens the real main screen on the JVM.

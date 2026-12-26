@@ -8,6 +8,7 @@ import android.content.SharedPreferences;
 
 import androidx.annotation.NonNull;
 
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 
@@ -99,7 +100,9 @@ class DefaultFavorites extends ItemContainer<PlayableItem> implements Favorites,
 	public boolean isFavoriteItem(PlayableItem i) {
 		String id = toChildItemId(i.getOrigId());
 		List<Item> list = getUnsortedChildren().peek();
-		return (list != null) && CollectionUtils.contains(list, c -> id.equals(c.getId()));
+		if (list != null) return CollectionUtils.contains(list, c -> id.equals(c.getId()));
+		// Still being made (right after the app starts): what is stored tells as well.
+		return Arrays.asList(getFavoritesPref()).contains(i.getOrigId());
 	}
 
 	@Override

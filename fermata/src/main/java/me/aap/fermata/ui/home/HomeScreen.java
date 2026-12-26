@@ -96,7 +96,7 @@ public final class HomeScreen implements HomeHost, HomeGridLayout.Listener, Pref
 	private boolean quiet;
 	private static final long QUIET_MS = 500;
 	/** After the page faded in, how long before the widgets read their lists (the start's last layout and binds). */
-	private static final long SETTLE_MS = 400;
+	private static final long SETTLE_MS = 150;
 	/** Between two waiting widgets reading their lists, so their rows and pictures don't all land in one frame. */
 	private static final long SETTLE_STEP_MS = 70;
 	/** Process-wide: once the app has started, it stays started (Home made again later reads at once). */
@@ -450,27 +450,44 @@ public final class HomeScreen implements HomeHost, HomeGridLayout.Listener, Pref
 		settling = true;
 		App.get().getHandler().postDelayed(() -> android.os.Looper.myQueue().addIdleHandler(() -> {
 			settled = true;
-			DiagnosticLog.log(LogCat.STATE, "home settled", "waiting=" + afterSettle.size());
+			DiagnosticLog.log(LogCat.STATE, "home settled", "waiting=" + afterSettle.size(), "sinceStartMs=" + sinceStart());
+			nextSettledAt = android.os.SystemClock.uptimeMillis();
+			settledLate = 0;
 			runNextSettled();
 			return false;
 		}), ms);
 	}
 
+	/** When the next waiting widget was to read, and how late one of them came at worst: the main thread was busy for that long. */
+	private static long nextSettledAt;
+	private static long settledLate;
+
+	private static long sinceStart() {
+		return android.os.SystemClock.uptimeMillis() - android.os.Process.getStartUptimeMillis();
+	}
+
+	private static void postNextSettled() {
+		nextSettledAt = android.os.SystemClock.uptimeMillis() + SETTLE_STEP_MS;
+		App.get().getHandler().postDelayed(HomeScreen::runNextSettled, SETTLE_STEP_MS);
+	}
+
 	private static void runNextSettled() {
+		settledLate = Math.max(settledLate, android.os.SystemClock.uptimeMillis() - nextSettledAt);
 		// A finger on the screen (a stack being swiped, a fling): the next read waits until it is off.
 		if (me.aap.fermata.util.TouchState.isBusy() && !afterSettle.isEmpty()) {
-			App.get().getHandler().postDelayed(HomeScreen::runNextSettled, SETTLE_STEP_MS);
+			postNextSettled();
 			return;
 		}
 		Runnable r = afterSettle.poll();
 		if (r == null) {
 			settling = false;
+			DiagnosticLog.log(LogCat.STATE, "home lists asked for", "sinceStartMs=" + sinceStart(), "mainLateMax=" + settledLate + "ms");
 			return;
 		}
 		try {
 			r.run();
 		} finally {
-			App.get().getHandler().postDelayed(HomeScreen::runNextSettled, SETTLE_STEP_MS);
+			postNextSettled();
 		}
 	}
 

@@ -700,6 +700,7 @@ abstract class LibraryWidget extends HomeWidgetView {
 		removeCallbacks(readAgain);
 		removeCallbacks(refreshBadges);
 		removeCallbacks(revealStep);
+		removeCallbacks(placeholders);
 		me.aap.fermata.ui.view.ArtAccent.removeListener(artRows);
 		if (watchesPlaying()) act().getMediaServiceBinder().removeBroadcastListener(playingListener);
 	}
@@ -733,6 +734,12 @@ abstract class LibraryWidget extends HomeWidgetView {
 		drillSource = source;
 		carReselect = carFocused == this;
 		backChip.setText(title);
+		// Both out of sight until the rows are there (see showRowsAgain): with fades of their own the chip came long after the rows.
+		boolean fade = host.animate() && built && isShown();
+		listView.animate().cancel();
+		listView.setAlpha(fade ? 0f : 1f);
+		backChip.animate().cancel();
+		backChip.setAlpha(fade ? 0f : 1f);
 		showBack(true);
 		reset();
 	}
@@ -760,7 +767,7 @@ abstract class LibraryWidget extends HomeWidgetView {
 			// slide the list while it fades back in.
 			render();
 			// Something opened again meanwhile (a card made again reopening its playlist): its chip stays.
-			showBack(drillSource != null, false);
+			showBack(drillSource != null);
 			if (!loading) showRowsAgain();
 		}).start();
 		refresh(true);
@@ -775,21 +782,20 @@ abstract class LibraryWidget extends HomeWidgetView {
 		return drillSource != null;
 	}
 
+	/** The list and the back chip over it come in together: one fade, whatever was opened or gone back to. */
 	private void showRowsAgain() {
 		listView.animate().cancel();
 		listView.animate().alpha(1f).setDuration(160).start();
+		showChip();
+	}
+
+	private void showChip() {
+		if (backChip.getAlpha() >= 1f) return;
+		backChip.animate().cancel();
+		backChip.animate().alpha(1f).setDuration(160).start();
 	}
 
 	private void showBack(boolean on) {
-		showBack(on, true);
-	}
-
-	private void showBack(boolean on, boolean animate) {
-		if (animate && host.animate() && isShown()) {
-			android.transition.AutoTransition t = new android.transition.AutoTransition();
-			t.setDuration(240);
-			android.transition.TransitionManager.beginDelayedTransition(column, t);
-		}
 		backChip.setVisibility(on ? VISIBLE : GONE);
 	}
 
@@ -800,9 +806,14 @@ abstract class LibraryWidget extends HomeWidgetView {
 		focusRow = -1;
 		lastFocusKey = null;
 		shownSignature = "";
+		placeholdersFrom = SystemClock.uptimeMillis() + PLACEHOLDER_WAIT_MS;
 		updateCapacity();
 		refresh(true);
 		render();
+	}
+
+	/** While the start is still going: makes, on a worker, what {@link #fetch} will ask for, so the rows are there once it is over. */
+	protected void prepare(MainActivityDelegate a) {
 	}
 
 	/** A read held back until the app's start is over (see HomeHost#isSettled); placeholders show meanwhile. */
@@ -814,6 +825,7 @@ abstract class LibraryWidget extends HomeWidgetView {
 			awaitingStart = true;
 			loading = true;
 			if (built) updateBusy();
+			prepare(act());
 			host.whenSettled(() -> {
 				awaitingStart = false;
 				loading = false;
@@ -846,9 +858,25 @@ abstract class LibraryWidget extends HomeWidgetView {
 		});
 	}
 
+	/**
+	 * When something is opened in the card its rows are mostly there within this time: placeholders fading in for only a moment,
+	 * and then the rows fading in over them, looked like two fades.
+	 */
+	private static final long PLACEHOLDER_WAIT_MS = 350;
+	private long placeholdersFrom;
+	private final Runnable placeholders = () -> {
+		if (built) updateBusy();
+	};
+
 	/** Placeholder rows (a spinner in a strip) show while there is nothing to show yet. */
 	private void updateBusy() {
 		boolean on = loading && rows.isEmpty();
+		removeCallbacks(placeholders);
+		long wait = placeholdersFrom - SystemClock.uptimeMillis();
+		if (on && (wait > 0)) {
+			postDelayed(placeholders, wait);
+			on = false;
+		}
 		boolean rowsWait = on && !isCompact();
 		if ((skeleton.getVisibility() == VISIBLE) != rowsWait) {
 			skeleton.setVisibility(rowsWait ? VISIBLE : GONE);
@@ -856,6 +884,7 @@ abstract class LibraryWidget extends HomeWidgetView {
 				skeleton.setAlpha(0f);
 				skeleton.animate().alpha(1f).setDuration(200).start();
 			}
+			if (rowsWait) showChip();
 		}
 		boolean spin = on && isCompact();
 		if ((busy.getVisibility() == VISIBLE) != spin) busy.setVisibility(spin ? VISIBLE : GONE);

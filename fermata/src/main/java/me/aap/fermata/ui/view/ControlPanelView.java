@@ -1814,11 +1814,11 @@ public class ControlPanelView extends ConstraintLayout
 			boolean stream = (pi.isStream());
 
 			if (!pi.isVideo()) {
-				// Plain audio playback keeps the original flat menu -- the category grouping below is
-				// specifically for the fullscreen video control panel (Audio/Video/Playback all assume
-				// a video is playing), and Settings/Exit are video-only entries to begin with.
+				// Of the video menu's categories below only Playback: Audio and Video assume a video is
+				// playing, and Settings/Exit are video-only entries to begin with.
+				b.addItem(R.id.category_playback, R.drawable.playback_settings, R.string.playback)
+						.setSubmenu(s -> buildPlaybackItems(a, s, eng, pi, p, stream));
 				eng.contributeToMenu(b);
-				buildPlaybackItems(a, b, eng, pi, p, stream);
 				if ((eng.supportsAudioEffects() || eng.supportsSoundStage())) {
 					b.addItem(R.id.audio_effects_fragment, R.drawable.equalizer, R.string.audio_effects);
 				}

@@ -7,8 +7,6 @@ import static java.util.Collections.emptyMap;
 import static me.aap.fermata.media.pref.MediaPrefs.MEDIA_SCANNER_DEFAULT;
 import static me.aap.fermata.media.pref.MediaPrefs.MEDIA_SCANNER_SYSTEM;
 import static me.aap.fermata.media.pref.MediaPrefs.MEDIA_SCANNER_VLC;
-import static me.aap.utils.async.Completed.completedEmptyList;
-import static me.aap.utils.async.Completed.completedVoid;
 import static me.aap.utils.security.SecurityUtils.SHA1_DIGEST_LEN;
 
 import android.content.ContentResolver;
@@ -96,18 +94,29 @@ public class MetadataRetriever implements Closeable {
 
 	private final MediaEngineManager mgr;
 	private final BitmapCache bitmapCache;
+	/** See {@link #db()}. */
 	@Nullable
-	private final SQLiteDatabase db;
+	private SQLiteDatabase db;
+	private boolean dbOpened;
 	private final PromiseQueue queue = new PromiseQueue(App.get().getExecutor());
 
 	public MetadataRetriever(MediaEngineManager mgr) {
 		this.mgr = mgr;
 		bitmapCache = FermataApplication.get().getBitmapCache();
+		// Made as the media service is created, on the main thread, with the first screen waiting for it: the file is opened
+		// behind, ahead of the first query in the same queue.
+		queue.enqueue(this::db);
+	}
+
+	/** The database, opened by the first use (on the queue's thread, never on the main one); null if it cannot be. */
+	@Nullable
+	private synchronized SQLiteDatabase db() {
+		if (dbOpened) return db;
+		dbOpened = true;
 		Context ctx = mgr.lib.getContext();
 		File cache = ctx.getExternalCacheDir();
 		if (cache == null) cache = ctx.getCacheDir();
 		File dbFile = new File(cache, "metadata.db");
-		SQLiteDatabase db = null;
 
 		try {
 			db = SQLiteDatabase.openOrCreateDatabase(dbFile, null);
@@ -121,8 +130,13 @@ public class MetadataRetriever implements Closeable {
 			}
 		}
 
-		this.db = db;
-		createTable();
+		try {
+			createTable(db);
+		} catch (Exception ex) {
+			Log.e(ex, "Failed to create the metadata table");
+		}
+
+		return db;
 	}
 
 	public BitmapCache getBitmapCache() {
@@ -130,7 +144,9 @@ public class MetadataRetriever implements Closeable {
 	}
 
 	@Override
-	public void close() {
+	public synchronized void close() {
+		// Not opened after this either.
+		dbOpened = true;
 		if (db != null) db.close();
 	}
 
@@ -350,9 +366,10 @@ public class MetadataRetriever implements Closeable {
 
 	public FutureSupplier<Map<String, MetadataBuilder>> queryMetadata(String idPattern,
 																																		BrowsableItem br) {
-		if (db == null) return queue.enqueue(() -> queryMediaStore(br));
 		return queue.enqueue(() -> {
-			Map<String, MetadataBuilder> m = query(idPattern);
+			SQLiteDatabase db = db();
+			if (db == null) return queryMediaStore(br);
+			Map<String, MetadataBuilder> m = query(db, idPattern);
 			return m.isEmpty() ? queryMediaStore(br) : m;
 		});
 	}
@@ -362,7 +379,9 @@ public class MetadataRetriever implements Closeable {
 	}
 
 	public FutureSupplier<List<String>> queryIds(String pattern, int max) {
-		return (db != null) ? queue.enqueue(() -> {
+		return queue.enqueue(() -> {
+			SQLiteDatabase db = db();
+			if (db == null) return emptyList();
 			List<String> ids = new ArrayList<>(max);
 			try (Cursor c = db.query(TABLE, new String[]{COL_ID},
 					COL_TITLE + " = ? OR " + COL_ARTIST + " = ? OR " + COL_ALBUM + " = ? LIMIT " + max,
@@ -387,17 +406,17 @@ public class MetadataRetriever implements Closeable {
 				while (c.moveToNext()) ids.add(c.getString(0));
 			}
 			return ids.isEmpty() ? emptyList() : ids;
-		}) : completedEmptyList();
+		});
 	}
 
 	public FutureSupplier<Void> clearMetadata(String idPattern) {
-		return (db != null) ? queue.enqueue(() -> clear(idPattern)) : completedVoid();
+		return queue.enqueue(() -> clear(idPattern));
 	}
 
 	public void updateDuration(PlayableItem item, long duration) {
-		if (db == null) return;
-
 		queue.enqueue(() -> {
+			SQLiteDatabase db = db();
+			if (db == null) return null;
 			ContentValues values = new ContentValues(1);
 			values.put(COL_DURATION, duration);
 			db.update(TABLE, values, COL_ID + " = ?", new String[]{item.getId()});
@@ -405,9 +424,7 @@ public class MetadataRetriever implements Closeable {
 		});
 	}
 
-	private Map<String, MetadataBuilder> query(String idPattern) {
-		assert db != null;
-
+	private Map<String, MetadataBuilder> query(SQLiteDatabase db, String idPattern) {
 		try (SharedTextBuilder tb = SharedTextBuilder.get().append(idPattern).append("%/%");
 				 Cursor c = db.query(TABLE, QUERY_COLUMNS, COL_ID_PATTERN,
 						 new String[]{idPattern, tb.toString()}, null, null, null)) {
@@ -431,9 +448,10 @@ public class MetadataRetriever implements Closeable {
 	}
 
 	private Void clear(String idPattern) {
+		SQLiteDatabase db = db();
+		if (db == null) return null;
 		try {
 			String not = SharedTextBuilder.get().append(idPattern).append("%/%").releaseString();
-			assert db != null;
 			db.delete(TABLE, COL_ID_PATTERN, new String[]{idPattern, not});
 		} catch (Throwable ex) {
 			Log.d(ex, "Failed to clear media metadata");
@@ -442,6 +460,7 @@ public class MetadataRetriever implements Closeable {
 	}
 
 	private MetadataBuilder queryMetadata(PlayableItem item) {
+		SQLiteDatabase db = db();
 		if (db == null) return null;
 
 		try (Cursor c = db.query(TABLE, QUERY_COLUMNS, COL_ID + " = ?", new String[]{item.getOrigId()},
@@ -487,6 +506,7 @@ public class MetadataRetriever implements Closeable {
 	}
 
 	private void insertMetadata(MetaBuilder meta, String id) {
+		SQLiteDatabase db = db();
 		if ((db == null) || !meta.durationSet) return;
 		Bitmap bm = meta.image;
 
@@ -516,7 +536,7 @@ public class MetadataRetriever implements Closeable {
 		meta.insert(db);
 	}
 
-	private void createTable() {
+	private static void createTable(@Nullable SQLiteDatabase db) {
 		if (db == null) return;
 
 		PreferenceStore ps = FermataApplication.get().getPreferenceStore();
@@ -524,7 +544,8 @@ public class MetadataRetriever implements Closeable {
 
 		if (ps.getIntPref(version) < 70) {
 			db.execSQL("DROP TABLE IF EXISTS " + TABLE);
-			ps.applyIntPref(version, BuildConfig.VERSION_CODE);
+			// The preference's listeners are the UI's: told on the main thread.
+			App.get().run(() -> ps.applyIntPref(version, BuildConfig.VERSION_CODE));
 		}
 
 		db.execSQL(

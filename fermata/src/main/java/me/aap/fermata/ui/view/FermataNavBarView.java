@@ -122,7 +122,9 @@ public class FermataNavBarView extends NavBarView implements GestureListener {
 			}
 
 			if (!indicator.isEmpty()) {
-				canvas.drawRoundRect(indicator, indicatorRadius, indicatorRadius, indicatorPaint);
+				// Round ends in a bar with round ends (see AutoLook#barRadius), so the space between the two is even.
+				float r = AutoLook.on(this) ? Math.min(indicator.width(), indicator.height()) / 2f : indicatorRadius;
+				canvas.drawRoundRect(indicator, r, r, indicatorPaint);
 			}
 		}
 

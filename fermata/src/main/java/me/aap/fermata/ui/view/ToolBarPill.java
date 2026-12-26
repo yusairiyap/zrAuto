@@ -46,8 +46,7 @@ public final class ToolBarPill {
 					return;
 				}
 				outline.setRoundRect(Math.round(r.left), Math.round(r.top), Math.round(r.right),
-						Math.round(r.bottom), radius(r, AutoLook.on(view) ?
-							toPx(view.getContext(), AutoLook.PILL_RADIUS_DP) : maxRadius));
+						Math.round(r.bottom), AutoLook.barRadius(view, r, maxRadius));
 				// A soft shadow, like the one FloatingBarsView paints under the nav bar's pill -- none
 				// under a see-through pill (see setTranslucent()), where it would show as a smudge.
 				boolean clear = Glass.onBars() || AutoLook.on(view) ||
@@ -103,10 +102,6 @@ public final class ToolBarPill {
 		else out.set(l, top, r, bottom);
 	}
 
-	static float radius(RectF r, float maxRadius) {
-		return Math.min(maxRadius, Math.min(r.width(), r.height()) / 2f);
-	}
-
 	private static final class PillDrawable extends Drawable {
 		private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 		private final RectF rect = new RectF();
@@ -140,7 +135,7 @@ public final class ToolBarPill {
 				return;
 			}
 			boolean auto = !Glass.onBars() && AutoLook.on(view);
-			float radius = radius(rect, auto ? toPx(view.getContext(), AutoLook.PILL_RADIUS_DP) : maxRadius);
+			float radius = AutoLook.barRadius(view, rect, maxRadius);
 			if (auto) {
 				AutoLook.paintPill(canvas, rect, radius, color, alpha / 255f,
 						view.getResources().getDisplayMetrics().density, paint);

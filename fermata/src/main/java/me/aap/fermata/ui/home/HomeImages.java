@@ -75,12 +75,20 @@ public final class HomeImages {
 		FutureSupplier<Bitmap> f = a.getLib().getBitmap(uri, true, true).main().onCompletion((bm, err) -> {
 			if ((bm == null) || !uri.equals(v.getTag(R.id.home_image_key))) return;
 			v.setImageBitmap(bm);
-			if (late[0]) {
+			if (late[0] && !fadingIn(v)) {
 				v.setAlpha(0f);
 				v.animate().alpha(1f).setDuration(180).start();
 			}
 		});
 		if (!f.isDone()) late[0] = true;
+	}
+
+	/** What holds {@code v} (its list, the page) is coming in right now: the picture comes with it, not after it in a fade of its own. */
+	private static boolean fadingIn(View v) {
+		for (android.view.ViewParent p = v.getParent(); p instanceof View pv; p = pv.getParent()) {
+			if (pv.getAlpha() < 1f) return true;
+		}
+		return false;
 	}
 
 	/** Shows the item's own picture (its icon uri) in {@code v}. */

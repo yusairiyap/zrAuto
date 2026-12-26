@@ -699,6 +699,12 @@ public class MainActivityDelegate extends ActivityDelegate
 		super.setUncaughtExceptionHandler();
 	}
 
+	/** What {@link #uncaughtException} does once its screen is closed (the playback may go on): the same, without holding the screen. */
+	private static final Thread.UncaughtExceptionHandler NO_SCREEN = (t, err) -> {
+		DiagnosticLog.logCrash(t, err);
+		Log.e(err, "Uncaught exception in thread ", t);
+	};
+
 	@Override
 	public void uncaughtException(@NonNull Thread t, @NonNull Throwable err) {
 		// super.setUncaughtExceptionHandler() (above) installs this instance itself as the process's
@@ -794,6 +800,10 @@ public class MainActivityDelegate extends ActivityDelegate
 		} else if (phoneDelegate.get() == this) {
 			phoneDelegate = new WeakReference<>(null);
 		}
+		if (artGlide != null) me.aap.fermata.ui.view.ArtAccent.removeListener(artGlide);
+		if (artToolBar != null) me.aap.fermata.ui.view.ArtAccent.removeListener(artToolBar);
+		me.aap.fermata.ui.view.ArtAccent.release(this);
+		if (Thread.getDefaultUncaughtExceptionHandler() == this) Thread.setDefaultUncaughtExceptionHandler(NO_SCREEN);
 		me.aap.fermata.share.ShareManager.get().onUiDestroyed();
 		me.aap.fermata.ui.transition.TransitionController.unregister(this);
 		handler.close();
@@ -1308,16 +1318,9 @@ public class MainActivityDelegate extends ActivityDelegate
 		if ((nbc[0] >>> 24) != 0) {
 			tbv.setIconTint(ColorStateList.valueOf(me.aap.fermata.ui.view.ArtAccent.map(nbc[0])));
 			// Follows the album art's colour as it glides (a blue only, see ArtAccent).
-			Runnable[] self = new Runnable[1];
-			self[0] = () -> {
-				try {
-					tbv.setIconTint(ColorStateList.valueOf(me.aap.fermata.ui.view.ArtAccent.map(nbc[0])));
-				} catch (RuntimeException ex) {
-					// This activity is gone (a theme change made another one).
-					me.aap.fermata.ui.view.ArtAccent.removeListener(self[0]);
-				}
-			};
-			me.aap.fermata.ui.view.ArtAccent.addListener(self[0]);
+			if (artToolBar != null) me.aap.fermata.ui.view.ArtAccent.removeListener(artToolBar);
+			artToolBar = () -> tbv.setIconTint(ColorStateList.valueOf(me.aap.fermata.ui.view.ArtAccent.map(nbc[0])));
+			me.aap.fermata.ui.view.ArtAccent.addListener(artToolBar);
 		}
 		enableFloatingBars();
 	}
@@ -3047,19 +3050,13 @@ public class MainActivityDelegate extends ActivityDelegate
 		veilBars();
 		me.aap.fermata.ui.view.AutoLook.sync(this);
 		me.aap.fermata.ui.view.ArtAccent.init(this);
-		Runnable[] glide = new Runnable[1];
-		glide[0] = () -> {
-			try {
-				if (toolBar != null) toolBar.invalidate();
-				View d = getWindow().getDecorView();
-				d.invalidate();
-				scheduleArtRecolor(40);
-			} catch (RuntimeException ex) {
-				// This activity is gone (a theme change made another one): its listener goes with it.
-				me.aap.fermata.ui.view.ArtAccent.removeListener(glide[0]);
-			}
+		if (artGlide != null) me.aap.fermata.ui.view.ArtAccent.removeListener(artGlide);
+		artGlide = () -> {
+			if (toolBar != null) toolBar.invalidate();
+			getWindow().getDecorView().invalidate();
+			scheduleArtRecolor(40);
 		};
-		me.aap.fermata.ui.view.ArtAccent.addListener(glide[0]);
+		me.aap.fermata.ui.view.ArtAccent.addListener(artGlide);
 		// Views made later (a tab opened, a list scrolled) are looked at too while a cover colour is in use.
 		getWindow().getDecorView().getViewTreeObserver().addOnGlobalLayoutListener(() -> {
 			// Before the frame is drawn, so a view that has just come (a menu, a card, a row) never shows the theme's blue for a moment.
@@ -3067,6 +3064,11 @@ public class MainActivityDelegate extends ActivityDelegate
 		});
 	}
 
+	/** This screen's listeners of the album art's colour: taken out in {@link #onActivityDestroy}, or they keep the whole screen in memory. */
+	@Nullable
+	private Runnable artGlide;
+	@Nullable
+	private Runnable artToolBar;
 	private boolean artRecolorPending;
 
 	/** Recolours the blue text and icons of the whole window (see ArtAccent#recolor), at most once per {@code delayMs}. */

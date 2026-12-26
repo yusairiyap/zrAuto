@@ -1480,9 +1480,7 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 	}
 
 	@Override
-	public void contributeToNavBarMenu(OverlayMenu.Builder b) {
-		super.contributeToNavBarMenu(b);
-
+	protected void contributeLibrary(OverlayMenu.Builder b) {
 		MainActivityDelegate a = MainActivityDelegate.get(requireContext());
 		DefaultMediaLib lib = (DefaultMediaLib) a.getLib();
 		MediaLib.Favorites favorites = lib.getFavorites();
@@ -1498,6 +1496,10 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 				me.aap.fermata.R.string.playlists)
 				.setFutureSubmenu(sb -> playlistsMenu(sb, lib, current));
 
+	}
+
+	@Override
+	protected void contributeOptions(OverlayMenu.Builder b) {
 		// Signing in: in a window over the app (the account is the one this tab then uses), or in the tab itself.
 		boolean priv = me.aap.fermata.ui.activity.MainActivityPrefs.get().isPrivateModeEnabled();
 		b.addItem(me.aap.fermata.R.id.youtube_sign_in, me.aap.fermata.R.drawable.account,

@@ -42,6 +42,17 @@ public final class HomePins {
 		}
 	}
 
+	/** The pinned ones take the order they have in {@code order} (all the playlists, as the user has just arranged them). */
+	public static void reorder(PreferenceStore p, List<String> order) {
+		List<String> old = ids(p);
+		if (old.size() < 2) return;
+		List<String> l = new ArrayList<>(old.size());
+		for (String id : order) if (old.contains(id)) l.add(id);
+		// Pinned, but not in the list.
+		for (String id : old) if (!l.contains(id)) l.add(id);
+		if (!l.equals(old)) p.applyStringPref(MainActivityPrefs.PINNED_PLAYLISTS, String.join("\n", l));
+	}
+
 	/** Pins the playlist to the top, or lets it go back to its own place. */
 	public static void toggle(PreferenceStore p, String id) {
 		List<String> l = ids(p);

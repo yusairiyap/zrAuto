@@ -84,7 +84,19 @@ public final class ArtAccent {
 		refresh();
 	}
 
-	/** The switch changed: the colour is looked for (on) or the theme's own colours come back (off). */
+	/** {@code a} is closed: the other screen (the phone's or the car's) is followed, if there is one, and this one is let go of. */
+	public static void release(MainActivityDelegate a) {
+		if (owner != a) return;
+		try {
+			a.getMediaServiceBinder().removeBroadcastListener(playing);
+		} catch (RuntimeException ignore) {
+			// Already destroyed.
+		}
+		owner = null;
+		MainActivityDelegate other = MainActivityDelegate.getUiDelegate();
+		if ((other != null) && (other != a)) init(other);
+	}
+
 	/** Until when views that were recoloured are still looked at after the switch (so each one gets its own colours back). */
 	private static long settleUntil;
 
@@ -102,6 +114,7 @@ public final class ArtAccent {
 		}
 	}
 
+	/** The switch changed: the colour is looked for (on) or the theme's own colours come back (off). */
 	public static void onSwitched() {
 		settleUntil = android.os.SystemClock.uptimeMillis() + 4000;
 		if (!isOn()) {
@@ -218,6 +231,8 @@ public final class ArtAccent {
 	private static final class Orig {
 		android.content.res.ColorStateList orig;
 		android.content.res.ColorStateList applied;
+		/** The view had no tint of its own: the one it has is ours, see {@link #syntheticButtonTint}. */
+		boolean synthetic;
 	}
 
 	/**
@@ -311,7 +326,7 @@ public final class ArtAccent {
 				}
 			}
 		}
-		if (v instanceof android.widget.CompoundButton cb) {
+		if ((v instanceof android.widget.CompoundButton cb) && !((cb.getTag(R.id.art_orig_button) instanceof Orig o) && o.synthetic)) {
 			tintOf(cb, R.id.art_orig_button, androidx.core.widget.CompoundButtonCompat.getButtonTintList(cb),
 					l -> androidx.core.widget.CompoundButtonCompat.setButtonTintList(cb, l));
 		}
@@ -372,20 +387,26 @@ public final class ArtAccent {
 			if ((o.applied != null) && (cur == o.applied)) set.accept(o.orig);
 			o.applied = null;
 		} else {
-			set.accept(m);
+			if (cur != m) set.accept(m);
 			o.applied = m;
 		}
 	}
 
 	private static final java.util.WeakHashMap<android.graphics.drawable.Drawable, Boolean> owned = new java.util.WeakHashMap<>();
 
-	/** The check box's own colours (checked: the theme's activated colour, else its normal one), so they can follow the cover. */
+	/**
+	 * The check box's own colours (checked: the theme's activated colour, else its normal one), so they can follow the cover.
+	 * <p>
+	 * Given only when they change: this runs after every layout, and a MaterialCheckBox makes its button anew for every new tint list,
+	 * which asks for a layout. With a list made each time, that went round every frame while a check box was on screen (Select in a list),
+	 * and with a layout always pending, ItemTouchHelper never swaps anything: dragged items followed the finger and went back.
+	 */
 	private static void syntheticButtonTint(android.widget.CompoundButton b) {
 		android.content.res.ColorStateList own = androidx.core.widget.CompoundButtonCompat.getButtonTintList(b);
 		Object mark = b.getTag(R.id.art_orig_button);
-		if ((own != null) && (mark == null)) return; // someone gave it a tint: the usual path maps it
+		if ((own != null) && !((mark instanceof Orig mo) && mo.synthetic)) return; // someone gave it a tint: the usual path maps it
 		if (!isActive()) {
-			if (mark != null) {
+			if ((mark instanceof Orig mo) && mo.synthetic) {
 				androidx.core.widget.CompoundButtonCompat.setButtonTintList(b, null);
 				b.setTag(R.id.art_orig_button, null);
 			}
@@ -393,11 +414,19 @@ public final class ArtAccent {
 		}
 		int on = themeColor(b, androidx.appcompat.R.attr.colorControlActivated);
 		int off = themeColor(b, androidx.appcompat.R.attr.colorControlNormal);
-		if ((map(on) == on) && (map(off) == off)) return;
-		int[][] st = {{android.R.attr.state_checked}, {}};
+		int onColor = map(on);
+		int offColor = map(off);
+		int[] checked = {android.R.attr.state_checked};
+		if (own == null) {
+			if ((onColor == on) && (offColor == off)) return;
+		} else if ((own.getColorForState(checked, 0) == onColor) && (own.getDefaultColor() == offColor)) {
+			return;
+		}
 		androidx.core.widget.CompoundButtonCompat.setButtonTintList(b,
-				new android.content.res.ColorStateList(st, new int[]{map(on), map(off)}));
-		b.setTag(R.id.art_orig_button, new Orig());
+				new android.content.res.ColorStateList(new int[][]{checked, {}}, new int[]{onColor, offColor}));
+		Orig o = new Orig();
+		o.synthetic = true;
+		b.setTag(R.id.art_orig_button, o);
 	}
 
 	private static int themeColor(android.view.View v, int attr) {

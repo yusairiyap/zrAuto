@@ -41,7 +41,7 @@ package me.aap.fermata.util;
  * <tr><td>{@link #DATA}</td><td>data usage and the Android Auto session limit</td></tr>
  * <tr><td>{@link #SHARE}</td><td>sharing over Wi-Fi</td></tr>
  * <tr><td>{@link #BACKUP}</td><td>backup and restore</td></tr>
- * <tr><td>{@link #UI}</td><td>dialogs and other view failures</td></tr>
+ * <tr><td>{@link #UI}</td><td>dialogs and other view failures, dragging in lists</td></tr>
  * <tr><td>{@link #SLEEP}</td><td>the Sleep addon: sessions, epochs, scores</td></tr>
  * </table>
  * <p>

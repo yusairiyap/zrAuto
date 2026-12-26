@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- The banner in the README, drawn by tools/pictures/banner.sh from pictures of the app's real screens. -->
+<meta charset="utf-8">
+<style>
+* { margin: 0; box-sizing: border-box }
+html { background: transparent }
+body {
+  width: 1600px; height: 960px; position: relative; overflow: hidden; border-radius: 28px;
+  font: 500 24px "Inter Display", Inter, sans-serif; color: #f2f4f8; text-align: center;
+  background:
+    radial-gradient(780px 560px at 12% 86%, #1154ce66, transparent 70%),
+    radial-gradient(780px 560px at 90% 80%, #02c8cc4a, transparent 70%),
+    radial-gradient(900px 420px at 50% 46%, #ff5e6238, transparent 70%),
+    linear-gradient(#0e1016, #151722);
+}
+.name { margin-top: 40px; font-weight: 700; font-size: 90px; line-height: 1; letter-spacing: -.035em; display: flex; gap: 24px; justify-content: center; align-items: center }
+.name img { width: 96px; height: 96px }
+.line { margin-top: 16px; font-size: 32px; color: #c5c9d3; letter-spacing: -.01em }
+.line b { color: #2fd3da; font-weight: 700 }
+/* The road behind the screens. */
+.road { position: absolute; left: 0; top: 250px; width: 1600px; height: 710px }
+.car { position: absolute; left: 212px; top: 236px; width: 1176px; height: 667px; border-radius: 34px; padding: 6px; background: linear-gradient(135deg, #3b3f4c, #181a21 40%, #2a2d38);
+  box-shadow: 0 50px 120px -10px #000, 0 0 130px #ff5e6230 }
+.car img { display: block; width: 100%; height: 100%; border-radius: 28px }
+.phone { position: absolute; border-radius: 46px; border: 9px solid #23252d; outline: 2px solid #4a4e5c; overflow: hidden; background: #000;
+  box-shadow: 0 40px 90px -6px #000, 0 10px 34px #000b }
+.phone img { display: block; width: 100% }
+.right { width: 292px; height: 612px; left: 1290px; top: 318px }
+.left { width: 272px; height: 569px; left: 18px; top: 361px; border-radius: 42px }
+</style>
+<div class="name"><img src="../fermata/src/main/res/drawable-xxxhdpi/fermata_l.png">zrAuto</div>
+<div class="line">The media player <b>your dashboard</b> has been missing. Free, without ads.</div>
+<svg class="road" viewBox="0 0 1600 710" fill="none" stroke-linecap="round">
+  <path d="M800 -40L-260 710M800 -40L1860 710" stroke="#2fd3da" stroke-width="5" opacity=".4"/>
+  <path d="M800 -40L-900 710M800 -40L2500 710" stroke="#ff7a59" stroke-width="4" opacity=".28"/>
+</svg>
+<div class="car"><img src="../build/pictures/car-home.png"></div>
+<div class="phone left"><img src="../build/pictures/phone-lyrics.png"></div>
+<div class="phone right"><img src="../build/pictures/phone-home.png"></div>

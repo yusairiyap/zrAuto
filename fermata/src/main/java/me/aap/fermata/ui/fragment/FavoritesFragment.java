@@ -25,6 +25,7 @@ import me.aap.fermata.ytdl.YtDownloadMenu;
 import me.aap.fermata.ytdl.YtThumbnails;
 import me.aap.utils.async.FutureSupplier;
 import me.aap.utils.pref.PreferenceStore;
+import me.aap.utils.ui.menu.MenuGroup;
 import me.aap.utils.ui.menu.OverlayMenu;
 import me.aap.utils.ui.menu.OverlayMenuItem;
 
@@ -63,15 +64,12 @@ public class FavoritesFragment extends MediaLibFragment {
 		FavoritesAdapter a = getAdapter();
 
 		if (a.getListView().isSelectionActive() && a.hasSelectable() && a.hasSelected()) {
-			OverlayMenu.Builder b = builder.withSelectionHandler(this::navBarMenuItemSelected);
-			b.addItem(R.id.favorites_remove, R.drawable.favorite_filled, R.string.favorites_remove);
-			getMainActivity().addPlaylistMenu(b, completed(a.getSelectedItems()));
-			YtDownloadMenu.addTo(b, getMainActivity(), a.getSelectedItems());
-			YtThumbnails.addTo(b, getMainActivity(), a.getSelectedItems());
-			b.addItem(R.id.share_item, R.drawable.share, R.string.share).setHandler(i -> {
-				ShareSheet.shareItems(getMainActivity(), ShareOffer.KIND_FAVORITES,
-						getString(R.string.favorites), a.getSelectedItems());
-				return true;
+			List<PlayableItem> sel = a.getSelectedItems();
+			MenuGroup.add(builder, R.id.menu_selected, me.aap.utils.R.drawable.check_box,
+					getString(R.string.selection_count, sel.size()), this::navBarMenuItemSelected, b -> {
+				b.addItem(R.id.favorites_remove, R.drawable.favorite_filled, R.string.favorites_remove);
+				getMainActivity().addPlaylistMenu(b, completed(sel));
+				addListActions(b, sel);
 			});
 		} else {
 			// Not selecting: the whole list.
@@ -79,16 +77,20 @@ public class FavoritesFragment extends MediaLibFragment {
 			for (MediaItemWrapper w : a.getList()) {
 				if (w.getItem() instanceof PlayableItem pi) all.add(pi);
 			}
-			YtDownloadMenu.addTo(builder, getMainActivity(), all);
-			YtThumbnails.addTo(builder, getMainActivity(), all);
 			if (!all.isEmpty()) {
-				builder.addItem(R.id.share_item, R.drawable.share, R.string.share).setHandler(i -> {
-					ShareSheet.shareItems(getMainActivity(), ShareOffer.KIND_FAVORITES,
-							getString(R.string.favorites), all);
-					return true;
-				});
+				MenuGroup.add(builder, R.id.menu_all_songs, R.drawable.queue_music, R.string.menu_all_songs, null,
+						b -> addListActions(b, all));
 			}
 		}
+	}
+
+	private void addListActions(OverlayMenu.Builder b, List<PlayableItem> items) {
+		YtDownloadMenu.addTo(b, getMainActivity(), items);
+		b.addItem(R.id.share_item, R.drawable.share, R.string.share).setHandler(i -> {
+			ShareSheet.shareItems(getMainActivity(), ShareOffer.KIND_FAVORITES, getString(R.string.favorites), items);
+			return true;
+		});
+		YtThumbnails.addTo(b, getMainActivity(), items);
 	}
 
 	/** Like a playlist's: Select, last in a favorite's long-press menu, starts selection mode with it. */

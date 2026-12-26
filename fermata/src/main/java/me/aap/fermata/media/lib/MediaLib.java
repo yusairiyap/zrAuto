@@ -31,6 +31,7 @@ import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Queue;
+import java.util.Set;
 
 import me.aap.fermata.R;
 import me.aap.fermata.media.engine.BitmapCache;
@@ -830,6 +831,15 @@ public interface MediaLib {
 
 		/** As {@link #addItems(List)}; with {@code allowDuplicates} also the items already here. */
 		FutureSupplier<Void> addItems(List<PlayableItem> items, boolean allowDuplicates);
+
+		/**
+		 * How many items there are, and whether one of {@code origIds} is among them: from what is stored, without making an
+		 * item for each song as {@link #getUnsortedChildren()} does. For telling about playlists nobody has opened.
+		 */
+		FutureSupplier<Integer> countItems();
+
+		/** Not for the main thread, see {@link #countItems()}. */
+		boolean containsAny(Set<String> origIds);
 
 		/** When items were last added to this playlist (epoch ms), 0 if never. */
 		default long getLastAddedTime() {

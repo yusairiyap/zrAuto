@@ -1,8 +1,6 @@
 <div align="center">
 
-# 🚗 zrAuto
-
-### The media player your dashboard has been missing
+<img src="docs/banner.png" alt="zrAuto, the media player your dashboard has been missing: Home on the car screen with the song playing, its queue and lyrics, and the Music tab and Home on two phones">
 
 YouTube · your own music · lyrics · offline downloads · steering-wheel control · all in one app for **Android Auto**
 
