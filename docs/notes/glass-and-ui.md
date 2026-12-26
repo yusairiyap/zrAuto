@@ -229,7 +229,11 @@ isn't stored or shared, what else has to be on for it to work, and when to turn 
 - `MovableRecyclerViewAdapter#getItemTouchCallback` has the drag fixes of the All in One and settings pages too (auto-scroll, `onMoved`), and swaps two items as soon as the
   middle of the dragged one is over the other (the default wants it past the far edge, for which a grid has no room).
   Never compare card sizes exactly: the columns of a grid differ by a pixel when the width does not divide evenly (it did on the test phone, not on a real one). Each drag
-  is logged (`UI list drag ended`: from, to, moves, refused, sizes).
+  is logged (`UI list drag ended`: from, to, moves, refused, sizes, layoutPending).
+- **An item that follows the finger and always goes back, with `moves=0 refused=0`: a layout is always pending.** `ItemTouchHelper` skips every swap while the list's
+  `isLayoutRequested()`. Something asks for a layout after each layout: it was `ArtAccent` (the album art colour) giving the check boxes of Select a new tint list every
+  time, for which `MaterialCheckBox` makes its button anew. Anything run from a global layout listener must change a view only when the value really changes; the loop
+  also draws every frame for nothing. Tests with the default settings never saw it: turn the options on that the user has on.
 - `ItemTouchHelper` hears a long press **before** the item's own `onLongClick`, so `startDrag()` there is a no-op: `startDragOnLongPress` asks `dragged`, else the menu opens over the drag.
 - Pinned playlists stay on top; moving one among them rewrites the order of the pins (`HomePins#reorder`), and a move over the line is refused with a popup.
 - `tools/app-tests` has `ui/PlaylistDragTest` (a finger on the real screen, list and grid), `ui/PlaylistOrderTest` and `ui/MenusTest` (prints every menu); `ScreenTest` opens the real main screen on the JVM.

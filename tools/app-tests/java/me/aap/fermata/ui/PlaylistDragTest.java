@@ -2,22 +2,29 @@ package me.aap.fermata.ui;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
+import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
 
+import androidx.core.widget.CompoundButtonCompat;
 import androidx.recyclerview.widget.GridLayoutManager;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.ParameterizedRobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowChoreographer;
+import org.robolectric.util.ReflectionHelpers;
 
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -29,6 +36,7 @@ import me.aap.fermata.media.lib.MediaLib.Playlists;
 import me.aap.fermata.ui.activity.MainActivityPrefs;
 import me.aap.fermata.ui.fragment.MediaLibFragment;
 import me.aap.fermata.ui.home.HomePins;
+import me.aap.fermata.ui.view.ArtAccent;
 import me.aap.fermata.ui.view.MediaItemListView;
 import me.aap.fermata.ui.view.MediaItemWrapper;
 
@@ -201,6 +209,47 @@ public class PlaylistDragTest extends ScreenTest {
 		f.getAdapter().reload();
 		run(500);
 		assertEquals("dabcefghij", order());
+	}
+
+	/** Everything blue in the colour of the playing song's cover ("Album art colour"); a hue below 0 for off. */
+	private static void coverColour(float hue) {
+		int version = ReflectionHelpers.getStaticField(ArtAccent.class, "version");
+		if (hue >= 0f) ReflectionHelpers.setStaticField(ArtAccent.class, "hue", hue);
+		ReflectionHelpers.setStaticField(ArtAccent.class, "sat", 0.8f);
+		ReflectionHelpers.setStaticField(ArtAccent.class, "amount", (hue >= 0f) ? 1f : 0f);
+		ReflectionHelpers.setStaticField(ArtAccent.class, "version", version + 1);
+	}
+
+	@After
+	public void noCoverColour() {
+		coverColour(-1f);
+	}
+
+	private int checkBoxColour() {
+		ColorStateList l = CompoundButtonCompat.getButtonTintList(f.getAdapter().getList().get(0).getView().getCheckBox());
+		return (l == null) ? 0 : l.getDefaultColor();
+	}
+
+	/** Recolouring the check boxes asked for a layout every frame, and nothing is swapped while one is pending. */
+	@Test
+	public void draggedWithTheCoversColour() {
+		// Frames as on a phone, or the layouts asked for in each other's wake would never end here.
+		ShadowChoreographer.setPaused(true);
+		ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
+		list.select(true);
+		run(500);
+		int[] colours = new int[2];
+		// Orange, and another blue: that one is mapped again if it is taken for the theme's.
+		for (int i = 0; i < 2; i++) {
+			coverColour((i == 0) ? 20f : 200f);
+			list.requestLayout();
+			run(500);
+			assertFalse("a layout is always pending", list.isLayoutRequested());
+			colours[i] = checkBoxColour();
+			drag(3, 0);
+			assertEquals((i == 0) ? "dabc" : "cdab", order());
+		}
+		assertNotEquals("the check boxes did not follow the cover", colours[0], colours[1]);
 	}
 
 	@Test

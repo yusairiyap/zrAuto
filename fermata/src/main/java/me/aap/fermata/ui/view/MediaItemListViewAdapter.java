@@ -275,7 +275,7 @@ public class MediaItemListViewAdapter extends MovableRecyclerViewAdapter<MediaIt
 		if (dragged != null) {
 			DiagnosticLog.log(LogCat.UI, "list drag ended", "from=" + dragFrom, "to=" + vh.getBindingAdapterPosition(), "moves=" + dragMoves,
 					"refused=" + dragRefused, "items=" + list.size(), "card=" + vh.itemView.getWidth() + "x" + vh.itemView.getHeight(),
-					"list=" + listView.getWidth());
+					"list=" + listView.getWidth(), "layoutPending=" + listView.isLayoutRequested());
 		}
 		dragged = null;
 		if ((h == null) || (h != vh) || movedDuringDrag) return;
