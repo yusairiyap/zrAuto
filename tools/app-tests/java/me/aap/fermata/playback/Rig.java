@@ -48,6 +48,20 @@ final class Rig {
 		lib = (DefaultMediaLib) s.getLib();
 		cb = TestAccess.callback(s);
 		queue = new MusicAddon().getQueue(lib);
+		// The library's database opens behind the app's start. The first time in a process that is a second or more of real time here
+		// (SQLite is loaded), much more on the app's clock, which run() drives far faster (System.nanoTime() follows it too: hence the count).
+		FutureSupplier<String> db = lib.getMetadataRetriever().queryId("none");
+		int waits = 0;
+		for (; !db.isDone(); waits++) {
+			if (waits > 6000) throw new AssertionError("The metadata database does not open");
+			try {
+				Thread.sleep(5);
+			} catch (InterruptedException ex) {
+				throw new AssertionError(ex);
+			}
+		}
+		db.getOrThrow();
+		if (waits > 100) System.out.println("RIG waited for the database: " + waits + " x 5 ms");
 		dir = new File(FermataApplication.get().getFilesDir(), "album");
 		dir.mkdirs();
 		Speaker.all.clear();

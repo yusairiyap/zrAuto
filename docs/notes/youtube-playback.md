@@ -445,6 +445,8 @@ Car mode's own use of the key and key bindings still come first. Tested off the 
   `ActivityInfo` (hardware acceleration), or round corners and glass are gone; what glides needs several frames drawn.
 - They cannot show: YouTube's real page, a phone's sound output (open issue 6), Android Auto, how anything looks.
 - `tools/gw test` (the older unit tests): `SubtitlesTest.testScheduler` can wait for ever on a slow start, since it needs every 10 ms caption to be shown in time. Not caused by the app; run the others by name.
+- `Rig` waits (in real time) for the metadata database, which opens on a worker: `run()` drives the app's clock far faster than real time, so a 10 s limit there is about 1 s.
+  Outside a test class itself `System.nanoTime()` follows that clock too, so it cannot measure real time.
 
 ### Crossfade and "Same volume for all songs" (Settings > Playback)
 
