@@ -43,6 +43,7 @@ import me.aap.fermata.sync.DeviceSync;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import me.aap.fermata.FermataApplication;
 import me.aap.fermata.R;
@@ -79,7 +80,11 @@ public final class ShareManager {
 	 * addresses of the network instead.
 	 */
 	static final int SHARE_PORT = 47653;
-	private static final int SCAN_CONNECT_MS = 450;
+	/** Listened on when another copy of the app (a test build beside the released one) has the first. */
+	static final int SHARE_PORT_2 = SHARE_PORT + 1;
+	/** A phone that saves power on Wi-Fi takes a while to answer the first time. */
+	private static final int SCAN_CONNECT_MS = 800;
+	private static final int SCAN_THREADS = 96;
 	private static final long SCAN_EVERY_MS = 7000;
 	private static final int MAX_HEADER = 8 * 1024 * 1024;
 	private static final int CONNECT_TIMEOUT = 8000;
@@ -104,6 +109,15 @@ public final class ShareManager {
 			this.host = host;
 			this.port = port;
 		}
+	}
+
+	/** What the last look at the network's addresses came to, for the Share window to say. */
+	public enum Scan {
+		LOOKING,
+		/** Not on Wi-Fi, and no hotspot on. */
+		NO_NETWORK,
+		/** There are other devices, but zrAuto answers on none of them. */
+		NO_ANSWER
 	}
 
 	public enum State {WAITING, TRANSFERRING, SAVING, DONE, FAILED, CANCELLED, DECLINED}
@@ -187,6 +201,7 @@ public final class ShareManager {
 	private ServerSocket server;
 	private long lastNotify;
 	private boolean scanning;
+	private Scan scan = Scan.LOOKING;
 	private final Runnable scanTick = this::scanNow;
 
 	private ShareManager() {
@@ -218,6 +233,10 @@ public final class ShareManager {
 
 	public List<Peer> getPeers() {
 		return peers;
+	}
+
+	public Scan getScan() {
+		return scan;
 	}
 
 	public List<Transfer> getTransfers() {
@@ -283,13 +302,7 @@ public final class ShareManager {
 
 	private void startServer() {
 		try {
-			ServerSocket s;
-			try {
-				s = new ServerSocket(SHARE_PORT);
-			} catch (IOException busy) {
-				// Taken (another app, or a second copy): any port will do, phones then find this one by mDNS only.
-				s = new ServerSocket(0);
-			}
+			ServerSocket s = listen();
 			server = s;
 			ServerSocket fs = s;
 			Thread t = new Thread(() -> acceptLoop(fs), "share-accept");
@@ -299,6 +312,18 @@ public final class ShareManager {
 			Log.e(ex, "Share: failed to listen");
 			server = null;
 		}
+	}
+
+	private static ServerSocket listen() throws IOException {
+		for (int port : new int[]{SHARE_PORT, SHARE_PORT_2}) {
+			try {
+				return new ServerSocket(port);
+			} catch (IOException busy) {
+				DiagnosticLog.w(LogCat.SHARE, "port taken", "port=" + port);
+			}
+		}
+		// Any port will do, phones then find this one by mDNS only.
+		return new ServerSocket(0);
 	}
 
 	private void closeServer() {
@@ -330,6 +355,7 @@ public final class ShareManager {
 	public void startDiscovery() {
 		if (discoverers++ > 0) return;
 		peers.clear();
+		scan = Scan.LOOKING;
 		discovery.startDiscovery(new ShareDiscovery.Listener() {
 			@Override
 			public void onPeerFound(Peer peer) {
@@ -383,16 +409,21 @@ public final class ShareManager {
 		}
 		scanning = true;
 		executor.execute(() -> {
-			Set<String> found = new HashSet<>();
 			try {
-				List<Peer> list = scanNetworks();
+				Set<String> found = Collections.synchronizedSet(new HashSet<>());
+				// Each is listed as soon as it answers, not when all addresses have been tried.
+				Scan result = scanNetworks(p -> {
+					found.add(p.id);
+					main.post(() -> {
+						if (discoverers > 0) peerSeen(p);
+					});
+				});
 				main.post(() -> {
-					for (Peer p : list) {
-						found.add(p.id);
-						peerSeen(p);
-					}
 					// A phone found only by the scan that did not answer this time has gone.
-					if (peers.removeIf(p -> p.serviceName.startsWith("scan:") && !found.contains(p.id))) notifyPeers();
+					boolean gone = peers.removeIf(p -> p.serviceName.startsWith("scan:") && !found.contains(p.id));
+					boolean other = scan != result;
+					scan = result;
+					if (gone || other) notifyPeers();
 				});
 			} catch (Exception ex) {
 				DiagnosticLog.w(LogCat.SHARE, "scan failed", ex);
@@ -406,19 +437,17 @@ public final class ShareManager {
 	}
 
 	/** Every address on the Wi-Fi, hotspot and USB-tethering networks of this phone (never the mobile network). */
-	private static List<InetAddress> scanTargets(Set<String> own) {
+	private static List<InetAddress> scanTargets(Set<String> names) {
 		List<InetAddress> out = new ArrayList<>();
 		try {
 			for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
 				if (!ni.isUp() || ni.isLoopback()) continue;
-				String n = ni.getName().toLowerCase();
-				if (!(n.startsWith("wlan") || n.startsWith("ap") || n.startsWith("swlan") || n.startsWith("softap")
-						|| n.startsWith("eth") || n.startsWith("p2p") || n.startsWith("rndis") || n.startsWith("usb")
-						|| n.startsWith("ncm") || n.startsWith("bt-pan") || n.startsWith("wigig"))) continue;
+				String n = ni.getName().toLowerCase(java.util.Locale.ROOT);
+				if (!isLocalNetwork(n)) continue;
 				for (java.net.InterfaceAddress ia : ni.getInterfaceAddresses()) {
 					InetAddress a = ia.getAddress();
 					if (!(a instanceof Inet4Address) || !a.isSiteLocalAddress()) continue;
-					own.add(a.getHostAddress());
+					names.add(n);
 					byte[] b = a.getAddress();
 					// The /24 around this address (a larger network is not worth trying all of).
 					for (int i = 1; i < 255; i++) {
@@ -435,35 +464,74 @@ public final class ShareManager {
 		return out;
 	}
 
-	private List<Peer> scanNetworks() throws InterruptedException {
-		Set<String> own = new HashSet<>();
-		List<InetAddress> targets = scanTargets(own);
-		List<Peer> found = Collections.synchronizedList(new ArrayList<>());
-		if (targets.isEmpty()) return found;
-		ExecutorService pool = Executors.newFixedThreadPool(48, r -> {
-			Thread t = new Thread(r, "share-scan");
-			t.setDaemon(true);
-			return t;
-		});
-		try {
-			for (InetAddress a : targets) {
-				pool.execute(() -> {
-					Peer p = probe(a);
-					if (p != null) found.add(p);
-				});
-			}
-		} finally {
-			pool.shutdown();
+	/**
+	 * Phones name their hotspot's network as they like (ap0, swlan0, wlan2, ap_br_wlan2, br0, ...), so what is left
+	 * out is the mobile network, whose names are few, and VPNs.
+	 */
+	static boolean isLocalNetwork(String name) {
+		for (String p : new String[]{"rmnet", "r_rmnet", "rev_rmnet", "ccmni", "cc3mni", "v4-", "clat", "pdp", "ppp",
+				"wwan", "seth", "sipa", "umts", "qmi", "tun", "tap", "wg", "ipsec", "dummy", "lo"}) {
+			if (name.startsWith(p)) return false;
 		}
-		pool.awaitTermination(20, TimeUnit.SECONDS);
-		if (!found.isEmpty()) DiagnosticLog.log(LogCat.SHARE, "found by address", "count=" + found.size());
-		return found;
+		return true;
 	}
 
-	@Nullable
-	private Peer probe(InetAddress a) {
+	private Scan scanNetworks(java.util.function.Consumer<Peer> onFound) throws InterruptedException {
+		Set<String> names = new java.util.TreeSet<>();
+		List<InetAddress> targets = scanTargets(names);
+		AtomicInteger found = new AtomicInteger();
+		AtomicInteger silent = new AtomicInteger();
+		if (!targets.isEmpty()) {
+			ExecutorService pool = Executors.newFixedThreadPool(SCAN_THREADS, r -> {
+				Thread t = new Thread(r, "share-scan");
+				t.setDaemon(true);
+				return t;
+			});
+			try {
+				for (InetAddress a : targets) {
+					pool.execute(() -> {
+						Probe p = probe(a, SHARE_PORT, discovery.instanceId);
+						// Something is there: the other port may be the one.
+						if (p.there && (p.peer == null)) {
+							Probe second = probe(a, SHARE_PORT_2, discovery.instanceId);
+							if (second.peer != null) p = second;
+						}
+						if (p.peer != null) {
+							found.incrementAndGet();
+							onFound.accept(p.peer);
+						} else if (p.there) {
+							silent.incrementAndGet();
+						}
+					});
+				}
+			} finally {
+				pool.shutdown();
+			}
+			pool.awaitTermination(20, TimeUnit.SECONDS);
+		}
+		DiagnosticLog.log(LogCat.SHARE, "looked for phones", "networks=" + String.join(",", names),
+				"zrAuto=" + found.get(), "otherDevices=" + silent.get());
+		if (targets.isEmpty()) return Scan.NO_NETWORK;
+		return ((found.get() == 0) && (silent.get() > 0)) ? Scan.NO_ANSWER : Scan.LOOKING;
+	}
+
+	/** What is at an address: nothing, a device where zrAuto does not answer, or a phone to send to. */
+	static final class Probe {
+		final boolean there;
+		@Nullable
+		final Peer peer;
+
+		Probe(boolean there, @Nullable Peer peer) {
+			this.there = there;
+			this.peer = peer;
+		}
+	}
+
+	static Probe probe(InetAddress a, int port, String ownId) {
+		boolean there = false;
 		try (Socket s = new Socket()) {
-			s.connect(new InetSocketAddress(a, SHARE_PORT), SCAN_CONNECT_MS);
+			s.connect(new InetSocketAddress(a, port), SCAN_CONNECT_MS);
+			there = true;
 			s.setSoTimeout(1500);
 			DataOutputStream out = new DataOutputStream(s.getOutputStream());
 			out.writeUTF(PROBE);
@@ -471,11 +539,22 @@ public final class ShareManager {
 			DataInputStream in = new DataInputStream(s.getInputStream());
 			String id = in.readUTF();
 			String name = in.readUTF();
-			if (id.equals(discovery.instanceId)) return null;
-			return new Peer(id, name, "scan:" + id, a, SHARE_PORT);
+			if (id.equals(ownId)) return new Probe(false, null);
+			return new Probe(true, new Peer(id, name, "scan:" + id, a, port));
 		} catch (IOException ex) {
-			return null;
+			// A device without zrAuto refuses at once; at an address nobody has, there is no answer at all.
+			String m = ex.getMessage();
+			boolean refused = (ex instanceof java.net.ConnectException) && (m != null) &&
+					(m.contains("ECONNREFUSED") || m.contains("refused"));
+			return new Probe(there || refused, null);
 		}
+	}
+
+	/** The answer to a {@link #probe}: who this phone is. */
+	static void answerProbe(DataOutputStream out, String id, String name) throws IOException {
+		out.writeUTF(id);
+		out.writeUTF(name);
+		out.flush();
 	}
 
 	private void notifyPeers() {
@@ -631,6 +710,10 @@ public final class ShareManager {
 			String magic = in.readUTF();
 			if (PULL.equals(magic)) {
 				answerPull(in, out);
+				return;
+			}
+			if (PROBE.equals(magic)) {
+				if (SharePrefs.isReceiving()) answerProbe(out, discovery.instanceId, SharePrefs.getDeviceName());
 				return;
 			}
 			if (!MAGIC.equals(magic)) return;

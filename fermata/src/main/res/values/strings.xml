@@ -958,6 +958,8 @@
     <string name="share_nothing">There is nothing here to share.</string>
     <string name="share_nearby">Nearby phones</string>
     <string name="share_searching">Looking for phones… Open zrAuto on the other phone. No Wi-Fi around? Turn on the hotspot on one phone and join it from the other; no internet needed.</string>
+    <string name="share_no_network">This phone is not on Wi-Fi and its hotspot is off. Join the same Wi-Fi as the other phone, or turn on the hotspot on one and join it from the other; no internet needed.</string>
+    <string name="share_no_answer">There are other devices here, but zrAuto is not answering on them. Open the latest zrAuto on the other phone and keep it on the screen, with “Let nearby phones send to me” on in Settings. Still looking…</string>
     <string name="share_as_link">Share as link</string>
     <string name="share_link_on_phone">Share links from the phone.</string>
     <string name="share_with_downloads">With downloads (%s)</string>

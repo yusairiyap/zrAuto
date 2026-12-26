@@ -134,7 +134,10 @@ preference. If anything fails while reading, nothing is applied. Tests: `BackupT
   port `SHARE_PORT` (47653, any port if taken) and answers a `ZRPROBE1` hello with its id and name; while the Share window is open the sender tries that
   port on the /24 of every Wi-Fi / hotspot / USB-tether interface (`wlan*`, `ap*`, `swlan*`, `softap*`, `rndis*`, ... never the mobile network), every 7 s,
   and lists what answers next to the NSD finds (`scan:` service names; a scan-found phone that stops answering is dropped). So one phone's hotspot and the
-  other phone joined to it, with no internet, is enough. Not run on a device: look for `SHARE found by address` in the Diagnostic log.
+  other phone joined to it, with no internet, is enough. Until just before 1.0.0
+  `receive()` never answered the hello, so this never found anyone: **both** phones need a build with `answerProbe`. A second copy of the app listens on 47654. Each look is
+  logged: `SHARE looked for phones | networks=.. zrAuto=.. otherDevices=..`, and the window says when there is no network or only devices where zrAuto does not answer
+  (`ShareManager.Scan`). `isLocalNetwork` leaves out mobile and VPN interfaces by name, as hotspot names differ per phone. `ShareProbeTest` runs the hello over real sockets.
 - **Car keys on settings pages**: `CarNav#findScope` only walked `MediaLibFragment`, `DownloadsFragment` and `SettingsFragment`, so every page built in code
   (`ReorderListFragment` pages: Home, Power, Sleep, Transition, ...; Captions/Lyrics, UI style, All in One) could not be walked on the car screen. Every
   `MainActivityFragment` that says `isSettingsPage()` is a scope now, and long Previous on such a page (not Settings itself) is always "up" (`onBackPressed`).

@@ -353,6 +353,11 @@ public final class ShareSheet implements ShareManager.Listener {
 			if ((t != null) && t.isActive()) anyActive = true;
 		}
 
+		empty.setText(switch (manager.getScan()) {
+			case NO_NETWORK -> R.string.share_no_network;
+			case NO_ANSWER -> R.string.share_no_answer;
+			default -> R.string.share_searching;
+		});
 		empty.setVisibility(rows.isEmpty() ? View.VISIBLE : View.GONE);
 		closeButton.setText(anyActive ? R.string.share_hide : R.string.close);
 	}
