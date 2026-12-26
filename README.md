@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.webp" alt="zrAuto: the media player your dashboard has been missing. Free, without ads. Three screens: a phone with Home half finished and half being arranged, a tablet, and a car display, each with its own layout and colours">
+  <img src="docs/banner.webp" alt="zrAuto: the media player your dashboard has been missing. Free, without ads. Three screens: a phone with Home half finished and half being arranged, a tablet playing a video in fullscreen, and a wide car display">
 </p>
 
 zrAuto plays YouTube, with your own music and videos right next to it. Use it on your phone, your tablet or the car screen through Android Auto, and decide what each of them looks like.

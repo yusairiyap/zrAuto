@@ -6,8 +6,9 @@ os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))
 RES = 'fermata/src/main/res/drawable/'
 COLOURS = ('#0A5BF0', '#0A9BE0', '#05CDC4')
 # In the 108 x 108 of an adaptive icon, of which a launcher shows the middle 72.
-Z = 'M29.440,42.790H46.690L30.300,65.210H47.550'
-R = 'M58.760,65.210V42.790M58.760,52.300C58.760,45.800 63,42.300 69.900,42.790'
+# With their strokes the letters go from 29.87 to 78.13: their middle is the icon's.
+Z = 'M33.770,42.790H51.020L34.630,65.210H51.880'
+R = 'M63.090,65.210V42.790M63.090,52.300C63.090,45.800 67.330,42.300 74.230,42.790'
 STROKE = 7.8
 
 
@@ -87,7 +88,7 @@ def write(path, text):
 write(RES + 'launcher_fg.xml', vector('The mark on the launcher icon: the letters over a play sign of frosted glass.', 108, 108, (0, 0), glass))
 write(RES + 'launcher_mono.xml', vector("The mark for the launcher's themed icons, in the middle where every mask leaves it.", 108, 108, (0, 0), flat))
 write(RES + 'zr_mark.xml', vector("The app's mark as a shape on nothing: the status bar and Android Auto colour an icon by its shape, so the launcher icon "
-                                  "came out as a plain square.", 24, 64, (-23, -22), flat))
+                                  "came out as a plain square.", 24, 64, (-22, -22), flat))
 write(RES + 'fermata_bg.xml', f'''<!-- The app's colours, behind its other pictures and for its notifications. Written by tools/pictures/icon.py. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
     <gradient

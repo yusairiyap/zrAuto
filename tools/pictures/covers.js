@@ -1,4 +1,4 @@
-// Draws the album covers of the made-up songs in the pictures: node covers.js <folder>. All of it is ours, no artist's work.
+// Draws the album covers of the made-up songs in the pictures, and the video: node covers.js <folder>. All of it is ours, no artist's work.
 const { chromium } = require('playwright');
 const path = require('path');
 
@@ -14,6 +14,32 @@ const ridge = (y, amp, fill) => {
 };
 const sky = (...c) => `<defs>${grad('s', ...c)}</defs><rect width="800" height="800" fill="url(#s)"/>`;
 const stars = n => many(n, () => `<circle cx="${rnd(0, 800)}" cy="${rnd(0, 420)}" r="${rnd(.8, 3)}" fill="#fff" opacity="${rnd(.3, .95)}"/>`);
+
+// What plays on the tablet, 1280 x 800: northern lights over a lake, a lit cabin on its shore.
+const video = () => {
+  const curtain = (y, h, amp, hue, w, o) => many(w, i => {
+    const x = i * 1400 / w - 60, t = i / w;
+    return `<rect x="${x}" y="${y + amp * Math.sin(t * 7 + hue) - h * (.75 + .25 * Math.sin(t * 23))}" width="${1400 / w + 3}" height="${h * (1.15 + .3 * Math.sin(t * 17))}" fill="url(#a${hue > 165 ? 1 : 0})" opacity="${o * (.55 + .45 * Math.sin(t * 11 + 1))}"/>`;
+  });
+  const up = c => `<stop offset="0" stop-color="${c}" stop-opacity="0"/><stop offset=".72" stop-color="${c}" stop-opacity=".85"/><stop offset="1" stop-color="${c}" stop-opacity="0"/>`;
+  const range = (y, amp, step, fill) => {
+    let d = `M-20 560V${y}`;
+    for (let x = -20; x <= 1320; x += step) d += `L${x} ${y - rnd(0, amp) * (Math.floor(x / step) % 2 ? 1 : .35)}`;
+    return `<path d="${d}V560Z" fill="${fill}"/>`;
+  };
+  const land = `<rect width="1280" height="560" fill="url(#sky)"/>` + many(230, () => `<circle cx="${rnd(0, 1280)}" cy="${rnd(0, 430)}" r="${rnd(.5, 1.9)}" fill="#fff" opacity="${rnd(.25, .9)}"/>`) +
+    `<g style="filter:blur(13px)">` + curtain(420, 360, 46, 170, 70, 1) + curtain(350, 300, 60, 150, 60, 1) + curtain(300, 260, 50, 153, 60, .8) + '</g>' +
+    range(470, 190, 88, '#12416b') + range(505, 110, 62, '#0c2f50') + range(545, 44, 40, '#071d30') +
+    many(46, i => { const x = i < 26 ? i * 15 - 10 : 905 + (i - 26) * 20, h = rnd(38, 112) * (i < 26 ? 1.15 - i * .02 : .55 + (i - 26) * .035); return `<path d="M${x} ${560 - h}l${h * .2} ${h}h${-h * .4}z" fill="#020b14"/>`; });
+  return `<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#04123a"/><stop offset=".6" stop-color="#0c4680"/><stop offset="1" stop-color="#1688a0"/></linearGradient>` +
+    `<linearGradient id="a0" x1="0" y1="0" x2="0" y2="1">${up('#2ff0c0')}</linearGradient><linearGradient id="a1" x1="0" y1="0" x2="0" y2="1">${up('#3a9bff')}</linearGradient>` +
+    `<linearGradient id="deep" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#04182c" stop-opacity=".1"/><stop offset="1" stop-color="#020a16" stop-opacity=".8"/></linearGradient><clipPath id="lake"><rect y="559" width="1280" height="241"/></clipPath>` +
+    `<radialGradient id="warm"><stop offset="0" stop-color="#ffb760" stop-opacity=".8"/><stop offset="1" stop-color="#ffb760" stop-opacity="0"/></radialGradient></defs>` +
+    land + `<g clip-path="url(#lake)"><g transform="translate(-26 1106) scale(1.04 -1)" style="filter:blur(4px)">${land}</g></g><rect y="558" width="1280" height="242" fill="url(#deep)"/>` +
+    many(34, () => { const y = rnd(566, 790); return `<rect x="${rnd(-40, 1240)}" y="${y}" width="${rnd(30, 150) * (y - 480) / 180}" height="${1 + (y - 560) / 130}" rx="1" fill="#8ffff0" opacity="${rnd(.04, .2)}"/>`; }) +
+    `<circle cx="846" cy="536" r="92" fill="url(#warm)"/><path d="M800 560v-32l34-26 34 26v32z" fill="#1c1113"/><path d="M793 531l41-33 41 33" fill="none" stroke="#dff4ff" stroke-width="5" stroke-linejoin="round"/>` +
+    `<rect x="812" y="533" width="15" height="14" fill="#ffd488"/><rect x="841" y="533" width="15" height="27" fill="#ffc36a"/><rect x="808" y="566" width="52" height="58" fill="#ffb760" opacity=".28" style="filter:blur(6px)"/>`;
+};
 
 const covers = {
   // A road into a low sun.
@@ -78,5 +104,8 @@ const covers = {
     await p.setContent(`<style>body{margin:0}</style><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">${draw()}</svg>`);
     await p.screenshot({ path: path.join(process.argv[2], name + '.jpg'), type: 'jpeg', quality: 92 });
   }
+  const c = await b.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 });
+  await c.setContent(`<style>body{margin:0}</style><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800">${video()}</svg>`);
+  await c.screenshot({ path: path.join(process.argv[2], 'video.jpg'), type: 'jpeg', quality: 93 });
   await b.close();
 })();

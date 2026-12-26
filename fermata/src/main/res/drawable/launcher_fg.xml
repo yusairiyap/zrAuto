@@ -36,7 +36,7 @@
             </aapt:attr>
         </path>
         <path
-            android:pathData="M29.440,42.790H46.690L30.300,65.210H47.550M58.760,65.210V42.790M58.760,52.300C58.760,45.800 63,42.300 69.900,42.790"
+            android:pathData="M33.770,42.790H51.020L34.630,65.210H51.880M63.090,65.210V42.790M63.090,52.300C63.090,45.800 67.330,42.300 74.230,42.790"
             android:strokeWidth="7.8"
             android:strokeColor="#FFFFFFFF"
             android:strokeLineCap="round"
