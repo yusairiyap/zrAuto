@@ -43,6 +43,21 @@ final class StageAudioProcessor implements AudioProcessor {
 	private AudioFormat pending = AudioFormat.NOT_SET;
 	private float[] samples = new float[0];
 
+	// The loudest sample that left here since it was last asked for; -1: none did.
+	private volatile int peak = -1;
+
+	/** The loudest sample passed on since the last call; -1 if none went through here. */
+	int takePeak() {
+		int p = peak;
+		peak = -1;
+		return p;
+	}
+
+	/** The filters start over with the next sound. */
+	void clear() {
+		clear = true;
+	}
+
 	/** The YouTube equalizer's effects on or off for what plays from now on. */
 	void setFx(boolean on) {
 		fx = on;
@@ -118,6 +133,11 @@ final class StageAudioProcessor implements AudioProcessor {
 			}
 
 			dsp.process(samples, frames, f, p);
+			if ((frames > 0) && (Float.isNaN(samples[2 * frames - 1]) || Float.isNaN(samples[2 * frames - 2]))) {
+				// Once in a filter it never leaves it, and what comes out is silence from there on.
+				dsp.reset();
+				java.util.Arrays.fill(samples, 0, 2 * frames, 0f);
+			}
 
 			for (int i = 0, n = frames * 2; i < n; i++) {
 				int v = Math.round(samples[i] * 32767f);
@@ -130,6 +150,9 @@ final class StageAudioProcessor implements AudioProcessor {
 		}
 
 		scratch.flip();
+		int top = Math.max(0, peak);
+		for (int i = 0; i + 1 < size; i += 14) top = Math.max(top, Math.abs(scratch.getShort(i)));
+		peak = top;
 		output = scratch;
 	}
 

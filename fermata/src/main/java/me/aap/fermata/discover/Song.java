@@ -102,7 +102,7 @@ public final class Song {
 	JSONObject toJson() throws JSONException {
 		JSONObject o = new JSONObject().put("i", id).put("t", title).put("w", time);
 		if (artist != null) o.put("a", artist);
-		if (plays > 1) o.put("n", plays);
+		if (plays != 1) o.put("n", plays);
 		return o;
 	}
 
@@ -113,7 +113,7 @@ public final class Song {
 		String t = o.optString("t");
 		if (id.isEmpty() || t.isEmpty()) return null;
 		String a = o.optString("a");
-		return new Song(id, t, a.isEmpty() ? null : a, o.optLong("w"), Math.max(1, o.optInt("n", 1)));
+		return new Song(id, t, a.isEmpty() ? null : a, o.optLong("w"), Math.max(0, o.optInt("n", 1)));
 	}
 
 	@Override

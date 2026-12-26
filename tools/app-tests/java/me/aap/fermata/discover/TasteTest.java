@@ -63,4 +63,48 @@ public class TasteTest {
 		assertEquals(all.size(), RadioPlayer.get().genres(false).size());
 		PlayHistory.get().clear();
 	}
+
+	/** Recently played and Most played are emptied apart. */
+	@Test
+	public void clearedApart() {
+		PlayHistory h = PlayHistory.get();
+		h.clear();
+		for (int i = 0; i < 3; i++) h.played(new Song("a", "A", "One", 0, 0));
+		h.played(new Song("b", "B", "Two", 0, 0));
+		h.clearRecent();
+		assertEquals(0, h.recent().size());
+		assertEquals(1, h.most().size());
+		assertEquals(3, h.most().get(0).plays);
+		// Played once only: nothing of it is left.
+		assertEquals(1, h.list().size());
+		h.played(new Song("a", "A", "One", 0, 0));
+		h.played(new Song("b", "B", "Two", 0, 0));
+		assertEquals(2, h.recent().size());
+		assertEquals(4, h.most().get(0).plays);
+		h.clearMost();
+		assertEquals(0, h.most().size());
+		assertEquals(2, h.recent().size());
+		// Counted from nothing: also once it was read back from the file.
+		h.played(new Song("a", "A", "One", 0, 0));
+		assertEquals(0, h.most().size());
+		h.played(new Song("a", "A", "One", 0, 0));
+		assertEquals(2, h.most().get(0).plays);
+		h.clear();
+	}
+
+	@Test
+	public void hiddenGenresAreNotOffered() throws Exception {
+		Mood.ROCK.setShown(false);
+		Mood.CHILL.setShown(false);
+		try {
+			assertEquals(false, RadioPlayer.get().genres(false).contains(Mood.ROCK));
+			assertEquals(false, Mood.shown(false).contains(Mood.CHILL));
+			assertEquals(true, Mood.all(false).contains(Mood.CHILL));
+			assertEquals(0, Song.fromJson(new Song("a", "A", null, 1, 0).toJson()).plays);
+		} finally {
+			Mood.ROCK.setShown(true);
+			Mood.CHILL.setShown(true);
+		}
+		assertEquals(true, RadioPlayer.get().genres(false).contains(Mood.ROCK));
+	}
 }

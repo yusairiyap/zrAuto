@@ -49,18 +49,21 @@ import me.aap.fermata.ytdl.YtDownloads;
 abstract class SongsWidget extends HomeWidgetView {
 	private static final int LOOK_COVERS = 0;
 
-	/** One cover: of {@code song}, or of the {@code radio} station it is; {@code count}: said on the cover, how often it was played. */
+	/** One cover: of {@code song}, or of the {@code radio} station it is; {@code count}: how often it was played; {@code share}: that
+	 * against the one played most, 0 to 1. */
 	protected record Tile(@NonNull String key, CharSequence title, @Nullable CharSequence sub, @NonNull Song song, boolean radio,
-												@Nullable String count, Runnable click, @Nullable Runnable menu) {
+												@Nullable String count, float share, Runnable click, @Nullable Runnable menu) {
 		boolean sameAs(Tile t) {
 			return key.equals(t.key) && title.toString().contentEquals(t.title) && String.valueOf(sub).equals(String.valueOf(t.sub)) &&
-					Objects.equals(count, t.count);
+					Objects.equals(count, t.count) && (share == t.share);
 		}
 	}
 
 	private static final int VIEW_ROW = 0;
 	private static final int VIEW_COVER = 1;
 	private static final int VIEW_STRIP = 2;
+	/** The height of the title under a cover of the strip, dp. */
+	private static final int STRIP_NAME = 19;
 	/** What was tapped has this long to start playing before its cover stops saying that it will. */
 	private static final long PENDING_MS = 12_000;
 
@@ -72,7 +75,7 @@ abstract class SongsWidget extends HomeWidgetView {
 	private HomeSkeleton skeleton;
 	private int coverPx;
 	private boolean covers = true;
-	/** One cell high: a row of covers, their names beside them where the card is wide enough ({@code stripPx} wide each, else 0). */
+	/** One cell high: a row of covers with the title under them where there is the height for it ({@code stripPx} wide each, else 0). */
 	private boolean strip;
 	private int stripPx;
 	/** The song tapped that is not heard yet. */
@@ -103,6 +106,11 @@ abstract class SongsWidget extends HomeWidgetView {
 
 	/** Whether it is being looked for right now. */
 	protected boolean isLoading() {
+		return false;
+	}
+
+	/** Whether its songs have a bar under them, see {@link Tile#share}. */
+	protected boolean hasBars() {
 		return false;
 	}
 
@@ -242,16 +250,18 @@ abstract class SongsWidget extends HomeWidgetView {
 		boolean flat = getCellsH() == 1;
 		boolean c = flat || (optInt("look", LOOK_COVERS) == LOOK_COVERS);
 		int wide = Math.max(px(40), widthPx() - px(28));
-		int beside = 0;
+		int named = 0;
 		int spans = 1;
 		int size;
 		boolean names = optBool("names", true);
 		if (flat) {
-			size = Math.max(px(40), Math.min(px(150), Math.min(wide, heightPx() - px(28))));
-			// Two cells take one song with its name, three and more also show that there are others.
-			if (names && (wide >= size + px(84))) beside = (wide < px(210)) ? wide : Math.min(size + px(150), Math.round(wide * 0.66f));
+			int room = heightPx() - px(28);
+			names &= (room - px(STRIP_NAME)) >= px(40);
+			size = Math.max(px(40), Math.min(px(150), Math.min(wide, names ? room - px(STRIP_NAME) : room)));
+			// A name has a little more than a small cover's width, so that "Road trip" is not cut.
+			if (names) named = Math.min(wide, Math.max(size, px(62)));
 		} else if (c) {
-			int under = names ? px(40) : px(8);
+			int under = names ? px(hasBars() ? 50 : 40) : px(8);
 			int room = Math.max(px(56), heightPx() - px(28) - px(34) - px(6));
 			spans = Math.max(1, room / (px(92) + under));
 			size = Math.max(px(40), Math.min(Math.min(px(150), wide + px(8)), room / spans - under));
@@ -271,13 +281,13 @@ abstract class SongsWidget extends HomeWidgetView {
 			slp.topMargin = flat ? 0 : px(10);
 			skeleton.setLayoutParams(slp);
 		}
-		if (c) skeleton.setCovers(flat ? size : size - px(8), px(8), names && !flat);
+		if (c) skeleton.setCovers(flat ? size : size - px(8), px(8), names);
 		else skeleton.setRows(48, 40, 40, spans);
-		if ((c == covers) && (flat == strip) && (beside == stripPx) && (size == coverPx) && (spans == glm.getSpanCount())) return;
+		if ((c == covers) && (flat == strip) && (named == stripPx) && (size == coverPx) && (spans == glm.getSpanCount())) return;
 		boolean other = (c != covers) || (flat != strip);
 		covers = c;
 		strip = flat;
-		stripPx = beside;
+		stripPx = named;
 		coverPx = size;
 		glm.setSpanCount(spans);
 		glm.setOrientation(c ? RecyclerView.HORIZONTAL : RecyclerView.VERTICAL);
@@ -361,12 +371,12 @@ abstract class SongsWidget extends HomeWidgetView {
 
 	/** A tile that plays {@code songs} from {@code idx} on. */
 	protected final Tile songTile(List<Song> songs, int idx, @Nullable CharSequence sub, String name) {
-		return songTile(songs, idx, sub, name, null);
+		return songTile(songs, idx, sub, name, null, -1);
 	}
 
-	protected final Tile songTile(List<Song> songs, int idx, @Nullable CharSequence sub, String name, @Nullable String count) {
+	protected final Tile songTile(List<Song> songs, int idx, @Nullable CharSequence sub, String name, @Nullable String count, float share) {
 		Song s = songs.get(idx);
-		return new Tile(s.id, s.shownTitle(), sub, s, false, count, () -> play(songs, idx, name), () -> showMenu(s));
+		return new Tile(s.id, s.shownTitle(), sub, s, false, count, share, () -> play(songs, idx, name), () -> showMenu(s));
 	}
 
 	private void play(List<Song> songs, int idx, String name) {
@@ -437,7 +447,7 @@ abstract class SongsWidget extends HomeWidgetView {
 	}
 
 	private final class Holder extends RecyclerView.ViewHolder {
-		/** The names are under the cover; else they are beside it. */
+		/** The names are under the cover (in a strip only the title); else they are beside it. */
 		private final boolean cover;
 		private final boolean inStrip;
 		private final LinearLayout box;
@@ -448,6 +458,8 @@ abstract class SongsWidget extends HomeWidgetView {
 		private final LinearLayout texts;
 		private final TextView title;
 		private final TextView sub;
+		private final LinearLayout played;
+		private final ShareBar bar;
 		private String shown;
 		@Nullable
 		private Tile tile;
@@ -455,24 +467,23 @@ abstract class SongsWidget extends HomeWidgetView {
 
 		Holder(int type) {
 			super(new FrameLayout(ctx));
-			cover = type == VIEW_COVER;
+			cover = type != VIEW_ROW;
 			inStrip = type == VIEW_STRIP;
-			boolean across = cover || inStrip;
 			FrameLayout root = (FrameLayout) itemView;
-			root.setLayoutParams(new RecyclerView.LayoutParams(across ? ViewGroup.LayoutParams.WRAP_CONTENT : ViewGroup.LayoutParams.MATCH_PARENT,
-					across ? ViewGroup.LayoutParams.MATCH_PARENT : ViewGroup.LayoutParams.WRAP_CONTENT));
+			root.setLayoutParams(new RecyclerView.LayoutParams(cover ? ViewGroup.LayoutParams.WRAP_CONTENT : ViewGroup.LayoutParams.MATCH_PARENT,
+					cover ? ViewGroup.LayoutParams.MATCH_PARENT : ViewGroup.LayoutParams.WRAP_CONTENT));
 			box = new LinearLayout(ctx);
 			box.setOrientation(cover ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
-			box.setGravity(cover ? Gravity.TOP : Gravity.CENTER_VERTICAL);
+			box.setGravity(inStrip ? Gravity.CENTER_HORIZONTAL : cover ? Gravity.TOP : Gravity.CENTER_VERTICAL);
 			if (inStrip) box.setPadding(0, 0, px(8), 0);
 			else box.setPadding(px(4), px(4), px(4), px(4));
 			box.setBackground(HomeUi.pressable(ripple(), 0, px(14)));
 			box.setClickable(true);
 			box.setFocusable(true);
-			root.addView(box, new FrameLayout.LayoutParams(across ? ViewGroup.LayoutParams.WRAP_CONTENT : ViewGroup.LayoutParams.MATCH_PARENT,
+			root.addView(box, new FrameLayout.LayoutParams(cover ? ViewGroup.LayoutParams.WRAP_CONTENT : ViewGroup.LayoutParams.MATCH_PARENT,
 					ViewGroup.LayoutParams.WRAP_CONTENT, inStrip ? Gravity.CENTER_VERTICAL : Gravity.TOP));
 
-			int round = px(across ? 14 : 10);
+			int round = px(cover ? 14 : 10);
 			frame = new FrameLayout(ctx);
 			HomeImages.round(frame, round);
 			art = new ImageView(ctx);
@@ -507,24 +518,27 @@ abstract class SongsWidget extends HomeWidgetView {
 
 			texts = new LinearLayout(ctx);
 			texts.setOrientation(LinearLayout.VERTICAL);
-			title = line(ROLE_PRIMARY, cover ? 12.5f : 14, true);
+			title = line(ROLE_PRIMARY, inStrip ? 12 : cover ? 12.5f : 14, true);
+			if (inStrip) title.setGravity(Gravity.CENTER_HORIZONTAL);
 			sub = line(ROLE_SECONDARY, cover ? 11 : 12, false);
-			LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(across ? px(40) : 0, ViewGroup.LayoutParams.WRAP_CONTENT, across ? 0 : 1f);
+			LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(cover ? px(40) : 0, ViewGroup.LayoutParams.WRAP_CONTENT, cover ? 0 : 1f);
 			if (cover) tlp.topMargin = px(3);
 			else tlp.setMarginStart(px(10));
 			box.addView(texts, tlp);
+			// How often it was played, against the one played most: a bar under the artist, in a list with the number at its end.
+			played = new LinearLayout(ctx);
+			played.setOrientation(LinearLayout.HORIZONTAL);
+			played.setGravity(Gravity.CENTER_VERTICAL);
+			bar = new ShareBar(ctx);
+			played.addView(bar, new LinearLayout.LayoutParams(0, px(5), 1f));
 			if (!cover) {
-				LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-				clp.setMarginStart(px(6));
-				count.setBackground(HomeUi.round(softFill(), px(10)));
-				if (inStrip) {
-					clp.setMarginStart(0);
-					clp.topMargin = px(5);
-					texts.addView(count, clp);
-				} else {
-					box.addView(count, clp);
-				}
+				count.setBackground(null);
+				count.setPadding(px(8), 0, 0, 0);
+				played.addView(count);
 			}
+			LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+			plp.topMargin = px(5);
+			texts.addView(played, plp);
 		}
 
 		private TextView line(int role, float sp, boolean bold) {
@@ -541,14 +555,16 @@ abstract class SongsWidget extends HomeWidgetView {
 		void bind(Tile t) {
 			boolean sameTile = (tile != null) && tile.song.id.equals(t.song.id);
 			tile = t;
-			int size = cover ? coverPx - px(8) : coverPx;
+			int size = (cover && !inStrip) ? coverPx - px(8) : coverPx;
 			size(frame, size, size);
 			boolean names = inStrip ? (stripPx > 0) : (!cover || optBool("names", true));
 			show(texts, names);
-			if (cover) size(texts, size, ViewGroup.LayoutParams.WRAP_CONTENT);
-			else if (inStrip && names) size(texts, stripPx - size - px(18), ViewGroup.LayoutParams.WRAP_CONTENT);
+			if (cover) size(texts, (inStrip && names) ? stripPx : size, ViewGroup.LayoutParams.WRAP_CONTENT);
 			title.setText(t.title);
-			show(sub, t.sub != null);
+			show(sub, (t.sub != null) && !inStrip);
+			boolean bars = hasBars() && (t.count != null) && !inStrip;
+			show(played, bars);
+			if (bars) bar.set(t.share, softFill(), ArtAccent.accentOr(color(ROLE_ACCENT)), !sameTile && host.animate());
 			sub.setText(t.sub);
 			show(count, (t.count != null) && (!inStrip || (size >= px(58))));
 			count.setText(t.count);

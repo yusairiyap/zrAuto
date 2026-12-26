@@ -14,6 +14,7 @@ import me.aap.fermata.discover.Song;
 import me.aap.fermata.ui.home.HomeHost;
 import me.aap.fermata.ui.home.HomeOption;
 import me.aap.fermata.ui.home.HomeWidgetType;
+import me.aap.fermata.ui.view.TopToast;
 
 /** Radio: from the song that plays, the stations started before, and moods. */
 final class RadioWidget extends SongsWidget {
@@ -51,19 +52,19 @@ final class RadioWidget extends SongsWidget {
 			boolean there = (on != null) && ((RadioPlayer.moodOf(on) != null) || kept.stream().anyMatch(k -> k.id.equals(on.id)));
 			if (!there && (s != null) && (s.videoId() != null)) {
 				seen.add(s.id);
-				l.add(new Tile("now " + s.id, ctx.getString(R.string.radio_now), s.shownTitle(), s, true, null, () -> startRadio(s), null));
+				l.add(new Tile("now " + s.id, ctx.getString(R.string.radio_now), s.shownTitle(), s, true, null, -1, () -> startRadio(s), null));
 			}
 		}
 		for (Song s : kept) {
 			if ((RadioPlayer.moodOf(s) != null) || !seen.add(s.id)) continue;
-			l.add(new Tile(s.id, s.shownTitle(), s.shownArtist(), s, true, null, () -> startRadio(s), () -> showMenu(s)));
+			l.add(new Tile(s.id, s.shownTitle(), s.shownArtist(), s, true, null, -1, () -> startRadio(s), () -> showMenu(s)));
 		}
 		boolean genres = optBool("genres", true);
 		// The genres the user plays most come before the moods, the others after them.
 		List<Mood> known = genres ? RadioPlayer.get().genres(true) : List.of();
 		if (known.size() > 4) known = known.subList(0, 4);
 		for (Mood m : known) l.add(mood(m));
-		if (optBool("moods", true)) for (Mood m : Mood.all(false)) l.add(mood(m));
+		if (optBool("moods", true)) for (Mood m : Mood.shown(false)) l.add(mood(m));
 		if (genres) for (Mood m : RadioPlayer.get().genres(false)) if (!known.contains(m)) l.add(mood(m));
 		return l;
 	}
@@ -71,12 +72,34 @@ final class RadioWidget extends SongsWidget {
 	private Tile mood(Mood m) {
 		Song s = RadioPlayer.stationOf(m);
 		// The key says which pictures are on it: with others it is drawn again.
-		return new Tile(s.id + RadioPlayer.get().artOf(m), ctx.getString(m.title), null, s, true, null, () -> startRadio(s), null);
+		return new Tile(s.id + RadioPlayer.get().artOf(m), ctx.getString(m.title), null, s, true, null, -1, () -> startRadio(s), () -> showMenu(m));
 	}
 
 	@Override
 	protected int stateOf(Tile t) {
 		return t.song().id.equals(RadioPlayer.get().getLoading()) ? TileGlow.LOADING : t.song().id.equals(station) ? TileGlow.ON : TileGlow.OFF;
+	}
+
+	/** A mood or genre: hidden from here, or all of them looked through. */
+	private void showMenu(Mood m) {
+		Song s = RadioPlayer.stationOf(m);
+		String name = ctx.getString(m.title);
+		act().getContextMenu().show(b -> {
+			b.setTitle(name);
+			b.addItem(R.id.radio_start, R.drawable.radio, R.string.radio_start).setHandler(i -> {
+				startRadio(s);
+				return true;
+			});
+			b.addItem(R.id.radio_hide, R.drawable.set_visibility_off, ctx.getString(R.string.radio_hide, name)).setHandler(i -> {
+				m.setShown(false);
+				TopToast.show(m.icon, R.string.radio_hidden, name);
+				return true;
+			});
+			b.addItem(R.id.radio_manage, R.drawable.set_tune, R.string.radio_manage).setHandler(i -> {
+				open(R.id.discover_fragment);
+				return true;
+			});
+		});
 	}
 
 	private void showMenu(Song s) {

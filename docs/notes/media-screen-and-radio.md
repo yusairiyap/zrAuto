@@ -111,3 +111,12 @@ Built December 2026. The parts that only a car can show are listed at the end: n
 
 Sources: https://developer.android.com/training/cars/media/create-media-browser/content-hierarchy , `.../content-styles` , `.../custom-browse-actions` ,
 https://developer.android.com/training/cars/media/enable-playback
+
+## Cleared apart, bars, hidden moods (December 26)
+
+- **Recently played and Most played are cleared apart** though both are `PlayHistory`: `clearRecent` drops the time of a song (`Song.time` 0: not in `recent()`)
+  and forgets the ones played once; `clearMost` sets `plays` to 0. For what was played lately ask `recent()`, not `list()` (that one is for the taste).
+- **Most played has a bar** under the artist (`ShareBar`, `Tile.share`: against the song played most), in a list with the number at its end.
+- **Hiding a mood or genre**: `Mood#isShown/setShown` (`DiscoverPrefs.MOODS_HIDDEN`), by chips in Music discovery or by holding one on the Radio card. `Mood.shown(genres)`
+  is what to offer (card and car), `Mood.all` everything there is.
+- **One cell high** the title is under the cover (`STRIP_NAME`), not beside it; without the height for that the covers go without.

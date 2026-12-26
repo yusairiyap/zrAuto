@@ -214,6 +214,8 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	/** A controller's command is running as a key binding: see interceptTransport(). */
 	private boolean routingTransport;
 	private boolean playOnAudioFocus;
+	/** Paused only for as long as another app has the sound, see {@link #isAwaitingFocus}. */
+	private boolean awaitingFocus;
 	private boolean isMuted;
 	private boolean tryAnotherEngine;
 	@NonNull
@@ -779,10 +781,8 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			case STATE_PAUSED -> {
 				MediaEngine eng = getEngine();
 				if ((eng == null) || (eng.getSource() == null)) return resume();
-				if (!eng.requestAudioFocus(audioManager, audioFocusReq)) {
-					Log.i("Audio focus request failed");
-					return completedVoid();
-				}
+				playOnAudioFocus = awaitingFocus = false;
+				if (!takeFocus(eng, eng.getSource())) return completedVoid();
 				long pos = state.getPosition();
 				float speed = getSpeed(engine.getSource());
 				state =
@@ -873,7 +873,14 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	@Override
 	public void onPause() {
 		if (interceptTransport(KeyTester.Transport.PAUSE)) return;
+		// The user's own: another app giving the sound back does not start it again.
+		playOnAudioFocus = awaitingFocus = false;
 		doPause();
+	}
+
+	/** Paused by another app that needs the sound for a moment (a call, a voice prompt): playback goes on by itself after it. */
+	boolean isAwaitingFocus() {
+		return awaitingFocus;
 	}
 
 	private void doPause() {
@@ -2285,6 +2292,14 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		return publishedMetadata;
 	}
 
+	private boolean takeFocus(MediaEngine eng, PlayableItem i) {
+		service.beforePlay(i);
+		if (eng.requestAudioFocus(audioManager, audioFocusReq)) return true;
+		DiagnosticLog.w(LogCat.FOCUS, "audio focus refused", "item=" + i, "foreground=" + FermataMediaService.isForeground());
+		service.notPlaying();
+		return false;
+	}
+
 	@Override
 	public void onAudioFocusChange(int focusChange) {
 		Log.i("Audio focus event received: ", focusChange);
@@ -2294,7 +2309,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			case AUDIOFOCUS_GAIN:
 				if (playOnAudioFocus) {
 					playOnAudioFocus = false;
-					onPlay();
+					goOn();
 				} else if (isMuted) {
 					isMuted = false;
 					var eng = getEngine();
@@ -2314,7 +2329,8 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			default:
 				if (isPlaying()) {
 					playOnAudioFocus = true;
-					onPause();
+					awaitingFocus = focusChange == AUDIOFOCUS_LOSS_TRANSIENT;
+					doPause();
 				}
 
 				break;
@@ -2454,10 +2470,8 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		playOnPrepared = true;
 		tryAnotherEngine = true;
 
-		if (!eng.requestAudioFocus(audioManager, audioFocusReq)) {
-			Log.i("Audio focus request failed");
-			return;
-		}
+		playOnAudioFocus = awaitingFocus = false;
+		if (!takeFocus(eng, i)) return;
 
 		ensureAudioEffectsBeforePrepare(eng, i);
 		eng.prepare(i);

@@ -466,5 +466,21 @@ Car mode's own use of the key and key bindings still come first. Tested off the 
   `loudnessDb`, corrects the volume if the player did not, and raises a quiet song (up to 6 dB) **only when the page's effects are on**, as an element's
   volume can't go over 1 and Web Audio only for this would bring back the choppy starts. Log: `level: loudness=.. want=.. boost=..`.
 - Streamed songs can't be crossfaded: the page has one player.
+
+### A joined song froze (December 26, from a tablet's log)
+
+- **Seen**: `ENGINE no progress` some way into a song that had been joined (6.5 s, 64 s), never in one that started by itself; nothing
+  helped but a new player. **Cause**: the silence `JoinAudioProcessor` leaves out at a song's start (up to 1 s) keeps ExoPlayer's clock that far behind what
+  is really read. For a file, `DefaultLoadControl` reads on only with less than 1 s left, so with 998 ms left out (plus the decoder's own delay) that never came:
+  the song ended where the first read (1 MB) ended. The held-back end (silence + crossfade) could keep the *next* file from being read the same way.
+  `ExoPlayerEngine.JoinLoadControl` reads on with less than 20 s plus the crossfade left while songs may be joined (sound only). `AfterTheJoinTest`.
+- **ExoPlayer ignores a seek to the millisecond it is at**, so the watchdog's "seek in place" did nothing: `seekInPlace` goes a little off (and past what was left out).
+- **Android 17 silences an app that plays off screen without a foreground service**, with no error, and refuses it the audio focus
+  (developer.android.com/about/versions/17/changes/bg-audio). `FermataMediaService#goForeground`: kept through a pause another app causes
+  (`isAwaitingFocus`, 30 min at most) and through a short "stopped" between two songs (`LEAVE_MS`), taken before the focus is asked for (`beforePlay`),
+  and tried again when refused. `STATE not in the foreground: may be silenced`, `FOCUS audio focus refused`. `OtherAppsSoundTest`. Not seen on a device: found by reading.
+- **`ENGINE sound check`** (local files, once a song and when something changes): the level that came `in` from the decoder and went `out` after the effects,
+  gain, player and device volume, output, foreground. A silence shows there where it comes from. `volume was left down` / `effects let no sound through` put themselves right.
+- Up next (fullscreen panel and the tab's search panel) shows each video's channel (`YoutubeAddon#channelOf`); unknown ones are asked for once (`lookUpChannels`, oEmbed).
 - Not covered by the tests: decoding with the phone's own codecs (`Loudness#decode`); look for `loudness measured` / `loudness not measured`. A file
   that could not be measured plays as it is and is tried again after the app's next start.

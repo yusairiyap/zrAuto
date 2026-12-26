@@ -17,7 +17,7 @@ import me.aap.fermata.ui.view.TopToast;
 import me.aap.utils.ui.UiUtils;
 
 /** The songs played last: a tap plays one, with the others behind it. */
-class RecentWidget extends SongsWidget {
+public class RecentWidget extends SongsWidget {
 	private View clear;
 
 	RecentWidget(HomeHost host, HomeWidgetType type) {
@@ -25,7 +25,22 @@ class RecentWidget extends SongsWidget {
 	}
 
 	protected List<Song> songs() {
-		return PlayHistory.get().list();
+		return PlayHistory.get().recent();
+	}
+
+	protected int clearTitle() {
+		return R.string.recent_clear;
+	}
+
+	/** Asks, and empties Most played or Recently played; the other one stays. */
+	public static void clear(android.content.Context ctx, boolean most) {
+		int icon = most ? R.drawable.most_played : R.drawable.history;
+		UiUtils.showQuestion(ctx, most ? R.string.most_clear : R.string.recent_clear,
+				most ? R.string.most_clear_question : R.string.recent_clear_question, icon).onSuccess(v -> {
+			if (most) PlayHistory.get().clearMost();
+			else PlayHistory.get().clearRecent();
+			TopToast.show(icon, most ? R.string.most_cleared : R.string.recent_cleared);
+		});
 	}
 
 	/** How often {@code s} was played, where that is what the card is about. */
@@ -35,12 +50,7 @@ class RecentWidget extends SongsWidget {
 
 	@Override
 	protected void addHeaderExtras(LinearLayout head) {
-		ImageView b = iconButton(R.drawable.delete, 30, ROLE_SECONDARY, R.string.play_history_clear, () ->
-				UiUtils.showQuestion(act().getContext(), R.string.play_history_clear, R.string.play_history_clear_question, R.drawable.history)
-						.onSuccess(v -> {
-							PlayHistory.get().clear();
-							TopToast.show(R.drawable.history, R.string.play_history_cleared);
-						}));
+		ImageView b = iconButton(R.drawable.delete, 30, ROLE_SECONDARY, clearTitle(), () -> clear(act().getContext(), hasBars()));
 		trackSoft(b, 15);
 		head.addView(b);
 		clear = b;
@@ -59,7 +69,12 @@ class RecentWidget extends SongsWidget {
 		clear.setVisibility(songs.isEmpty() ? View.GONE : View.VISIBLE);
 		String name = ctx.getString(getType().name);
 		List<Tile> l = new ArrayList<>(songs.size());
-		for (int i = 0; i < songs.size(); i++) l.add(songTile(songs, i, songs.get(i).shownArtist(), name, countOf(songs.get(i))));
+		int top = 1;
+		for (Song s : songs) top = Math.max(top, s.plays);
+		for (int i = 0; i < songs.size(); i++) {
+			Song s = songs.get(i);
+			l.add(songTile(songs, i, s.shownArtist(), name, countOf(s), (float) s.plays / top));
+		}
 		return l;
 	}
 

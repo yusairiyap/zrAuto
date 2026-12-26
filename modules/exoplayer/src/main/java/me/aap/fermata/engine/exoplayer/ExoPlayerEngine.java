@@ -114,6 +114,23 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		}
 	}
 
+	/**
+	 * Reads on in time while songs are joined. What {@link JoinAudioProcessor} leaves out at a song's start and holds back of its end
+	 * keeps the player's clock behind the sound: it takes that much for loaded and still to be played. In a file ExoPlayer reads on
+	 * only with less than a second left, so once that much was left out it never did, and the song froze, with no error, where what
+	 * it had read by then ended.
+	 */
+	private static final class JoinLoadControl extends androidx.media3.exoplayer.DefaultLoadControl {
+		/** The least that has to be loaded, by the player's clock; 0: as ExoPlayer has it. */
+		volatile long leastUs;
+
+		@Override
+		public boolean shouldContinueLoading(@NonNull Parameters p) {
+			return super.shouldContinueLoading(p) || (p.bufferedDurationUs < leastUs);
+		}
+	}
+
+	private final JoinLoadControl loadControl = new JoinLoadControl();
 	private final Accessor accessor = new Accessor(this);
 	/** Sent with the requests of what plays; read by the loading threads. */
 	private volatile String userAgent;
@@ -170,8 +187,26 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 						.setAudioProcessorChain(
 								new DefaultAudioSink.DefaultAudioProcessorChain(joinProc, audioProc, stageProc)).build();
 			}
-		}).setMediaSourceFactory(msFactory).setWakeMode(C.WAKE_MODE_LOCAL).build();
+		}).setMediaSourceFactory(msFactory).setLoadControl(loadControl).setWakeMode(C.WAKE_MODE_LOCAL).build();
 		player.addListener(this);
+		player.addAnalyticsListener(new androidx.media3.exoplayer.analytics.AnalyticsListener() {
+			// The player gets over these by itself, or tries to: a silence may be one that it did not.
+			@Override
+			public void onAudioSinkError(@NonNull EventTime t, @NonNull Exception err) {
+				DiagnosticLog.w(LogCat.ENGINE, "sound output error", "item=" + ExoPlayerEngine.this.source, err);
+			}
+
+			@Override
+			public void onAudioCodecError(@NonNull EventTime t, @NonNull Exception err) {
+				DiagnosticLog.w(LogCat.ENGINE, "sound decoder error", "item=" + ExoPlayerEngine.this.source, err);
+			}
+
+			@Override
+			public void onAudioUnderrun(@NonNull EventTime t, int size, long sizeMs, long sinceMs) {
+				DiagnosticLog.w(LogCat.ENGINE, "sound output ran empty", "item=" + ExoPlayerEngine.this.source, "bufferMs=" + sizeMs,
+						"lastFedMs=" + sinceMs);
+			}
+		});
 
 		try {
 			Field f = player.getClass().getDeclaredField("internalPlayer");
@@ -217,7 +252,10 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		this.source = source;
 		ahead = null; // setMediaItem() below clears the player's list.
 		headMs = 0;
-		joinProc.start(!source.isVideo() && !source.isStream() && source.getLib().getPrefs().getGaplessPref(),
+		boolean gapless = !source.isVideo() && !source.isStream() && source.getLib().getPrefs().getGaplessPref();
+		// Up to 3 s of silence and the crossfade, with room to spare: it is sound only.
+		loadControl.leastUs = gapless ? (20 + source.getLib().getPrefs().getCrossfadePref()) * 1_000_000L : 0;
+		joinProc.start(gapless,
 				source.getLib().getPrefs().getNormalizePref(), gainOf(source));
 		// A Music tab track never shows subtitles (its tab does not, and its picture is off): generating
 		// them would only make its sound wait on the transcriptor.
@@ -379,6 +417,68 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		checkStall(gen, src, player.getCurrentPosition(), false, 3000);
 	}
 
+	/**
+	 * Has everything from the file to the sound output start over where it plays. ExoPlayer does nothing for a seek to the very
+	 * position it is at, so it is a little off; a joined song goes on from where it really is, see {@link #pos}.
+	 */
+	private void seekInPlace(long now) {
+		long to = now + headMs;
+		if (headMs != 0) {
+			headMs = 0;
+			joinProc.seeked(gainOf(source));
+		}
+		player.seekTo((to == now) ? (now + 5) : to);
+	}
+
+	// What the last "sound check" line said, without the numbers that change all the time.
+	private String soundLogged;
+	private int mutedChecks;
+
+	/**
+	 * The file plays, its clock moves: whether anything of it can be heard. The song's own level, what is left of it after the
+	 * effects, the player's volume, the device's, and whether the system lets an app off screen be heard at all are logged once per
+	 * song and when they change, so that a silence shows where it comes from; what this player did wrong itself is put right.
+	 */
+	private void checkSound(PlayableItem src, long pos) {
+		int in = joinProc.takePeak();
+		int out = stageProc.takePeak();
+		if (checkVolume()) DiagnosticLog.w(LogCat.ENGINE, "volume was left down, brought back", "item=" + src, "pos=" + pos);
+		mutedChecks = ((in > 1000) && (out >= 0) && (out < 8)) ? mutedChecks + 1 : 0;
+		if (mutedChecks == 2) {
+			DiagnosticLog.w(LogCat.ENGINE, "effects let no sound through, reset", "item=" + src, "pos=" + pos, "in=" + in, "out=" + out,
+					"gain=" + joinProc.getGain());
+			joinProc.setGain(1f);
+			stageProc.clear();
+			seekInPlace(pos);
+		}
+		if (!DiagnosticLog.isEnabled()) return;
+		try {
+			Context ctx = FermataApplication.get();
+			var am = (android.media.AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+			if (am == null) return;
+			int vol = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC);
+			String to = "?";
+			if (android.os.Build.VERSION.SDK_INT >= 33) {
+				var d = am.getAudioDevicesForAttributes(new android.media.AudioAttributes.Builder()
+						.setUsage(android.media.AudioAttributes.USAGE_MEDIA).build());
+				if (!d.isEmpty()) to = d.get(0).getType() + ":" + d.get(0).getProductName();
+			}
+			var proc = new android.app.ActivityManager.RunningAppProcessInfo();
+			android.app.ActivityManager.getMyMemoryState(proc);
+			String said = src.getId() + "|" + to + "|" + (vol == 0) + "|" + am.isStreamMute(android.media.AudioManager.STREAM_MUSIC) + "|" +
+					me.aap.fermata.media.service.FermataMediaService.isForeground() + "|" + (getVolumeNow() < 0.05f) + "|" + (out == 0);
+			if (said.equals(soundLogged)) return;
+			soundLogged = said;
+			DiagnosticLog.log(LogCat.ENGINE, "sound check", "item=" + src, "pos=" + pos, "in=" + in, "out=" + out, "gain=" + joinProc.getGain(),
+					"playerVolume=" + getVolumeNow(), "deviceVolume=" + vol + "/" + am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC),
+					"muted=" + am.isStreamMute(android.media.AudioManager.STREAM_MUSIC), "output=" + to,
+					"foreground=" + me.aap.fermata.media.service.FermataMediaService.isForeground(), "importance=" + proc.importance,
+					"othersPlaying=" + Math.max(0, am.getActivePlaybackConfigurations().size() - 1));
+		} catch (RuntimeException ex) {
+			DiagnosticLog.w(LogCat.ENGINE, "sound check failed", ex);
+		}
+	}
+
 	private void checkStall(int gen, PlayableItem src, long at, boolean midPlay, long delay) {
 		FermataApplication.get().getHandler().postDelayed(() -> {
 			if ((gen != stallGen) || (source != src) || (accessor.player == null)) return;
@@ -387,6 +487,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 			long now = player.getCurrentPosition();
 			if ((player.getPlaybackState() != Player.STATE_READY) || (now > at + 300)) {
 				// Moving (or legitimately not: buffering, ended): watched on.
+				checkSound(src, now);
 				checkStall(gen, src, now, true, 4000);
 				return;
 			}
@@ -408,7 +509,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 				// the sound's clock): off for this track, the seek's flush takes it out of the pipeline.
 				audioProc.setBypass(true);
 				DiagnosticLog.w(LogCat.ENGINE, "stall: SubGen holding the sound, off for this track", "item=" + src, "pos=" + now);
-				player.seekTo(now);
+				seekInPlace(now);
 				checkStall(gen, src, now, midPlay, 4000);
 				return;
 			}
@@ -430,7 +531,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 				// picture goes off, the seek's flush gets the sound going again without it.
 				DiagnosticLog.w(LogCat.ENGINE, "stall: screen gone, picture off", "item=" + src);
 				setVideoTrackDisabled(true);
-				player.seekTo(now);
+				seekInPlace(now);
 				checkStall(gen, src, now, midPlay, 3000);
 				return;
 			}
@@ -445,7 +546,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 				// Frozen part way through: a seek to where it is restarts the decoders from a key frame.
 				stallNudged = true;
 				DiagnosticLog.w(LogCat.ENGINE, "stall: seek in place", "item=" + src, "pos=" + now);
-				player.seekTo(now);
+				seekInPlace(now);
 				checkStall(gen, src, now, true, 4000);
 				return;
 			}

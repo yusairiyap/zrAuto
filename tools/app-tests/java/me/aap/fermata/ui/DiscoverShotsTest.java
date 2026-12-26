@@ -121,4 +121,29 @@ public class DiscoverShotsTest extends Pictures {
 		a.showFragment(R.id.discover_fragment);
 		picture("discovery-page");
 	}
+
+	/** Long press on a mood. */
+	@Test
+	@Config(qualifiers = "w411dp-h891dp-night-xhdpi")
+	public void moodMenu() throws Exception {
+		start(MainActivity.class, "radio 4 2", "radio 3 1", "most 4 2 \"look\":1");
+		fill();
+		a.showFragment(R.id.home_fragment);
+		run(2500);
+		android.view.View v = tile(a.getAppActivity().getWindow().getDecorView());
+		v.performLongClick();
+		run(1200);
+		draw("discover-menu");
+	}
+
+	private static android.view.View tile(android.view.View v) {
+		if (v.isLongClickable() && "Rock".contentEquals(String.valueOf(v.getContentDescription()))) return v;
+		if (v instanceof android.view.ViewGroup g) {
+			for (int i = 0; i < g.getChildCount(); i++) {
+				android.view.View f = tile(g.getChildAt(i));
+				if (f != null) return f;
+			}
+		}
+		return null;
+	}
 }

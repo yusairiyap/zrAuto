@@ -314,9 +314,9 @@ final class CarBrowser {
 				switch (r) {
 					case SHORTCUTS -> l.addAll(shortcuts);
 					case NEW_RELEASES -> newReleases(l);
-					case RECENT -> l.addAll(songs(RECENT, first(PlayHistory.get().list(), ROW_MAX), str(R.string.recently_played), false));
+					case RECENT -> l.addAll(songs(RECENT, first(PlayHistory.get().recent(), ROW_MAX), str(R.string.recently_played), false));
 					case STATIONS -> stations(l, str(R.string.radio_recent), ROW_MAX);
-					case MOODS -> moods(l, str(R.string.radio_moods), Mood.all(false), 6);
+					case MOODS -> moods(l, str(R.string.radio_moods), Mood.shown(false), 6);
 					case GENRES -> moods(l, str(R.string.radio_genres), RadioPlayer.get().genres(false), 6);
 				}
 			}
@@ -391,7 +391,7 @@ final class CarBrowser {
 		long yesterday = c.getTimeInMillis();
 		c.add(Calendar.DAY_OF_YEAR, -5);
 		long week = c.getTimeInMillis();
-		for (Song s : first(PlayHistory.get().list(), 100)) {
+		for (Song s : first(PlayHistory.get().recent(), 100)) {
 			int group = (s.time >= today) ? R.string.car_today : (s.time >= yesterday) ? R.string.car_yesterday :
 					(s.time >= week) ? R.string.car_this_week : R.string.car_earlier;
 			l.add(song(RECENT, s, str(group), false));
@@ -408,7 +408,7 @@ final class CarBrowser {
 		stations(l, str(R.string.radio_recent), 12);
 		// Switched off, they are nowhere on this screen, not only off the Home tab.
 		List<CarRow> shown = CarRow.shown();
-		if (shown.contains(CarRow.MOODS)) moods(l, str(R.string.radio_moods), Mood.all(false), 20);
+		if (shown.contains(CarRow.MOODS)) moods(l, str(R.string.radio_moods), Mood.shown(false), 20);
 		if (shown.contains(CarRow.GENRES)) moods(l, str(R.string.radio_genres), RadioPlayer.get().genres(false), 20);
 		return l;
 	}
@@ -432,9 +432,8 @@ final class CarBrowser {
 			to.add(station(s, group));
 			n++;
 		}
-		List<Song> most = PlayHistory.get().list();
-		most.removeIf(s -> (s.videoId() == null) || (s.plays < 2));
-		Collections.sort(most, (a, b) -> Integer.compare(b.plays, a.plays));
+		List<Song> most = PlayHistory.get().most();
+		most.removeIf(s -> s.videoId() == null);
 		for (Song s : most) {
 			if (n >= Math.min(max, 6)) return;
 			if (!seen.add(s.id)) continue;
@@ -759,7 +758,7 @@ final class CarBrowser {
 			case NEW:
 				return Discover.items(lib, NewReleases.get().list(), str(R.string.new_releases));
 			case RECENT:
-				return Discover.items(lib, PlayHistory.get().list(), str(R.string.recently_played));
+				return Discover.items(lib, PlayHistory.get().recent(), str(R.string.recently_played));
 			case DOWNLOADS:
 				return Discover.items(lib, downloads(), str(R.string.car_downloads));
 			case TRENDING:
@@ -820,7 +819,7 @@ final class CarBrowser {
 				});
 			}, new ArrayList<Item>(children))).main().onCompletion((v, err) -> {
 				int n = 0;
-				for (Song s : PlayHistory.get().list()) {
+				for (Song s : PlayHistory.get().recent()) {
 					if (!(s.title + ' ' + s.artist).toLowerCase(Locale.ROOT).contains(q)) continue;
 					l.add(song(RECENT, s, str(R.string.recently_played), false));
 					if (++n >= 5) break;

@@ -118,8 +118,19 @@
     <string name="no_network_now">No connection</string>
     <string name="play_history">Remember what I play</string>
     <string name="play_history_sub">On this phone only. Never in Private Mode</string>
-    <string name="play_history_clear">Clear play history</string>
-    <string name="play_history_clear_sub">Forgets the songs you played</string>
-    <string name="play_history_clear_question">Forget all the songs you played, and how often? Recently played and Most played start again from nothing. This can\'t be undone.</string>
-    <string name="play_history_cleared">Play history cleared</string>
+    <string name="recent_clear">Clear Recently played</string>
+    <string name="recent_clear_sub">Most played stays</string>
+    <string name="recent_clear_question">Forget the songs you played lately? Most played keeps its songs and how often you played them. This can\'t be undone.</string>
+    <string name="recent_cleared">Recently played cleared</string>
+    <string name="most_clear">Clear Most played</string>
+    <string name="most_clear_sub">Counts from zero again. Recently played stays</string>
+    <string name="most_clear_question">Count how often you play each song from zero again? Recently played keeps its songs. This can\'t be undone.</string>
+    <string name="most_cleared">Most played cleared</string>
+    <string name="moods_shown">Moods to show</string>
+    <string name="moods_shown_sub">Tap one to hide it or bring it back, on the Radio card and in the car</string>
+    <string name="genres_shown">Genres to show</string>
+    <string name="genres_shown_sub">Tap one to hide it or bring it back, on the Radio card and in the car</string>
+    <string name="radio_hide">Hide %1$s</string>
+    <string name="radio_hidden">%1$s is hidden. Bring it back in Settings &gt; Music discovery</string>
+    <string name="radio_manage">Choose moods and genres</string>
 </resources>

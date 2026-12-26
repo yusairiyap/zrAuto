@@ -846,6 +846,14 @@ final class YoutubeSearchPanel extends FrameLayout implements MediaSessionCallba
 			rows.add(Row.note("n:list", ctx.getString(label, listName)));
 			for (PlayableItem pi : listItems) rows.add(Row.listItem(pi, queued));
 		}
+		List<String> unknown = new ArrayList<>(upNext);
+		for (PlayableItem pi : listItems) {
+			String id = videoIdOf(pi);
+			if ((id != null) && (addon.channelOf(pi, id) == null)) unknown.add(id);
+		}
+		addon.lookUpChannels(unknown, () -> {
+			for (Adapter a : new Adapter[]{mainAdapter, sideAdapter}) a.notifyItemRangeChanged(0, a.getItemCount());
+		});
 	}
 
 	private void buildSearchRows(List<Row> rows, int limit) {
@@ -1427,7 +1435,9 @@ final class YoutubeSearchPanel extends FrameLayout implements MediaSessionCallba
 				}
 				case KIND_UP_NEXT -> {
 					String id = Objects.requireNonNull(r.videoId);
-					detail.setText(me.aap.fermata.R.string.youtube_queued);
+					String channel = addon.getChannel(id);
+					if (channel != null) detail.setText(channel);
+					else detail.setText(me.aap.fermata.R.string.youtube_queued);
 					loadImage(thumb, thumbnailUrl(id));
 					button.setVisibility(VISIBLE);
 					button.setImageResource(me.aap.fermata.R.drawable.playlist_remove);
@@ -1454,7 +1464,8 @@ final class YoutubeSearchPanel extends FrameLayout implements MediaSessionCallba
 				default -> {
 					PlayableItem pi = Objects.requireNonNull(r.item);
 					String t = (r.text != null) ? r.text : "";
-					detail.setText(ctx.getString(me.aap.fermata.R.string.youtube_from_list,
+					String channel = addon.channelOf(pi, r.videoId);
+					detail.setText((channel != null) ? channel : ctx.getString(me.aap.fermata.R.string.youtube_from_list,
 							(listName != null) ? listName : ""));
 					loadImage(thumb, thumbnailUrl(r.videoId));
 					// Already next: nothing to move.

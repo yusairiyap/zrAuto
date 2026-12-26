@@ -621,7 +621,12 @@ final class YoutubePanel implements SidePanel.Body {
 		String title = upNext.isEmpty() ? p.ctx.getString(R.string.youtube_up_next) :
 				p.ctx.getString(R.string.youtube_up_next_count, upNext.size());
 		rows.add(Row.header(title, upNext.isEmpty() ? null : p.ctx.getString(R.string.youtube_up_next_clear), addon::clearUpNext));
-		for (String id : upNext) rows.add(Row.queued(id, addon.getDisplayTitle(id), p.ctx.getString(R.string.youtube_queued)));
+		List<String> unknown = new ArrayList<>();
+		for (String id : upNext) {
+			String channel = addon.getChannel(id);
+			if (channel == null) unknown.add(id);
+			rows.add(Row.queued(id, addon.getDisplayTitle(id), (channel != null) ? channel : p.ctx.getString(R.string.youtube_queued)));
+		}
 		boolean hasList = (listName != null) && (listShuffled || !listItems.isEmpty());
 		if (upNext.isEmpty() && !hasList) rows.add(Row.note(p.ctx.getString(R.string.youtube_up_next_empty)));
 		if (hasList) {
@@ -632,10 +637,16 @@ final class YoutubePanel implements SidePanel.Body {
 			rows.add(Row.note(p.ctx.getString(label, listName)));
 			for (PlayableItem pi : listItems) {
 				String vid = videoIdOf(pi);
-				rows.add(Row.library(K_LIST, pi, vid, libraryTitle(pi, vid), listName));
+				String channel = addon.channelOf(pi, vid);
+				if ((channel == null) && (vid != null)) unknown.add(vid);
+				// The list's name is over them already.
+				rows.add(Row.library(K_LIST, pi, vid, libraryTitle(pi, vid), channel));
 			}
 		}
 		adapter.notifyDataSetChanged();
+		addon.lookUpChannels(unknown, () -> {
+			if ((current == this) && queueMode) loadQueueRows();
+		});
 	}
 
 	private void onQueueChanged() {
@@ -1057,7 +1068,7 @@ final class YoutubePanel implements SidePanel.Body {
 			}
 			h.thumb.setLayoutParams(tlp);
 			h.texts.setVisibility(picture ? View.GONE : View.VISIBLE);
-			h.sub.setVisibility(compact ? View.GONE : View.VISIBLE);
+			h.sub.setVisibility(r.sub.isEmpty() ? View.GONE : View.VISIBLE);
 			h.actions.setVisibility(picture ? View.GONE : View.VISIBLE);
 			load(h.thumb, (r.id == null) ? null : "https://i.ytimg.com/vi/" + r.id + "/mqdefault.jpg");
 			boolean library = (r.item != null);

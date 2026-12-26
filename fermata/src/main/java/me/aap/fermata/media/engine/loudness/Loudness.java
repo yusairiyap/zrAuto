@@ -130,7 +130,7 @@ public final class Loudness {
 
 	/** What brings a song to the reference, dB. */
 	public static double gainDb(double lufs, float peak) {
-		if (Double.isInfinite(lufs) || Double.isNaN(lufs)) return 0;
+		if (Double.isInfinite(lufs) || Double.isNaN(lufs) || Float.isNaN(peak)) return 0;
 		double db = REFERENCE - lufs;
 		if (db <= 0) return Math.max(db, -24);
 		double room = -1 - 20 * Math.log10(Math.max(peak, 1e-4));

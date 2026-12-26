@@ -126,9 +126,10 @@ final class SettingsNative {
 			}),
 			new Page(R.id.discover_fragment, R.string.settings_group_playback, R.string.discover, Open.PLAIN, new int[]{
 					R.string.new_releases_wifi, R.string.new_releases_wifi_sub, R.string.moods_mine, R.string.moods_mine_sub, R.string.radio_keep, R.string.radio_keep_sub,
+					R.string.moods_shown, R.string.moods_shown_sub, R.string.genres_shown, R.string.genres_shown_sub,
 					R.string.new_releases_look, R.string.new_releases_look_sub,
 					R.string.play_history, R.string.play_history_sub,
-					R.string.play_history_clear, R.string.play_history_clear_sub,
+					R.string.recent_clear, R.string.recent_clear_sub, R.string.most_clear, R.string.most_clear_sub,
 			}),
 			new Page(R.id.captions_fragment, R.string.settings_group_subtitles, R.string.captions, Open.PLAIN, new int[]{
 					R.string.captions_show, R.string.captions_show_sub,

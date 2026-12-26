@@ -17,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import me.aap.fermata.FermataApplication;
@@ -715,6 +716,8 @@ public class YoutubeAddon extends WebBrowserAddon
 		if (!l.remove(videoId) && (l.size() >= getUpNextMax())) return false;
 		if (first) l.add(0, videoId);
 		else l.add(videoId);
+		// Listed with its channel after a restart too.
+		if (getChannel(videoId) != null) recordAddedVideo(videoId);
 		setUpNext(l);
 		return true;
 	}
@@ -912,6 +915,51 @@ public class YoutubeAddon extends WebBrowserAddon
 		VideoInfo i = getVideoInfo(videoId);
 		// Nothing kept of it, but it was played a moment ago.
 		return (i != null) ? i : liveInfo.get(videoId);
+	}
+
+	/** The channel {@code videoId} is from, as it is shown; null while it isn't known (see {@link #lookUpChannels}). */
+	@Nullable
+	String getChannel(String videoId) {
+		VideoInfo live = liveInfo.get(videoId);
+		String c = (live == null) ? null : emptyToNull(live.artist);
+		if (c == null) {
+			VideoInfo known = getVideoInfo(videoId);
+			if (known != null) c = known.artist;
+		}
+		return MusicTrackItem.cleanArtist(c);
+	}
+
+	/** Whose song it is: the video's channel, or the artist of a file; null while that isn't known. */
+	@Nullable
+	String channelOf(PlayableItem pi, @Nullable String videoId) {
+		String c = (pi instanceof MusicTrackItem t) ? t.getArtistName() : null;
+		if ((c == null) && (videoId != null)) c = getChannel(videoId);
+		if (c == null) {
+			var md = pi.getMediaData().peek();
+			if (md != null) c = MusicTrackItem.cleanArtist(md.getString(android.support.v4.media.MediaMetadataCompat.METADATA_KEY_ARTIST));
+		}
+		return ((c == null) || c.isEmpty()) ? null : c;
+	}
+
+	/** Videos whose channel was asked for already: not again until the app starts anew. */
+	private final Set<String> channelsAsked = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+	/** Finds out the channels of the {@code videoIds} it is not known of; {@code found} is called on the main thread once there are any. */
+	void lookUpChannels(List<String> videoIds, Runnable found) {
+		if (!me.aap.fermata.util.NetworkState.isOnline()) return;
+		List<String> ask = new ArrayList<>();
+		for (String id : videoIds) if ((getChannel(id) == null) && channelsAsked.add(id)) ask.add(id);
+		if (ask.isEmpty()) return;
+		App.get().getExecutor().execute(() -> {
+			Map<String, VideoInfo> m = new LinkedHashMap<>();
+			for (String id : ask) {
+				me.aap.fermata.spotify.SpotifyImportModel.Video v = me.aap.fermata.spotify.YoutubeSearch.lookUpById(id);
+				if ((v != null) && (v.channel != null)) m.put(id, new VideoInfo(v.title.equals(id) ? null : v.title, v.channel, null, -1));
+			}
+			if (m.isEmpty()) return;
+			cacheVideoInfo(m);
+			App.get().run(found);
+		});
 	}
 
 	/** What's stored about {@code videoId}, or null if nothing is. */

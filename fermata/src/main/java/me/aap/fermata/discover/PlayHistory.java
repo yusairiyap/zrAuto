@@ -5,7 +5,10 @@ import java.util.List;
 
 import me.aap.fermata.ui.activity.MainActivityPrefs;
 
-/** What was played, latest first, each song once with how often: Recently played, and what New releases looks at. */
+/**
+ * What was played, latest first, each song once with how often: Recently played, Most played, and what New releases looks at. The two
+ * are cleared apart: a song without a time is no longer among the ones played recently, one without plays starts to be counted again.
+ */
 public final class PlayHistory extends SongStore {
 	private static final int MAX = 300;
 	private static final PlayHistory instance = new PlayHistory();
@@ -48,6 +51,13 @@ public final class PlayHistory extends SongStore {
 		return l;
 	}
 
+	/** Recently played: latest first. */
+	public List<Song> recent() {
+		List<Song> l = list();
+		l.removeIf(s -> s.time == 0);
+		return l;
+	}
+
 	/** The songs played more than once, most first. */
 	public List<Song> most() {
 		List<Song> l = list();
@@ -59,6 +69,22 @@ public final class PlayHistory extends SongStore {
 	public void remove(String id) {
 		List<Song> l = list();
 		if (l.removeIf(s -> s.id.equals(id))) save(l);
+	}
+
+	/** Empties Recently played. What is among the most played stays there, everything else is forgotten. */
+	public void clearRecent() {
+		RadioPlayer.get().forgetTaste();
+		List<Song> l = new ArrayList<>();
+		for (Song s : list()) if (s.plays > 1) l.add(new Song(s.id, s.title, s.artist, 0, s.plays));
+		save(l);
+	}
+
+	/** Empties Most played: every song is counted from nothing again. Recently played stays as it is. */
+	public void clearMost() {
+		RadioPlayer.get().forgetTaste();
+		List<Song> l = new ArrayList<>();
+		for (Song s : list()) if (s.time != 0) l.add(new Song(s.id, s.title, s.artist, s.time, 0));
+		save(l);
 	}
 
 	public void clear() {

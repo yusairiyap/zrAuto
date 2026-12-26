@@ -178,7 +178,7 @@ public final class RadioPlayer extends SongStore {
 			int covers = 0;
 			for (Mood m : Mood.values()) {
 				if (failed >= 3) break;
-				if (!artOf(m).isEmpty()) continue;
+				if (!m.isShown() || !artOf(m).isEmpty()) continue;
 				covers++;
 				calmly();
 				try {
@@ -253,9 +253,9 @@ public final class RadioPlayer extends SongStore {
 		return isKind(videoId, m) ? 12 : prefs().getString(KEY_KIND + videoId, "").isEmpty() ? 1 : 0.2;
 	}
 
-	/** The genres, the ones of the songs played most first; {@code known}: only those. */
+	/** The genres that are not hidden, the ones of the songs played most first; {@code known}: only those. */
 	public List<Mood> genres(boolean known) {
-		List<Mood> all = Mood.all(true);
+		List<Mood> all = Mood.shown(true);
 		if (!DiscoverPrefs.is(DiscoverPrefs.MOODS_MINE)) return known ? List.of() : all;
 		int[] score = new int[Mood.values().length];
 		for (Song s : PlayHistory.get().list()) {

@@ -87,7 +87,10 @@ public final class SettingsLook {
 		put(R.string.radio_keep, R.drawable.radio);
 		put(R.string.new_releases_look, R.drawable.new_releases);
 		put(R.string.play_history, R.drawable.history);
-		put(R.string.play_history_clear, R.drawable.delete);
+		put(R.string.recent_clear, R.drawable.delete);
+		put(R.string.most_clear, R.drawable.delete);
+		put(R.string.moods_shown, R.drawable.mood_party);
+		put(R.string.genres_shown, R.drawable.genre_rock);
 		put(R.string.car_media_covers, R.drawable.set_image);
 		put(R.string.car_media_tab_recent, R.drawable.history);
 		put(R.string.car_media_tab_browse, R.drawable.set_explore);

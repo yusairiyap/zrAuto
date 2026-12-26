@@ -14,6 +14,8 @@ public interface DiscoverPrefs {
 	Pref<BooleanSupplier> NEW_WIFI_ONLY = Pref.b("NEW_RELEASES_WIFI_ONLY", true);
 	/** The mood stations are made of what the user listens to; off, of what is popular for the mood. */
 	Pref<BooleanSupplier> MOODS_MINE = Pref.b("RADIO_MOODS_MINE", true);
+	/** The moods and genres the user does not want to see, by name (see {@link Mood#isShown}). */
+	Pref<Supplier<String[]>> MOODS_HIDDEN = Pref.sa("RADIO_MOODS_HIDDEN");
 	/** A song a radio is started from is kept among the user's stations. */
 	Pref<BooleanSupplier> KEEP_STATIONS = Pref.b("RADIO_KEEP_STATIONS", true);
 	/** The rows of the Home tab of Android Auto's media screen, in order, and the ones not shown. */

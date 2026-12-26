@@ -5,8 +5,11 @@ import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import me.aap.fermata.R;
@@ -319,6 +322,35 @@ public enum Mood {
 		List<Mood> l = new ArrayList<>();
 		for (Mood m : values()) if (m.isGenre() == genres) l.add(m);
 		return l;
+	}
+
+	/** The moods, or the genres, that the user has not hidden. */
+	public static List<Mood> shown(boolean genres) {
+		Set<String> h = hidden();
+		List<Mood> l = all(genres);
+		l.removeIf(m -> h.contains(m.name()));
+		return l;
+	}
+
+	private static Set<String> hidden() {
+		return new HashSet<>(Arrays.asList(DiscoverPrefs.store().getStringArrayPref(DiscoverPrefs.MOODS_HIDDEN)));
+	}
+
+	/** Whether it is offered, on the Radio card and in the car. */
+	public boolean isShown() {
+		return !hidden().contains(name());
+	}
+
+	public void setShown(boolean show) {
+		Set<String> h = hidden();
+		if (show ? !h.remove(name()) : !h.add(name())) return;
+		DiscoverPrefs.store().applyStringArrayPref(DiscoverPrefs.MOODS_HIDDEN, h.toArray(new String[0]));
+		changed();
+	}
+
+	/** Which ones are shown was changed: tells what shows them. */
+	public static void changed() {
+		RadioPlayer.get().changed();
 	}
 
 	/** Its playlists' ids in random order. */

@@ -21,8 +21,18 @@ final class MostPlayedWidget extends RecentWidget {
 	}
 
 	@Override
+	protected boolean hasBars() {
+		return true;
+	}
+
+	@Override
 	protected String countOf(Song s) {
 		return NumberFormat.getIntegerInstance().format(s.plays);
+	}
+
+	@Override
+	protected int clearTitle() {
+		return R.string.most_clear;
 	}
 
 	@Override
