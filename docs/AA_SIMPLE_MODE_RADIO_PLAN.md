@@ -66,7 +66,7 @@ So: the same layout drawn by us, a switch in Settings > Interface > Android Auto
 
 Build:
 1. `spotify/YoutubeRadio.of(videoId)`: Music first, the YouTube Mix if it is empty or fails. `innerTube` needs the client as a parameter
-   (name, version, origin, host `music.youtube.com`; the test used `youtubei.googleapis.com`).
+   (name, version, origin); the address can stay `www.youtube.com` (tested, same 50 songs).
 2. `ytdl/YtRadioMenu.addTo(...)` next to `YtChannelMenu`, "Start radio" in `MediaItemMenuHandler`, `YoutubeVideoActions`, `QueueWidget`, `DownloadsFragment`,
    `YoutubeMediaEngine`'s menu. `Action.START_RADIO` at the END of the enum for keys, floating buttons, All in One.
 3. Music mode: `MusicPlayer.play(a, items, 0)`; when the song already plays it carries on and only the queue changes. Watching: fill Up next (it has a maximum).
@@ -81,11 +81,11 @@ unrelated regional videos. "For you" has to come from what the app knows:
 1. **Whose**: count the artists of favorites, playlists, downloads and (once it exists) play history, newer counting more. Take the top 20 to 30. Followed
    channels can be added by hand.
 2. **Channel**: `YoutubeChannel.ofVideo` gives the id. It is cached in memory only; keep it on disk, a video never changes channel.
-3. **Latest videos**: `YoutubeChannel#videos` works (tested: 30 videos, ~44 KB each) and the page also has the age ("4 weeks ago"), which `parseLockup`
-   drops today. The channel's RSS feed (`feeds/videos.xml?channel_id=`) should be much smaller with exact dates and the last 15 uploads; reports disagree
-   on how reliable it is, so feed first and channel page second. The feed was **not tested** from here.
-4. **Filter**: newer than 30 days; no Shorts, live streams, lyric or reaction videos (length and title words, like `YoutubeSearch.UNWANTED`); two per artist at most.
-5. **When**: once a day, on Wi-Fi by default, two or three at a time, never while a song is starting. 30 channel pages are ~1.3 MB a day.
+3. **Latest videos**: the channel's own feed, `https://www.youtube.com/feeds/videos.xml?playlist_id=UULF` + the channel id without its `UC`
+   (tested: ~7 KB, 15 videos, exact dates, and none of the Shorts that `channel_id=UC...` lists first). `UULF` is unofficial and there are reports of
+   feed outages (404), so fall back to `YoutubeChannel#videos` (tested: 30 videos, ~44 KB, only "4 weeks ago", which `parseLockup` drops today).
+4. **Filter**: newer than 30 days; no live streams, lyric or reaction videos (length and title words, like `YoutubeSearch.UNWANTED`); two per artist at most.
+5. **When**: once a day, on Wi-Fi by default, two or three at a time, never while a song is starting. 30 feeds are ~0.2 MB a day (~1.3 MB if all fall back).
 6. **Where**: a Home widget (`LibraryWidget` subclass), the first shelf in Simple mode, "Play all" into the queue. A notification later, if wanted.
 
 A signed-in alternative (the YouTube tab's own cookies reading the subscriptions page) would be truly personal, but it breaks with every
