@@ -86,7 +86,7 @@ public class StartTest extends ScreenTest {
 		}
 		c.getSharedPreferences("web", 0).edit().putStringSet("YT_VIDEO_TITLES", set(titles)).putStringSet("YT_VIDEO_INFO", set(info)).commit();
 		main.putString("HOME_LAYOUT", "{\"next\":99,\"cells\":[{\"id\":1,\"w\":4,\"h\":2,\"items\":[{\"id\":\"w0\",\"type\":\"media\",\"o\":{}}]},"
-				+ "{\"id\":2,\"w\":4,\"h\":3,\"items\":[{\"id\":\"w1\",\"type\":\"queue\",\"o\":{}},{\"id\":\"w2\",\"type\":\"playlists\",\"o\":{}},{\"id\":\"w3\",\"type\":\"favorites\",\"o\":{}}]}]}");
+				+ "{\"id\":2,\"w\":4,\"h\":3,\"items\":[{\"id\":\"w2\",\"type\":\"playlists\",\"o\":{}},{\"id\":\"w1\",\"type\":\"queue\",\"o\":{}},{\"id\":\"w3\",\"type\":\"favorites\",\"o\":{}}]}]}");
 		main.putBoolean("CHECK_UPDATES", false);
 		main.putBoolean(WelcomeWizard.DONE.getName(), true).commit();
 		List<String> fav = new ArrayList<>();
@@ -143,6 +143,14 @@ public class StartTest extends ScreenTest {
 			assertTrue(t + " is not in " + texts, texts.contains(t));
 		}
 
+		// The playlist that opened by itself is really seen, not only there: its rows came while the card was still changing,
+		// which hid them. The same by hand: back to the playlists, and into one that was never read.
+		sees("Song number 6 of the list 3 (Official Video)");
+		tap("List 3");
+		sees("List 1");
+		tap("List 1");
+		sees("Song number 0 of the list 1 (Official Video)");
+
 		Playlist pl = (Playlist) get(a.getLib().getPlaylists().getUnsortedChildren()).get(5);
 		assertEquals(SONGS, (int) get(pl.countItems()));
 		assertTrue(pl.containsAny(Set.of("youtube:" + id(5, 7))));
@@ -185,6 +193,38 @@ public class StartTest extends ScreenTest {
 	private static void texts(View v, Set<String> to) {
 		if (v instanceof TextView t) to.add(t.getText().toString());
 		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) texts(g.getChildAt(i), to);
+	}
+
+	private void sees(String text) {
+		Set<String> seen = new HashSet<>();
+		seen(a.findViewById(R.id.main_activity), seen);
+		assertTrue(text + " is not seen, only " + seen, seen.contains(text));
+	}
+
+	private void tap(String text) {
+		View v = find(a.findViewById(R.id.main_activity), text);
+		while (!v.isClickable()) v = (View) v.getParent();
+		v.performClick();
+		run(1000);
+	}
+
+	private static View find(View v, String text) {
+		if (!v.isShown()) return null;
+		if ((v instanceof TextView t) && text.contentEquals(t.getText())) return v;
+		if (v instanceof ViewGroup g) {
+			for (int i = 0; i < g.getChildCount(); i++) {
+				View f = find(g.getChildAt(i), text);
+				if (f != null) return f;
+			}
+		}
+		return null;
+	}
+
+	/** The texts that show; a song that cannot be played offline is dimmed, not hidden. */
+	private static void seen(View v, Set<String> to) {
+		if ((v.getVisibility() != View.VISIBLE) || (v.getAlpha() < 0.3f) || (v.getTransitionAlpha() < 0.9f)) return;
+		if ((v instanceof TextView t) && (t.getWidth() > 0)) to.add(t.getText().toString());
+		if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) seen(g.getChildAt(i), to);
 	}
 
 	/** What the main thread is doing, looked at every 2 ms. With {@code START_PROFILE} set, where most of the time went is printed. */

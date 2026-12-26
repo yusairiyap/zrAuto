@@ -788,6 +788,12 @@ abstract class LibraryWidget extends HomeWidgetView {
 		if (animate && host.animate() && isShown()) {
 			android.transition.AutoTransition t = new android.transition.AutoTransition();
 			t.setDuration(240);
+			// The list and what stands in for it have fades of their own, and the rows can come while this runs: a list that was
+			// empty as it began was faded out by it and hidden at its end, with the rows already in it.
+			for (View v : new View[]{listView, skeleton, emptyText, firstLine, busy}) {
+				t.excludeTarget(v, true);
+				t.excludeChildren(v, true);
+			}
 			android.transition.TransitionManager.beginDelayedTransition(column, t);
 		}
 		backChip.setVisibility(on ? VISIBLE : GONE);
