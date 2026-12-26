@@ -139,6 +139,13 @@ jobs:
            ./gradlew fermata:packageAutoReleaseUniversalApk -PABI=${{ inputs.abi }} "${ARGS[@]}"
           mv $out/*.apk dist/${{ inputs.abi_dir }}/
 
+      # Only the certificate's fingerprint, which is public: tells the project's own key from the one
+      # res/build_jks.gradle makes when the CI_KEYSTORE secret is not there (a fork, for instance).
+      - name: Show what signed it
+        run: |
+          signer=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          "$signer" verify --print-certs dist/${{ inputs.abi_dir }}/*.apk | grep "SHA-256"
+
       - name: Upload ${{ inputs.abi_dir }} APK
         uses: actions/upload-artifact@v4
         with:
