@@ -442,7 +442,7 @@ public class MainActivity extends SplitCompatActivityBase
 					if (NaturalOrderComparator.compareNatural(BuildConfig.VERSION_NAME, tag.trim()) < 0) {
 						Log.i("New version is available: ", res[0]);
 						JSONArray assets = json.getJSONArray("assets");
-						String ext = "armeabi".equals(Build.SUPPORTED_ABIS[0]) ? "-arm.apk" : "-arm64.apk";
+						String ext = Build.SUPPORTED_ABIS[0].startsWith("armeabi") ? "-arm.apk" : "-arm64.apk";
 
 						for (int i = 0, n = assets.length(); i < n; i++) {
 							JSONObject asset = assets.getJSONObject(i);

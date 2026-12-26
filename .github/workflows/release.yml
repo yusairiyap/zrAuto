@@ -75,6 +75,18 @@ jobs:
           ./gradlew fermata:packageAutoReleaseUniversalApk -PABI=armeabi-v7a --build-cache -PAPP_NAME=zrAuto
           mv "$out"/*.apk "dist/zrauto-${APP_VERSION}-arm.apk"
 
+      # docs/releases/<version>.md when there is one, else GitHub's own list of changes.
+      - name: Find the release notes
+        id: notes
+        run: |
+          notes="docs/releases/${APP_VERSION}.md"
+          if [ -f "$notes" ]; then
+            echo "path=$notes" >> "$GITHUB_OUTPUT"
+            echo "generate=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "generate=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -83,4 +95,5 @@ jobs:
           files: |
             dist/zrauto-${{ env.APP_VERSION }}-arm64.apk
             dist/zrauto-${{ env.APP_VERSION }}-arm.apk
-          generate_release_notes: true
+          body_path: ${{ steps.notes.outputs.path }}
+          generate_release_notes: ${{ steps.notes.outputs.generate }}
