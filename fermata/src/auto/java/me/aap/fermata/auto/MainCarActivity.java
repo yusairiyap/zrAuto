@@ -26,6 +26,8 @@ import android.os.Bundle;
 import android.os.OperationCanceledException;
 import android.os.SystemClock;
 import android.text.TextWatcher;
+import android.util.DisplayMetrics;
+import android.view.Display;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
@@ -39,6 +41,9 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.content.res.AppCompatResources;
 import androidx.appcompat.widget.AppCompatImageView;
 import androidx.constraintlayout.widget.ConstraintLayout;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.FragmentManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -116,7 +121,45 @@ public class MainCarActivity extends CarActivity implements ZrAutoActivity {
 		ActivityDelegate.setContextToDelegate(ctx -> d);
 		delegate = completed(d);
 		d.onActivityCreate(state);
+		logWindowShape();
 		return d;
+	}
+
+	/**
+	 * Logs the window Android Auto gives the app and what it reports as covered, whenever either changes: the only way to tell
+	 * from a car whether the window reaches under Android Auto's floating bar, and whether that is announced as an inset.
+	 */
+	private void logWindowShape() {
+		Window w = getWindow();
+		if (w == null) return;
+		String[] last = new String[1];
+		w.getDecorView().addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+			int[] pos = new int[2];
+			v.getLocationOnScreen(pos);
+			DisplayMetrics dm = new DisplayMetrics();
+			Display disp = v.getDisplay();
+			if (disp != null) disp.getRealMetrics(dm);
+			WindowInsetsCompat wi = ViewCompat.getRootWindowInsets(v);
+			String window = (r - l) + "x" + (b - t) + "@" + pos[0] + "," + pos[1];
+			String display = dm.widthPixels + "x" + dm.heightPixels;
+			String bars = insets(wi, WindowInsetsCompat.Type.systemBars());
+			String cutout = insets(wi, WindowInsetsCompat.Type.displayCutout());
+			String tappable = insets(wi, WindowInsetsCompat.Type.tappableElement());
+			String overlays = insets(wi, WindowInsetsCompat.Type.systemOverlays());
+			String shape = window + display + dm.densityDpi + bars + cutout + tappable + overlays;
+			if (shape.equals(last[0])) return;
+			last[0] = shape;
+			DiagnosticLog.log(LogCat.HOST, "window shape", "window=" + window, "display=" + display,
+					"dpi=" + dm.densityDpi, "bars=" + bars, "cutout=" + cutout, "tappable=" + tappable,
+					"overlays=" + overlays);
+		});
+	}
+
+	/** left,top,right,bottom in pixels, or "none" when the window has no insets at all. */
+	private static String insets(WindowInsetsCompat wi, int type) {
+		if (wi == null) return "none";
+		Insets i = wi.getInsets(type);
+		return i.left + "," + i.top + "," + i.right + "," + i.bottom;
 	}
 
 	@Override
