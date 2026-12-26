@@ -150,6 +150,9 @@ public class StartTest extends ScreenTest {
 		tap("List 3");
 		sees("List 1");
 		assertEquals("one fade", 1, fades("List 1", 200));
+		tap("List 1");
+		// In memory now.
+		assertEquals("one fade", 1, fades("List 1", 0));
 		sees("Song number 0 of the list 1 (Official Video)");
 
 		Playlist pl = (Playlist) get(a.getLib().getPlaylists().getUnsortedChildren()).get(5);
@@ -214,23 +217,28 @@ public class StartTest extends ScreenTest {
 		return v;
 	}
 
-	/** Taps {@code text} in the Playlists card, with its songs {@code ms} away: how many times something came into view there. */
+	/**
+	 * Taps {@code text} in the Playlists card, with its songs {@code ms} away: how many times something came into view there after
+	 * the tap. What comes at the same time (the back chip and the list) counts once.
+	 */
 	private int fades(String text, int ms) throws InterruptedException {
-		for (int i = 0; i < 5; i++) App.get().getExecutor().submitTask(() -> Thread.sleep(ms));
+		if (ms > 0) for (int i = 0; i < 5; i++) App.get().getExecutor().submitTask(() -> Thread.sleep(ms));
 		View card = click(text);
 		while (!card.getClass().getSimpleName().equals("PlaylistsWidget")) card = (View) card.getParent();
-		List<View> watched = new ArrayList<>();
-		watched(card, watched);
-		assertEquals(2, watched.size());
-		boolean[] on = new boolean[2];
-		int n = 0;
+		ViewGroup column = (ViewGroup) list(card).getParent();
+		// The first one is the card's title, which stays.
+		boolean[] on = new boolean[column.getChildCount()];
+		int n = 0, last = -1000;
 		// In step with real time, which the songs take.
 		for (int t = 0; t < 1200; t += 10) {
-			for (int i = 0; i < 2; i++) {
-				View v = watched.get(i);
+			for (int i = 1; i < on.length; i++) {
+				View v = column.getChildAt(i);
 				boolean now = (v.getVisibility() == View.VISIBLE) && (v.getAlpha() * v.getTransitionAlpha() > 0.1f);
-				if (now && !on[i]) n++;
 				if (now != on[i]) System.out.println("START " + t + "ms " + v.getClass().getSimpleName() + (now ? " comes" : " goes"));
+				if (now && !on[i]) {
+					if (t - last > 40) n++;
+					last = t;
+				}
 				on[i] = now;
 			}
 			shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(10));
@@ -239,11 +247,15 @@ public class StartTest extends ScreenTest {
 		return n;
 	}
 
-	/** The list and its placeholders. */
-	private static void watched(View v, List<View> to) {
-		String c = v.getClass().getSimpleName();
-		if (c.equals("RecyclerView") || c.equals("HomeSkeleton")) to.add(v);
-		else if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) watched(g.getChildAt(i), to);
+	private static View list(View v) {
+		if (v.getClass().getSimpleName().equals("RecyclerView")) return v;
+		if (v instanceof ViewGroup g) {
+			for (int i = 0; i < g.getChildCount(); i++) {
+				View f = list(g.getChildAt(i));
+				if (f != null) return f;
+			}
+		}
+		return null;
 	}
 
 	private static View find(View v, String text) {

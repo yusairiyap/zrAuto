@@ -734,6 +734,12 @@ abstract class LibraryWidget extends HomeWidgetView {
 		drillSource = source;
 		carReselect = carFocused == this;
 		backChip.setText(title);
+		// Both out of sight until the rows are there (see showRowsAgain): with fades of their own the chip came long after the rows.
+		boolean fade = host.animate() && built && isShown();
+		listView.animate().cancel();
+		listView.setAlpha(fade ? 0f : 1f);
+		backChip.animate().cancel();
+		backChip.setAlpha(fade ? 0f : 1f);
 		showBack(true);
 		reset();
 	}
@@ -761,7 +767,7 @@ abstract class LibraryWidget extends HomeWidgetView {
 			// slide the list while it fades back in.
 			render();
 			// Something opened again meanwhile (a card made again reopening its playlist): its chip stays.
-			showBack(drillSource != null, false);
+			showBack(drillSource != null);
 			if (!loading) showRowsAgain();
 		}).start();
 		refresh(true);
@@ -776,27 +782,20 @@ abstract class LibraryWidget extends HomeWidgetView {
 		return drillSource != null;
 	}
 
+	/** The list and the back chip over it come in together: one fade, whatever was opened or gone back to. */
 	private void showRowsAgain() {
 		listView.animate().cancel();
 		listView.animate().alpha(1f).setDuration(160).start();
+		showChip();
+	}
+
+	private void showChip() {
+		if (backChip.getAlpha() >= 1f) return;
+		backChip.animate().cancel();
+		backChip.animate().alpha(1f).setDuration(160).start();
 	}
 
 	private void showBack(boolean on) {
-		showBack(on, true);
-	}
-
-	private void showBack(boolean on, boolean animate) {
-		if (animate && host.animate() && isShown()) {
-			android.transition.AutoTransition t = new android.transition.AutoTransition();
-			t.setDuration(240);
-			// The list and what stands in for it have fades of their own, and the rows can come while this runs: a list that was
-			// empty as it began was faded out by it and hidden at its end, with the rows already in it.
-			for (View v : new View[]{listView, skeleton, emptyText, firstLine, busy}) {
-				t.excludeTarget(v, true);
-				t.excludeChildren(v, true);
-			}
-			android.transition.TransitionManager.beginDelayedTransition(column, t);
-		}
 		backChip.setVisibility(on ? VISIBLE : GONE);
 	}
 
@@ -885,6 +884,7 @@ abstract class LibraryWidget extends HomeWidgetView {
 				skeleton.setAlpha(0f);
 				skeleton.animate().alpha(1f).setDuration(200).start();
 			}
+			if (rowsWait) showChip();
 		}
 		boolean spin = on && isCompact();
 		if ((busy.getVisibility() == VISIBLE) != spin) busy.setVisibility(spin ? VISIBLE : GONE);

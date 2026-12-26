@@ -598,11 +598,10 @@ fix for that was a log written to a file a file manager can reach, e.g. via Medi
   So: `getChildren()`/`getUnsortedChildren()` may not be done when they return (use `.main().onSuccess`, never `peek()` right after); for a count or "is this
   song in it" ask `Playlist#countItems`/`containsAny`, which read what is stored and make nothing; `YoutubeAddon` keeps titles and infos in maps
   (`titles()`, `videoInfo()`), written only by `cacheVideoTitles`/`cacheVideoInfo`, which skip the write when nothing is new.
-- **The playlist a card opens by itself was blank** (a phone, after lists went to a worker): `LibraryWidget#showBack` runs an `AutoTransition` over the card, the
-  list was empty as it began, so it was faded out and set `GONE` at the end, with the rows already in it. Before, the rows were there at once and hid this.
-  The list and its placeholders are excluded from that transition. Anything whose visibility can change while a transition runs must be.
-- **Opening something in a card fades once**: placeholders wait `PLACEHOLDER_WAIT_MS` (350 ms) there. Fading in for a moment and then the rows over them looked like
-  two fades. At the app's start they still show at once.
+- **Opening something in a card is one fade** (`LibraryWidget#drill`, `showRowsAgain`): the list and the back chip are put out of sight and come in together once the
+  rows are there; placeholders only after `PLACEHOLDER_WAIT_MS` (350 ms); a picture that arrives while its list is fading in has no fade of its own
+  (`HomeImages#fadingIn`). There was an `AutoTransition` for the chip: it runs its steps one after the other, so the chip faded in 300 ms after the rows (two
+  fades), and it hid a list that was empty as it began, rows included (the playlist opened at the start was blank). `StartTest#fades` counts them.
 - `MetadataRetriever` opens its database on its own queue, `FermataApplication#readAhead` starts reading the preference files the first screen needs.
 - **A closed screen must not stay in memory** (a theme change or the car connecting makes a new one). Three things held it: the default crash handler, `ArtAccent`'s
   owner and its two listeners in `MainActivityDelegate`. Anything registered in a static goes out in `onActivityDestroy`.
