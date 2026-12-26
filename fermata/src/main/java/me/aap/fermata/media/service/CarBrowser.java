@@ -275,7 +275,7 @@ final class CarBrowser {
 		if (DiscoverPrefs.is(DiscoverPrefs.CAR_TAB_RECENT)) l.add(tab(RECENT, R.string.car_tab_recent, R.drawable.history, LIST_ITEM));
 		if (DiscoverPrefs.is(DiscoverPrefs.CAR_TAB_BROWSE) && RadioPlayer.isAvailable())
 			l.add(tab(BROWSE, R.string.car_tab_browse, R.drawable.search, style));
-		l.add(tab(LIBRARY, R.string.car_tab_library, R.drawable.library, LIST_ITEM));
+		l.add(tab(LIBRARY, R.string.car_tab_library, R.drawable.media_library, LIST_ITEM));
 		return l;
 	}
 

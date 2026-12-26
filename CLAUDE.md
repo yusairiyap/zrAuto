@@ -120,6 +120,8 @@ Conventions worth knowing:
   Java; if Java-side resolution is unavoidable, grep this codebase for an existing
   `androidx.appcompat.R.attr.*` / `com.google.android.material.R.attr.*` reference to the exact same
   attr name first rather than assuming which one it lives in.
+- **A new file under `fermata/src/main/res/` must not have the name of one in a `modules/*` add-on** (`git ls-files '*/<name>.xml'` first): two different
+  `drawable/library.xml` compiled fine and only failed in CI, at `packageAutoReleaseBundle` ("Modules 'base' and 'felex' contain entry ... with different content").
 - **Confirmations go in the top popup, not a toast.** A short "it's done" message (added to favorites,
   download started, quality set, sleep timer set) uses `ui/view/TopToast.show(icon, text)`, the card
   that drops in at the top of the app (it falls back to a plain toast only when no UI is up). Don't use
