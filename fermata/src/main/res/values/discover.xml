@@ -48,9 +48,11 @@
     <string name="car_row_stations_sub">Radio stations you started, and ones to try</string>
     <string name="car_row_moods_sub">Ready-made radio for a mood</string>
     <string name="car_media">Android Auto media screen</string>
-    <string name="car_media_sub">Its rows and tabs, new releases, recently played</string>
+    <string name="car_media_sub">The tabs and rows it shows in the car</string>
     <string name="discover">Music discovery</string>
     <string name="discover_sub">New releases and recently played</string>
+    <string name="discover_hint">Used by the Home widgets and by Android Auto.</string>
+    <string name="discover_reset_question">Put these settings back to how they were at first? Your play history stays.</string>
     <string name="car_media_section">Android Auto\'s media screen</string>
     <string name="car_media_covers">Large covers</string>
     <string name="car_media_covers_sub">Home and Browse as covers. Off: as lists</string>
@@ -63,7 +65,7 @@
     <string name="car_media_rows">Rows on its Home tab</string>
     <string name="car_media_hint">Drag to reorder. Switch off the ones you don\'t want.</string>
     <string name="car_media_reset">Reset to defaults</string>
-    <string name="car_media_reset_question">Put everything on this page back to how it was at first? Your play history stays.</string>
+    <string name="car_media_reset_question">Put its tabs and rows back to how they were at first?</string>
     <string name="new_releases_wifi">Only on Wi-Fi</string>
     <string name="new_releases_wifi_sub">Don\'t use mobile data to look for new songs</string>
     <string name="new_releases_look">Look now</string>

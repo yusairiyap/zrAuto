@@ -41,7 +41,7 @@ final class NewReleasesWidget extends SongsWidget {
 		l.add(HomeOption.choice("source", ctx.getString(R.string.home_opt_based_on), 0,
 				ctx.getString(R.string.home_new_artists), ctx.getString(R.string.car_trending)));
 		l.addAll(super.getOptions());
-		l.add(HomeOption.button(ctx.getString(R.string.home_opt_more_settings), () -> open(R.id.car_media_fragment)));
+		l.add(HomeOption.button(ctx.getString(R.string.home_opt_more_settings), () -> open(R.id.discover_fragment)));
 		return l;
 	}
 

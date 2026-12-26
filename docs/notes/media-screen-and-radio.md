@@ -38,7 +38,8 @@ Built December 2026. The parts that only a car can show are listed at the end: n
   (no Shorts), 35 days, two per artist, twice a day. With nothing to go by: YouTube Music's "New music videos" (`isGeneral`).
 - These endpoints are not an official API: every call has a quiet way to fail.
 - **Where it shows in the normal app**: Home widgets `new`, `radio`, `recent` (`SongsWidget`: covers in as many rows as fit, or a list), "Start radio" in every
-  YouTube song's menu (`RadioMenu`), `Action.START_RADIO`, the page `CarMediaFragment` (Settings > Interface).
+  YouTube song's menu (`RadioMenu`), `Action.START_RADIO`, the page `DiscoverFragment` (Settings > Interface > Music discovery: New releases, play history).
+  **Shared settings go there**, never in `CarMediaFragment` (Android Auto media screen), which only has that screen's own tabs and rows.
 
 ## Tests
 

@@ -57,4 +57,12 @@ public class DiscoverShotsTest extends Pictures {
 		a.showFragment(R.id.home_fragment);
 		picture("discover-wide");
 	}
+
+	@Test
+	@Config(qualifiers = "w411dp-h891dp-night-xhdpi")
+	public void discovery() throws Exception {
+		start(MainActivity.class, "ambience 2 1");
+		a.showFragment(R.id.discover_fragment);
+		picture("discovery-page");
+	}
 }

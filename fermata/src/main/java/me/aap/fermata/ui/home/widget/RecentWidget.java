@@ -24,7 +24,7 @@ final class RecentWidget extends SongsWidget {
 		l.add(HomeOption.choice("order", ctx.getString(R.string.home_opt_order), 0,
 				ctx.getString(R.string.home_recent_last), ctx.getString(R.string.home_recent_most)));
 		l.addAll(super.getOptions());
-		l.add(HomeOption.button(ctx.getString(R.string.home_opt_more_settings), () -> open(R.id.car_media_fragment)));
+		l.add(HomeOption.button(ctx.getString(R.string.home_opt_more_settings), () -> open(R.id.discover_fragment)));
 		return l;
 	}
 
