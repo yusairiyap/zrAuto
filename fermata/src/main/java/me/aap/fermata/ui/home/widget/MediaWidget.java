@@ -57,6 +57,7 @@ import me.aap.fermata.media.service.FermataServiceUiBinder;
 import me.aap.fermata.media.service.MediaSessionCallback;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.view.ExpressiveSlider;
+import me.aap.fermata.ytdl.YtDownloads;
 import me.aap.fermata.ui.view.TopToast;
 import me.aap.fermata.ui.home.HomeArt;
 import me.aap.fermata.ui.home.HomeBlur;
@@ -174,6 +175,12 @@ final class MediaWidget extends HomeWidgetView {
 			post(MediaWidget.this::refreshDuration);
 		}
 	};
+
+	@Nullable
+	private MusicQueue watched;
+	private final MusicQueue.Listener queueListener = q -> post(() -> {
+		if ((shown != null) && isActive()) loadWords(shown);
+	});
 
 	MediaWidget(HomeHost host, HomeWidgetType type) {
 		super(host, type);
@@ -631,11 +638,20 @@ final class MediaWidget extends HomeWidgetView {
 		a.getMediaServiceBinder().addBroadcastListener(itemListener);
 		BufferingIndicator.addListener(bufferingListener);
 		a.getPrefs().addBroadcastListener(coverHideListener);
+		watch(MusicPlayer.getQueue(a));
 		syncItem();
 		// Hide cover switched while Home was away (on the Music tab): the cover follows at once, not
 		// only with the next song.
 		if ((shownArt != null) && (artHidden != me.aap.fermata.ui.view.CoverHide.isOn())) setArt(shownArt);
 		syncState();
+	}
+
+	/** The queue looks up the channels it does not know; made only when something is queued, so it is asked for with every song. */
+	private void watch(@Nullable MusicQueue q) {
+		if (q == watched) return;
+		if (watched != null) watched.removeListener(queueListener);
+		watched = q;
+		if (q != null) q.addListener(queueListener);
 	}
 
 	@Override
@@ -645,6 +661,7 @@ final class MediaWidget extends HomeWidgetView {
 		a.getMediaServiceBinder().removeBroadcastListener(itemListener);
 		BufferingIndicator.removeListener(bufferingListener);
 		a.getPrefs().removeBroadcastListener(coverHideListener);
+		watch(null);
 		removeCallbacks(ticker);
 	}
 
@@ -661,6 +678,7 @@ final class MediaWidget extends HomeWidgetView {
 	private void syncItem() {
 		if (title == null) return;
 		MainActivityDelegate a = act();
+		if (isActive()) watch(MusicPlayer.getQueue(a));
 		PlayableItem pi = HomeArt.displayItem(a);
 		boolean idleNow = (pi != null) && HomeArt.isIdle(a);
 		if (pi == null) {
@@ -679,6 +697,8 @@ final class MediaWidget extends HomeWidgetView {
 		if (HomeArt.same(pi, shown)) {
 			// The player may hand out another object for the same song (a seek does): nothing to redraw.
 			shown = pi;
+			// Its title or channel may only be known by now: YouTube's page tells them as the song starts.
+			loadWords(pi);
 			syncState();
 			return;
 		}
@@ -689,8 +709,8 @@ final class MediaWidget extends HomeWidgetView {
 		int gen = ++generation;
 		duration = 0;
 		enginePos = -1;
-		swap(title, pi.getName());
-		swap(artist, pi instanceof MusicTrackItem t && t.getArtistName() != null ? MusicTrackItem.cleanArtist(t.getArtistName()) : "");
+		swap(title, titleOf(pi, null));
+		swap(artist, artistOf(pi, null));
 		if (title.getEllipsize() == android.text.TextUtils.TruncateAt.MARQUEE) title.setSelected(true);
 		setBusy(true);
 		pi.getMediaData().main().onCompletion((md, err) -> {
@@ -699,9 +719,7 @@ final class MediaWidget extends HomeWidgetView {
 				setBusy(false);
 				return;
 			}
-			String t = md.getString(METADATA_KEY_TITLE);
-			if ((t == null) || t.isEmpty()) t = md.getString(METADATA_KEY_DISPLAY_TITLE);
-			if ((t != null) && !t.isEmpty()) swap(title, t);
+			swap(title, titleOf(pi, md));
 			swap(artist, artistOf(pi, md));
 			duration = md.getLong(METADATA_KEY_DURATION);
 			// The cover (decoded, blurred, cross-faded) waits for the song's first moment to pass (PlaybackCalm#afterStart).
@@ -716,22 +734,55 @@ final class MediaWidget extends HomeWidgetView {
 		syncState();
 	}
 
+	/** The title and artist again, for the song shown. */
+	private void loadWords(PlayableItem pi) {
+		int gen = generation;
+		pi.getMediaData().main().onSuccess(md -> {
+			if ((gen != generation) || (md == null)) return;
+			swap(title, titleOf(pi, md));
+			swap(artist, artistOf(pi, md));
+		});
+	}
+
+	/** The queue's entry of the video {@code pi} is, which knows its title and channel from the list it came with; else null. */
+	@Nullable
+	private MusicTrackItem trackOf(PlayableItem pi) {
+		if (pi instanceof MusicTrackItem t) return t;
+		String id = YtDownloads.videoIdOf(pi);
+		MusicTrackItem t = (id == null) ? null : MusicPlayer.getCurrentTrack(act().getMediaSessionCallback());
+		return ((t != null) && id.equals(t.getVideoId())) ? t : null;
+	}
+
+	private CharSequence titleOf(PlayableItem pi, @Nullable MediaMetadataCompat md) {
+		String id = YtDownloads.videoIdOf(pi);
+		String t = null;
+		if (md != null) {
+			t = md.getString(METADATA_KEY_TITLE);
+			if ((t == null) || t.isEmpty()) t = md.getString(METADATA_KEY_DISPLAY_TITLE);
+		}
+		if ((t == null) || t.isEmpty()) t = pi.getName();
+		// A video nothing is known of is called by its id, which is no name to show.
+		if ((id == null) || !id.equals(t)) return t;
+		MusicTrackItem track = trackOf(pi);
+		return ((track == null) || id.equals(track.getName())) ? ctx.getString(R.string.youtube) : track.getName();
+	}
+
 	/** The line under the title, as the Music tab has it: the artist, else the album, else where it is from. */
-	private String artistOf(PlayableItem pi, MediaMetadataCompat md) {
-		String ar = md.getString(METADATA_KEY_ARTIST);
-		if ((ar == null) || ar.isEmpty()) ar = md.getString(METADATA_KEY_ALBUM_ARTIST);
-		if ((ar == null) || ar.isEmpty()) ar = md.getString(METADATA_KEY_ALBUM);
+	private String artistOf(PlayableItem pi, @Nullable MediaMetadataCompat md) {
+		String ar = (md == null) ? null : md.getString(METADATA_KEY_ARTIST);
+		if (((ar == null) || ar.isEmpty()) && (md != null)) ar = md.getString(METADATA_KEY_ALBUM_ARTIST);
+		if (((ar == null) || ar.isEmpty()) && (md != null)) ar = md.getString(METADATA_KEY_ALBUM);
 		// "Artist - Topic" shows as "Artist", as on the Music tab and in the Home lists.
 		if ((ar != null) && !ar.isEmpty()) return MusicTrackItem.cleanArtist(ar);
-		if (pi instanceof MusicTrackItem t) {
-			String name = t.getArtistName();
-			if ((name != null) && !name.isEmpty()) return MusicTrackItem.cleanArtist(name);
-			if (t.getVideoId() != null) return "YouTube";
-		}
-		MediaEngine eng = act().getMediaSessionCallback().getEngine();
-		if ((eng != null) && (eng.getId() == me.aap.fermata.media.pref.MediaPrefs.MEDIA_ENG_YT) &&
-				(pi == eng.getSource())) {
-			return "YouTube";
+		MusicTrackItem t = trackOf(pi);
+		String name = (t == null) ? null : t.getArtistName();
+		if ((name != null) && !name.isEmpty()) return MusicTrackItem.cleanArtist(name);
+		if (md == null) return "";
+		String id = (t != null) ? t.getVideoId() : YtDownloads.videoIdOf(pi);
+		if (id != null) {
+			// Not known here (yet): the queue tells when it has found out (see #watch).
+			YtDownloads.Entry e = YtDownloads.get().getEntry(id);
+			return ((e != null) && (e.artist != null) && !e.artist.isEmpty()) ? MusicTrackItem.cleanArtist(e.artist) : ctx.getString(R.string.youtube);
 		}
 		BrowsableItem parent = pi.getParent();
 		return ((parent == null) || parent.isExternal()) ? "" : parent.getName();

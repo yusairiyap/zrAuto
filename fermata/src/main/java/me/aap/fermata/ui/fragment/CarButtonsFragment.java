@@ -68,8 +68,8 @@ public class CarButtonsFragment extends ReorderListFragment {
 	protected void showRowMenu(Row row) {
 		delegate().getContextMenu().show(b -> {
 			b.setTitle(row.title.toString());
-			b.addItem(R.id.nav_tab_visibility, row.checked ? me.aap.utils.R.drawable.check_box : me.aap.utils.R.drawable.check_box_blank,
-					row.checked ? R.string.nav_tab_hide : R.string.nav_tab_show).setHandler(i -> {
+			b.addItem(R.id.nav_tab_visibility, row.checked ? R.drawable.set_visibility_off : R.drawable.visibility,
+					row.checked ? R.string.fab_hide : R.string.fab_show).setHandler(i -> {
 				setChecked(row.key, !row.checked);
 				reload();
 				return true;

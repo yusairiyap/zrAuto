@@ -59,6 +59,30 @@ public enum CarRow {
 		}
 	}
 
+	private static Set<String> lists() {
+		Set<String> l = new HashSet<>();
+		if (DiscoverPrefs.is(DiscoverPrefs.CAR_COVERS)) {
+			l.addAll(Arrays.asList(DiscoverPrefs.store().getStringArrayPref(DiscoverPrefs.CAR_ROWS_LIST)));
+		} else {
+			for (CarRow r : values()) l.add(r.name());
+		}
+		return l;
+	}
+
+	/** Whether it is a list; else large covers side by side. */
+	public boolean isList() {
+		return lists().contains(name());
+	}
+
+	public void setList(boolean list) {
+		Set<String> l = lists();
+		if (list ? !l.add(name()) : !l.remove(name())) return;
+		try (var e = DiscoverPrefs.store().editPreferenceStore()) {
+			e.setStringArrayPref(DiscoverPrefs.CAR_ROWS_LIST, l.toArray(new String[0]));
+			e.removePref(DiscoverPrefs.CAR_COVERS);
+		}
+	}
+
 	public static List<CarRow> shown() {
 		List<CarRow> l = ordered();
 		Set<String> h = hidden();

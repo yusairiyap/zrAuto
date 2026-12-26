@@ -95,7 +95,12 @@
     <string name="discover_reset_question">Put these settings back to how they were at first? Your play history stays.</string>
     <string name="car_media_section">Android Auto\'s media screen</string>
     <string name="car_media_covers">Large covers</string>
-    <string name="car_media_covers_sub">Home and Browse as covers. Off: as lists</string>
+    <string name="car_row_covers">Covers</string>
+    <string name="car_row_list">List</string>
+    <string name="car_row_as_covers">Show as covers</string>
+    <string name="car_row_as_list">Show as a list</string>
+    <string name="car_row_hide">Hide row</string>
+    <string name="car_row_show">Show row</string>
     <string name="car_media_tab_recent">Recents tab</string>
     <string name="car_media_tab_recent_sub">What you played, by day</string>
     <string name="car_media_tab_browse">Browse tab</string>
@@ -103,7 +108,7 @@
     <string name="car_media_classic">Simple folder list</string>
     <string name="car_media_classic_sub">The old screen. Reconnect Android Auto to see it</string>
     <string name="car_media_rows">Rows on its Home tab</string>
-    <string name="car_media_hint">Drag to reorder. Switch off the ones you don\'t want. Moods and genres leave the Browse tab too.</string>
+    <string name="car_media_hint">Drag to reorder. Tap Covers or List to change how a row looks. Switch off the ones you don\'t want. The Browse tab follows.</string>
     <string name="car_media_reset">Reset to defaults</string>
     <string name="car_media_reset_question">Put its tabs and rows back to how they were at first?</string>
     <string name="moods_mine">Moods and genres for me</string>

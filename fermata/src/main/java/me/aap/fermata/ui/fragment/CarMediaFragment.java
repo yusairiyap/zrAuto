@@ -49,7 +49,12 @@ public class CarMediaFragment extends ReorderListFragment {
 		Context ctx = delegate().getContext();
 		Set<String> hidden = CarRow.hidden();
 		List<Row> l = new ArrayList<>();
-		for (CarRow r : CarRow.ordered()) l.add(new Row(r.name(), r.icon, ctx.getString(r.title), ctx.getString(r.sub), !hidden.contains(r.name())));
+		for (CarRow r : CarRow.ordered()) {
+			Row row = new Row(r.name(), r.icon, ctx.getString(r.title), ctx.getString(r.sub), !hidden.contains(r.name()));
+			row.option = r.isList() ? R.string.car_row_list : R.string.car_row_covers;
+			row.optionIcon = r.isList() ? R.drawable.view_list : R.drawable.view_grid;
+			l.add(row);
+		}
 		return l;
 	}
 
@@ -63,12 +68,26 @@ public class CarMediaFragment extends ReorderListFragment {
 		CarRow.setShown(CarRow.valueOf(key), checked);
 	}
 
+	/** Covers to list and back. */
+	@Override
+	protected void onOption(Row row) {
+		CarRow r = CarRow.valueOf(row.key);
+		r.setList(!r.isList());
+		reload();
+	}
+
 	@Override
 	protected void showRowMenu(Row row) {
 		delegate().getContextMenu().show(b -> {
 			b.setTitle(row.title.toString());
-			b.addItem(R.id.nav_tab_visibility, row.checked ? me.aap.utils.R.drawable.check_box : me.aap.utils.R.drawable.check_box_blank,
-					row.checked ? R.string.nav_tab_hide : R.string.nav_tab_show).setHandler(i -> {
+			boolean list = CarRow.valueOf(row.key).isList();
+			b.addItem(R.id.car_row_look, list ? R.drawable.view_grid : R.drawable.view_list,
+					list ? R.string.car_row_as_covers : R.string.car_row_as_list).setHandler(i -> {
+				onOption(row);
+				return true;
+			});
+			b.addItem(R.id.nav_tab_visibility, row.checked ? R.drawable.set_visibility_off : R.drawable.visibility,
+					row.checked ? R.string.car_row_hide : R.string.car_row_show).setHandler(i -> {
 				setChecked(row.key, !row.checked);
 				reload();
 				return true;
@@ -81,6 +100,7 @@ public class CarMediaFragment extends ReorderListFragment {
 		try (var e = prefs().editPreferenceStore()) {
 			e.removePref(DiscoverPrefs.CAR_ROWS);
 			e.removePref(DiscoverPrefs.CAR_ROWS_HIDDEN);
+			e.removePref(DiscoverPrefs.CAR_ROWS_LIST);
 			e.removePref(DiscoverPrefs.CAR_COVERS);
 			e.removePref(DiscoverPrefs.CAR_TAB_RECENT);
 			e.removePref(DiscoverPrefs.CAR_TAB_BROWSE);
@@ -126,7 +146,6 @@ public class CarMediaFragment extends ReorderListFragment {
 
 		java.util.function.BooleanSupplier on = () -> !DiscoverPrefs.is(DiscoverPrefs.CAR_CLASSIC);
 		section(box, R.string.car_media_section);
-		sw(box, R.string.car_media_covers, R.string.car_media_covers_sub, DiscoverPrefs.CAR_COVERS, on);
 		sw(box, R.string.car_media_tab_recent, R.string.car_media_tab_recent_sub, DiscoverPrefs.CAR_TAB_RECENT, on);
 		if (MusicPlayer.hasYoutube()) sw(box, R.string.car_media_tab_browse, R.string.car_media_tab_browse_sub, DiscoverPrefs.CAR_TAB_BROWSE, on);
 		sw(box, R.string.car_media_classic, R.string.car_media_classic_sub, DiscoverPrefs.CAR_CLASSIC, null);

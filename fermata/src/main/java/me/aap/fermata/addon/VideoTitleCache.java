@@ -58,6 +58,19 @@ public interface VideoTitleCache {
 		}
 	}
 
+	/** Has the YouTube addon keep what it does not know yet of {@code videoId}: null for what is known already, or not known here either. */
+	static void fill(String videoId, @Nullable String title, @Nullable String artist, long durationMs) {
+		for (FermataAddon a : AddonManager.get().getAddons()) {
+			if (!(a instanceof VideoTitleCache c)) continue;
+			VideoInfo known = c.getCachedVideoInfo(videoId);
+			if ((known != null) && (known.artist != null) && !known.artist.isEmpty()) artist = null;
+			if ((title != null) || (artist != null)) {
+				c.cacheVideoInfo(java.util.Collections.singletonMap(videoId, new VideoInfo(title, artist, null, durationMs)));
+			}
+			return;
+		}
+	}
+
 	/**
 	 * Called by Favorites/Playlists right before an item is added, see {@link #recordAddedVideo}.
 	 * Before, not after: the list entry reads the item's metadata as soon as it's created.

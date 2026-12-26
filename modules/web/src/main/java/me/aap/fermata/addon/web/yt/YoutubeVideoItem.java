@@ -224,6 +224,22 @@ public class YoutubeVideoItem extends ExtPlayable implements MediaLib.Externally
 		return (addon != null) ? addon.getDisplayTitle(videoId) : videoId;
 	}
 
+	/** What was read before its title or channel was known is read again. */
+	@Override
+	protected boolean isMediaDataValid(FutureSupplier<MediaMetadataCompat> d) {
+		if (!super.isMediaDataValid(d)) return false;
+		MediaMetadataCompat md = d.isDone() ? d.peek() : null;
+		if (md == null) return true;
+		return cachedTitle().equals(md.getString(METADATA_KEY_TITLE)) &&
+				((md.getString(METADATA_KEY_ARTIST) != null) || (channel() == null));
+	}
+
+	@Nullable
+	private String channel() {
+		YoutubeAddon addon = AddonManager.get().getAddon(YoutubeAddon.class);
+		return (addon != null) ? addon.getChannel(videoId) : null;
+	}
+
 	@NonNull
 	@Override
 	protected FutureSupplier<MediaMetadataCompat> loadMeta() {
@@ -238,10 +254,12 @@ public class YoutubeVideoItem extends ExtPlayable implements MediaLib.Externally
 		YoutubeAddon addon = AddonManager.get().getAddon(YoutubeAddon.class);
 		VideoInfo info = (addon != null) ? addon.getVideoInfo(videoId) : null;
 		if (info != null) {
-			if (info.artist != null) b.putString(METADATA_KEY_ARTIST, info.artist);
 			if (info.album != null) b.putString(METADATA_KEY_ALBUM, info.album);
 			if (info.durationMs > 0) b.putLong(METADATA_KEY_DURATION, info.durationMs);
 		}
+		// Also one only heard of while it played.
+		String channel = channel();
+		if (channel != null) b.putString(METADATA_KEY_ARTIST, channel);
 		return completed(b.build());
 	}
 

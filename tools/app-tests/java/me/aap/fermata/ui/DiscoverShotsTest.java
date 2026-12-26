@@ -122,6 +122,27 @@ public class DiscoverShotsTest extends Pictures {
 		picture("discovery-page");
 	}
 
+	/** The rows of Android Auto's media screen, some of them lists. */
+	@Test
+	@Config(qualifiers = "w1000dp-h900dp-land-night-xhdpi")
+	public void carRowsTablet() throws Exception {
+		carRows("car-rows-tablet");
+	}
+
+	@Test
+	@Config(qualifiers = "w384dp-h1100dp-night-xhdpi")
+	public void carRowsPhone() throws Exception {
+		carRows("car-rows-phone");
+	}
+
+	private void carRows(String name) throws Exception {
+		start(MainActivity.class, "ambience 2 1");
+		me.aap.fermata.discover.CarRow.RECENT.setList(true);
+		me.aap.fermata.discover.CarRow.MOODS.setList(true);
+		a.showFragment(R.id.car_media_fragment);
+		picture(name);
+	}
+
 	/** Long press on a mood. */
 	@Test
 	@Config(qualifiers = "w411dp-h891dp-night-xhdpi")

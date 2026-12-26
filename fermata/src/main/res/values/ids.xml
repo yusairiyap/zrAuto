@@ -166,6 +166,7 @@
     <item name="radio_start" type="id" />
     <item name="radio_forget" type="id" />
     <item name="radio_hide" type="id" />
+    <item name="car_row_look" type="id" />
     <item name="radio_manage" type="id" />
     <item name="youtube_alternatives" type="id" />
     <item name="tool_select" type="id" />

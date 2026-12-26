@@ -224,7 +224,7 @@ final class CarBrowser {
 		if (prefs.contains(DiscoverPrefs.CAR_TAB_BROWSE) || prefs.contains(DiscoverPrefs.CAR_TAB_RECENT)) changed(ROOT);
 		if (prefs.contains(DiscoverPrefs.CAR_ROWS) || prefs.contains(DiscoverPrefs.CAR_ROWS_HIDDEN)) changed(HOME);
 		if (prefs.contains(DiscoverPrefs.CAR_ROWS_HIDDEN)) changed(BROWSE);
-		if (prefs.contains(DiscoverPrefs.CAR_COVERS)) changed(ROOT, HOME, BROWSE);
+		if (prefs.contains(DiscoverPrefs.CAR_COVERS) || prefs.contains(DiscoverPrefs.CAR_ROWS_LIST)) changed(ROOT, HOME, BROWSE);
 		if (NavBarMediator.isTabsPref(prefs)) changed(HOME, LIBRARY);
 	}
 
@@ -281,7 +281,10 @@ final class CarBrowser {
 
 	private List<MediaItem> tabs() {
 		List<MediaItem> l = new ArrayList<>(4);
-		int style = covers() ? GRID_ITEM : LIST_ITEM;
+		// Each row says how it looks (see #look); this is for a car that does not ask the items.
+		boolean covers = false;
+		for (CarRow r : CarRow.shown()) covers |= !r.isList();
+		int style = covers ? GRID_ITEM : LIST_ITEM;
 		l.add(tab(HOME, R.string.home, R.drawable.home_page, style));
 		if (DiscoverPrefs.is(DiscoverPrefs.CAR_TAB_RECENT)) l.add(tab(RECENT, R.string.car_tab_recent, R.drawable.history, LIST_ITEM));
 		if (DiscoverPrefs.is(DiscoverPrefs.CAR_TAB_BROWSE) && RadioPlayer.isAvailable())
@@ -290,8 +293,13 @@ final class CarBrowser {
 		return l;
 	}
 
-	private static boolean covers() {
-		return DiscoverPrefs.is(DiscoverPrefs.CAR_COVERS);
+	/** The entries of {@code l} from {@code from} on look as the user wants {@code row} to: large covers, or a list. */
+	private static void look(List<MediaItem> l, int from, CarRow row) {
+		int style = row.isList() ? LIST_ITEM : GRID_ITEM;
+		for (MediaItem i : l.subList(from, l.size())) {
+			Bundle b = i.getDescription().getExtras();
+			if (b != null) b.putInt(DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_SINGLE_ITEM, style);
+		}
 	}
 
 	private MediaItem tab(String id, @StringRes int title, @DrawableRes int icon, int style) {
@@ -311,6 +319,7 @@ final class CarBrowser {
 		return shortcuts(str(R.string.car_row_shortcuts)).map(shortcuts -> {
 			List<MediaItem> l = new ArrayList<>();
 			for (CarRow r : CarRow.shown()) {
+				int from = l.size();
 				switch (r) {
 					case SHORTCUTS -> l.addAll(shortcuts);
 					case NEW_RELEASES -> newReleases(l);
@@ -319,6 +328,7 @@ final class CarBrowser {
 					case MOODS -> moods(l, str(R.string.radio_moods), Mood.shown(false), 6);
 					case GENRES -> moods(l, str(R.string.radio_genres), RadioPlayer.get().genres(false), 6);
 				}
+				look(l, from, r);
 			}
 			return l;
 		});
@@ -405,11 +415,18 @@ final class CarBrowser {
 		l.add(folder(NEW, str(NewReleases.get().isGeneral() ? R.string.new_music_videos : R.string.new_releases), null,
 				IconTile.uri(R.drawable.new_releases, PURPLE), music, LIST_ITEM));
 		l.add(folder(TRENDING, str(R.string.car_trending), null, IconTile.uri(R.drawable.trending, ORANGE), music, LIST_ITEM));
+		look(l, 0, CarRow.NEW_RELEASES);
+		int from = l.size();
 		stations(l, str(R.string.radio_recent), 12);
+		look(l, from, CarRow.STATIONS);
 		// Switched off, they are nowhere on this screen, not only off the Home tab.
 		List<CarRow> shown = CarRow.shown();
+		from = l.size();
 		if (shown.contains(CarRow.MOODS)) moods(l, str(R.string.radio_moods), Mood.shown(false), 20);
+		look(l, from, CarRow.MOODS);
+		from = l.size();
 		if (shown.contains(CarRow.GENRES)) moods(l, str(R.string.radio_genres), RadioPlayer.get().genres(false), 20);
+		look(l, from, CarRow.GENRES);
 		return l;
 	}
 

@@ -21,7 +21,9 @@ public interface DiscoverPrefs {
 	/** The rows of the Home tab of Android Auto's media screen, in order, and the ones not shown. */
 	Pref<Supplier<String[]>> CAR_ROWS = Pref.sa("CAR_MEDIA_ROWS");
 	Pref<Supplier<String[]>> CAR_ROWS_HIDDEN = Pref.sa("CAR_MEDIA_ROWS_HIDDEN");
-	/** Large covers side by side rather than a list, on the Home and Browse tabs. */
+	/** The rows shown as a list rather than large covers side by side, see {@link CarRow#isList}. */
+	Pref<Supplier<String[]>> CAR_ROWS_LIST = Pref.sa("CAR_MEDIA_ROWS_LIST");
+	/** The one switch there was for all of them: only read, off means all are lists until one is chosen. */
 	Pref<BooleanSupplier> CAR_COVERS = Pref.b("CAR_MEDIA_COVERS", true);
 	Pref<BooleanSupplier> CAR_TAB_RECENT = Pref.b("CAR_MEDIA_TAB_RECENT", true);
 	Pref<BooleanSupplier> CAR_TAB_BROWSE = Pref.b("CAR_MEDIA_TAB_BROWSE", true);

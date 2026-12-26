@@ -165,7 +165,8 @@
     <string name="summary_tabs_right">Right tabs</string>
     <string name="summary_bars_hide">Bars hide</string>
     <string name="summary_car_mode">Car mode on</string>
-    <string name="summary_car_small">Small covers</string>
+    <string name="summary_car_lists">Lists</string>
+    <string name="summary_car_mixed">Covers and lists</string>
     <string name="summary_gapless">Gapless</string>
     <string name="summary_crossfade">Crossfade %d s</string>
     <string name="summary_even">Even volume</string>

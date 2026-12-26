@@ -116,7 +116,6 @@ final class SettingsNative {
 					R.string.info_overlay_size, 0,
 			}),
 			new Page(R.id.car_media_fragment, R.string.settings_group_car, R.string.car_media, Open.CAR, new int[]{
-					R.string.car_media_covers, R.string.car_media_covers_sub,
 					R.string.car_media_tab_recent, R.string.car_media_tab_recent_sub,
 					R.string.car_media_tab_browse, R.string.car_media_tab_browse_sub,
 					R.string.car_media_classic, R.string.car_media_classic_sub,

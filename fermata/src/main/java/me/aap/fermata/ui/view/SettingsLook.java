@@ -91,7 +91,6 @@ public final class SettingsLook {
 		put(R.string.most_clear, R.drawable.delete);
 		put(R.string.moods_shown, R.drawable.mood_party);
 		put(R.string.genres_shown, R.drawable.genre_rock);
-		put(R.string.car_media_covers, R.drawable.set_image);
 		put(R.string.car_media_tab_recent, R.drawable.history);
 		put(R.string.car_media_tab_browse, R.drawable.set_explore);
 		put(R.string.car_media_classic, R.drawable.set_folder_open);

@@ -136,7 +136,10 @@ public class MusicTrackItem extends ExtPlayable {
 	public PlayableItem getFavoritableItem() {
 		if (videoId == null) return source;
 		Item i = getLib().getItem(sourceId).peek();
-		return (i instanceof PlayableItem) ? (PlayableItem) i : null;
+		if (!(i instanceof PlayableItem p)) return null;
+		// A song of a radio or a search was never seen by the YouTube addon: its item was called by the video's id, without a channel.
+		me.aap.fermata.addon.VideoTitleCache.fill(videoId, videoId.equals(p.getName()) ? title : null, getArtistName(), durationMs);
+		return p;
 	}
 
 	/** Whether switching this track to video playback means anything (see MusicPlayer). */

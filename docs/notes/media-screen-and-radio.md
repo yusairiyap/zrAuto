@@ -120,3 +120,13 @@ https://developer.android.com/training/cars/media/enable-playback
 - **Hiding a mood or genre**: `Mood#isShown/setShown` (`DiscoverPrefs.MOODS_HIDDEN`), by chips in Music discovery or by holding one on the Radio card. `Mood.shown(genres)`
   is what to offer (card and car), `Mood.all` everything there is.
 - **One cell high** the title is under the cover (`STRIP_NAME`), not beside it; without the height for that the covers go without.
+
+## Covers or list row by row, and the names on Home's Now playing card (December 27)
+
+- **Each row has its own look**: `CarRow#isList/setList` (`DiscoverPrefs.CAR_ROWS_LIST`), put on every entry as `..._CONTENT_STYLE_SINGLE_ITEM` (`CarBrowser#look`),
+  which wins over the tab's own style. The Browse tab's groups follow the row of the same name, its two tiles New releases. The old single switch (`CAR_COVERS`) is only
+  read: off means every row is a list until one is chosen. In the settings it is a button of the row (`ReorderListFragment.Row#option`), under the title on a phone.
+- **A video's id as the title, no channel** (the user's log: `home media: new item ... to=youtube:_LfGOeoyf8Q` 2 s before `YT playing ... title=Suay`): the card shows the
+  library item of the video, and the YouTube addon had never heard of a radio's song. The title came with the page, but the card took it for the same song and kept the id.
+  Now: `MusicTrackItem#getFavoritableItem` tells the addon what the queue knows (`VideoTitleCache.fill`), `YoutubeVideoItem#isMediaDataValid` drops metadata read before the title or
+  channel was known, and `MediaWidget#loadWords` looks again when the same song is reported again or the queue has found a channel. An id is never shown. `NowPlayingWordsTest`.

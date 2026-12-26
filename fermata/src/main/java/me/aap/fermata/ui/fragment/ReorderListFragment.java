@@ -3,6 +3,7 @@ package me.aap.fermata.ui.fragment;
 import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
 import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 
+import android.graphics.drawable.Drawable;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.res.ColorStateList;
@@ -23,6 +24,7 @@ import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
+import androidx.appcompat.content.res.AppCompatResources;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -71,6 +73,11 @@ public abstract class ReorderListFragment extends MainActivityFragment {
 		public final CharSequence subtitle;
 		/** Whether its switch is on (the item is shown); the row is dimmed when it is not. */
 		public final boolean checked;
+		/** What its button beside the switch says and shows (a tap: {@link #onOption}), or 0 for a row without one. */
+		@StringRes
+		public int option;
+		@DrawableRes
+		public int optionIcon;
 
 		public Row(@NonNull String key, @DrawableRes int icon, @NonNull CharSequence title,
 							 @Nullable CharSequence subtitle, boolean checked) {
@@ -121,6 +128,10 @@ public abstract class ReorderListFragment extends MainActivityFragment {
 
 	/** A row's switch was flipped. */
 	protected abstract void setChecked(String key, boolean checked);
+
+	/** The button of a row that has one ({@link Row#option}) was tapped. */
+	protected void onOption(Row row) {
+	}
 
 	/** The options of a row: opens its menu. */
 	protected abstract void showRowMenu(Row row);
@@ -451,6 +462,11 @@ public abstract class ReorderListFragment extends MainActivityFragment {
 		final SwitchCompat toggle;
 		@Nullable
 		final View texts;
+		@Nullable
+		TextView option;
+		/** The same button under the title, where the row is too narrow for one beside the switch. */
+		@Nullable
+		TextView optionUnder;
 
 		Holder(View v) {
 			super(v);
@@ -508,6 +524,13 @@ public abstract class ReorderListFragment extends MainActivityFragment {
 			h.sub.setVisibility(((r.subtitle == null) || (r.subtitle.length() == 0)) ? View.GONE : View.VISIBLE);
 			h.icon.setImageResource(r.icon);
 			h.texts.setAlpha(r.checked ? 1f : 0.5f);
+			if ((h.option != null) && (h.optionUnder != null)) {
+				// A phone's row has no room for it beside the switch: it takes the place of the line under the title.
+				boolean wide = (list != null) && (list.getWidth() >= dp(560));
+				showOption(h.option, r, wide);
+				showOption(h.optionUnder, r, !wide);
+				if ((r.option != 0) && !wide) h.sub.setVisibility(View.GONE);
+			}
 			// Set without telling anyone: the row is only being drawn.
 			h.toggle.setOnCheckedChangeListener(null);
 			h.toggle.setChecked(r.checked);
@@ -519,6 +542,35 @@ public abstract class ReorderListFragment extends MainActivityFragment {
 				}
 			});
 		}
+	}
+
+	private void showOption(TextView v, Row r, boolean show) {
+		show &= r.option != 0;
+		v.setVisibility(show ? View.VISIBLE : View.GONE);
+		if (!show) return;
+		v.setText(r.option);
+		v.setContentDescription(r.title + ", " + getString(r.option));
+		Drawable d = AppCompatResources.getDrawable(palette, r.optionIcon);
+		if (d != null) {
+			d = d.mutate();
+			d.setBounds(0, 0, dp(18), dp(18));
+			d.setTint(accent);
+		}
+		v.setCompoundDrawablesRelative(d, null, null, null);
+		v.setAlpha(r.checked ? 1f : 0.5f);
+	}
+
+	private TextView optionButton() {
+		TextView t = text(0, 13, textPrimary, true);
+		t.setSingleLine(true);
+		t.setGravity(Gravity.CENTER_VERTICAL);
+		t.setPadding(dp(12), 0, dp(14), 0);
+		t.setCompoundDrawablePadding(dp(8));
+		t.setBackground(pressable(rounded(0x1F808080, 20)));
+		t.setClickable(true);
+		t.setFocusable(true);
+		t.setVisibility(View.GONE);
+		return t;
 	}
 
 	@SuppressLint("ClickableViewAccessibility")
@@ -563,6 +615,15 @@ public abstract class ReorderListFragment extends MainActivityFragment {
 		texts.addView(sub);
 		row.addView(texts, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
 
+		TextView under = optionButton();
+		LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(WRAP_CONTENT, dp(36));
+		ulp.topMargin = dp(6);
+		texts.addView(under, ulp);
+		TextView option = optionButton();
+		LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(WRAP_CONTENT, dp(40));
+		olp.setMarginEnd(dp(10));
+		row.addView(option, olp);
+
 		SwitchCompat toggle = new SwitchCompat(palette);
 		SwitchStyle.apply(toggle, palette);
 		row.addView(toggle, new LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT));
@@ -578,6 +639,14 @@ public abstract class ReorderListFragment extends MainActivityFragment {
 		row.addView(more, new LinearLayout.LayoutParams(dp(44), dp(44)));
 
 		Holder h = new Holder(row, icon, name, sub, toggle, texts);
+		h.option = option;
+		h.optionUnder = under;
+		View.OnClickListener change = v -> {
+			int i = h.getBindingAdapterPosition() - 1;
+			if ((i >= 0) && (i < rows.size())) onOption(rows.get(i));
+		};
+		option.setOnClickListener(change);
+		under.setOnClickListener(change);
 		// The handle and the icon pick a row up at once (the rest of the row scrolls the list, or
 		// picks the row up after a hold).
 		View.OnTouchListener grab = (v, e) -> {

@@ -455,4 +455,37 @@ public class CarBrowserTest {
 		assertEquals(60_000, get(cb.getEngine().getSource().getDuration()), 200);
 		assertTrue(cb.isPlaying());
 	}
+
+	private static int look(List<MediaItem> l, String title) {
+		return find(l, title).getDescription().getExtras().getInt(DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_SINGLE_ITEM);
+	}
+
+	/** Covers or a list is chosen row by row. */
+	@Test
+	public void eachRowHasItsOwnLook() throws Exception {
+		int covers = DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM, list = DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM;
+		root(AUTO, 0);
+		playlist(3);
+		try {
+			List<MediaItem> l = load("car:home");
+			for (MediaItem i : l) assertEquals(covers, i.getDescription().getExtras().getInt(DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_SINGLE_ITEM));
+			CarRow.MOODS.setList(true);
+			l = load("car:home");
+			assertEquals(list, look(l, "Chill"));
+			assertEquals(covers, look(l, "Road trip"));
+			assertEquals(covers, look(l, "Rock"));
+			l = load("car:browse");
+			assertEquals(list, look(l, "Chill"));
+			assertEquals(covers, look(l, "Rock"));
+			CarRow.MOODS.setList(false);
+			// Large covers had been switched off for all of them, before each had its own.
+			DiscoverPrefs.store().applyBooleanPref(DiscoverPrefs.CAR_COVERS, false);
+			for (CarRow r : CarRow.values()) assertTrue(r.isList());
+			CarRow.GENRES.setList(false);
+			for (CarRow r : CarRow.values()) assertEquals(r != CarRow.GENRES, r.isList());
+		} finally {
+			DiscoverPrefs.store().removePref(DiscoverPrefs.CAR_COVERS);
+			DiscoverPrefs.store().removePref(DiscoverPrefs.CAR_ROWS_LIST);
+		}
+	}
 }

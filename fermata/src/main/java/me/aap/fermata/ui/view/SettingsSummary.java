@@ -20,6 +20,7 @@ import me.aap.fermata.action.Key;
 import me.aap.fermata.addon.AddonInfo;
 import me.aap.fermata.addon.data.DataUsageTracker;
 import me.aap.fermata.backup.BackupManager;
+import me.aap.fermata.discover.CarRow;
 import me.aap.fermata.discover.DiscoverPrefs;
 import me.aap.fermata.media.pref.MediaLibPrefs;
 import me.aap.fermata.media.pref.MediaPrefs;
@@ -84,7 +85,14 @@ public final class SettingsSummary {
 			if (Key.getPrefs().getBooleanPref(Key.CAR_MODE)) l.add(c.getString(R.string.summary_car_mode));
 			PreferenceStore d = DiscoverPrefs.store();
 			if (d.getBooleanPref(DiscoverPrefs.CAR_CLASSIC)) l.add(c.getString(R.string.car_media_classic));
-			else l.add(c.getString(d.getBooleanPref(DiscoverPrefs.CAR_COVERS) ? R.string.car_media_covers : R.string.summary_car_small));
+			else {
+				int rows = 0, lists = 0;
+				for (CarRow r : CarRow.shown()) {
+					rows++;
+					if (r.isList()) lists++;
+				}
+				l.add(c.getString((lists == 0) ? R.string.car_media_covers : (lists == rows) ? R.string.summary_car_lists : R.string.summary_car_mixed));
+			}
 		} else if (title == R.string.settings_group_playback) {
 			MediaLibPrefs m = a.getMediaServiceBinder().getLib().getPrefs();
 			if (m.getBooleanPref(MediaLibPrefs.GAPLESS)) {
