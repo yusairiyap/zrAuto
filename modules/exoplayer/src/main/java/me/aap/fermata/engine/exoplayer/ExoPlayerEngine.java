@@ -29,6 +29,7 @@ import androidx.media3.common.util.Util;
 import androidx.media3.datasource.DataSource;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.datasource.ResolvingDataSource;
 import androidx.media3.datasource.cronet.CronetDataSource;
 import androidx.media3.datasource.cronet.CronetUtil;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
@@ -102,6 +103,8 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 	}
 
 	private final Accessor accessor = new Accessor(this);
+	/** Sent with the requests of what plays; read by the loading threads. */
+	private volatile String userAgent;
 	private final Timeline.Period period = new Timeline.Period();
 	private final PendingLoadAudioProcessor audioProc = new PendingLoadAudioProcessor(accessor);
 	private final StageAudioProcessor stageProc = new StageAudioProcessor();
@@ -125,7 +128,11 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 
 	public ExoPlayerEngine(Context ctx, Listener listener) {
 		super(listener);
-		DefaultDataSource.Factory dsFactory = new DefaultDataSource.Factory(ctx, httpDsFactory);
+		// A YouTube song played directly: the stream's server expects the app its address was asked as.
+		DataSource.Factory dsFactory = new ResolvingDataSource.Factory(new DefaultDataSource.Factory(ctx, httpDsFactory), spec -> {
+			String ua = userAgent;
+			return (ua == null) ? spec : spec.withAdditionalHeaders(java.util.Collections.singletonMap("User-Agent", ua));
+		});
 		MediaSource.Factory msFactory =
 				new DefaultMediaSourceFactory(ctx).setDataSourceFactory(dsFactory);
 		player = new ExoPlayer.Builder(ctx, new DefaultRenderersFactory(ctx) {
@@ -211,6 +218,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		buffering = false;
 
 		Uri uri = source.getLocation();
+		userAgent = musicTrack ? source.getUserAgent() : null;
 		MediaItem m = MediaItem.fromUri(uri);
 		isHls = Util.inferContentType(uri) == C.CONTENT_TYPE_HLS;
 		setVideoTrackDisabled(videoOff(source, shown));

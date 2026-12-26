@@ -261,6 +261,8 @@ public enum Action {
 	OFFLINE_TOGGLE(R.string.action_offline_toggle, a(a -> me.aap.fermata.util.NetworkState.toggleForcedOffline())),
 	// The YouTube channel of what plays. Persisted by ordinal: new actions only ever go at the end.
 	GO_TO_CHANNEL(R.string.youtube_channel, a(me.aap.fermata.ytdl.YtChannelMenu::openCurrent)),
+	// Songs that go with the YouTube song that plays, one after the other.
+	START_RADIO(R.string.radio_start, a(me.aap.fermata.discover.RadioPlayer::startCurrent)),
 	;
 
 	private static final List<Action> all = unmodifiableList(asList(values()));

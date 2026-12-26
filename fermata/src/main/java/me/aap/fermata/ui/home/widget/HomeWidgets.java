@@ -69,6 +69,15 @@ public final class HomeWidgets {
 			HomeWidgetType.builder("queue", R.string.home_w_queue, R.string.home_w_queue_d,
 							R.drawable.queue_music, 0xFFFF8A65, QueueWidget::new)
 					.sizes(2, 2, 2, 3, 8, 6).available(MusicPlayer::isEnabled).build(),
+			HomeWidgetType.builder("new", R.string.home_w_new, R.string.home_w_new_d,
+							R.drawable.new_releases, 0xFFB277FF, NewReleasesWidget::new)
+					.sizes(2, 2, 4, 2, 8, 6).available(MusicPlayer::hasYoutube).build(),
+			HomeWidgetType.builder("radio", R.string.home_w_radio, R.string.home_w_radio_d,
+							R.drawable.radio, 0xFF1ED7A0, RadioWidget::new)
+					.sizes(2, 2, 4, 2, 8, 6).available(me.aap.fermata.discover.RadioPlayer::isAvailable).build(),
+			HomeWidgetType.builder("recent", R.string.home_w_recent, R.string.home_w_recent_d,
+							R.drawable.history, 0xFF64B5F6, RecentWidget::new)
+					.sizes(2, 2, 4, 2, 8, 6).build(),
 			HomeWidgetType.builder("timer", R.string.home_w_timer, R.string.home_w_timer_d,
 							R.drawable.timer, 0xFF8E7CFF, TimerWidget::new)
 					.sizes(2, 1, 2, 2, 8, 3).build(),

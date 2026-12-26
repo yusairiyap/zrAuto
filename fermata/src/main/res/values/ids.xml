@@ -40,6 +40,7 @@
     <item name="car_nav_wrap" type="id" />
     <item name="all_in_one_fragment" type="id" />
     <item name="nav_tabs_fragment" type="id" />
+    <item name="car_media_fragment" type="id" />
     <item name="fab_settings_fragment" type="id" />
     <item name="fab_app_settings" type="id" />
     <item name="captions_fragment" type="id" />
@@ -158,6 +159,8 @@
     <item name="spotify_search_more" type="id" />
     <item name="spotify_toggle" type="id" />
     <item name="youtube_channel" type="id" />
+    <item name="radio_start" type="id" />
+    <item name="radio_forget" type="id" />
     <item name="youtube_alternatives" type="id" />
     <item name="tool_select" type="id" />
     <item name="youtube_refresh_thumbnail" type="id" />

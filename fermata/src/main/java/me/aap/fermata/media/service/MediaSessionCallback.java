@@ -115,6 +115,7 @@ import me.aap.fermata.R;
 import me.aap.fermata.action.Action;
 import me.aap.fermata.action.Key;
 import me.aap.fermata.action.KeyTester;
+import me.aap.fermata.addon.music.MusicPlayer;
 import me.aap.fermata.addon.music.MusicTrackItem;
 import me.aap.fermata.media.engine.AudioEffects;
 import me.aap.fermata.media.engine.BufferingIndicator;
@@ -172,6 +173,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			"me.aap.fermata.action.shuffle" + ".enable";
 	private static final String CUSTOM_ACTION_SHUFFLE_DISABLE =
 			"me.aap.fermata.action.shuffle.disable";
+	private static final String CUSTOM_ACTION_RADIO = "me.aap.fermata.action.radio";
 	private static final String CUSTOM_ACTION_FAVORITES_ADD = "me.aap.fermata.action.favorites.add";
 	private static final String CUSTOM_ACTION_FAVORITES_REMOVE =
 			"me.aap.fermata.action.favorites.remove";
@@ -190,6 +192,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	private final AudioManager audioManager;
 	private final AudioFocusRequestCompat audioFocusReq;
 	private final PlaybackStateCompat.CustomAction customRewind;
+	private final PlaybackStateCompat.CustomAction customRadio;
 	private final PlaybackStateCompat.CustomAction customFastForward;
 	private final PlaybackStateCompat.CustomAction customRepeatEnable;
 	private final PlaybackStateCompat.CustomAction customRepeatDisable;
@@ -249,6 +252,9 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		customFavoritesRemove =
 				new PlaybackStateCompat.CustomAction.Builder(CUSTOM_ACTION_FAVORITES_REMOVE,
 						ctx.getString(R.string.favorites_remove), R.drawable.favorite_filled).build();
+
+		customRadio = new PlaybackStateCompat.CustomAction.Builder(CUSTOM_ACTION_RADIO, ctx.getString(R.string.radio_start),
+				R.drawable.radio).build();
 
 		currentState = new PlaybackStateCompat.Builder().setActions(SUPPORTED_ACTIONS).build();
 		setPlaybackState(currentState);
@@ -641,6 +647,11 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		// Plays in its own player (the YouTube tab, the Music tab), which lives in the UI.
 		MediaSessionCallbackAssistant a = getAssistant();
 		if ((a != this) && a.playExternal(i, pos)) return completedVoid();
+		// A Music queue song plays without a window too: from its file, or directly.
+		if (i instanceof MusicTrackItem t) {
+			MusicPlayer.startWithoutWindow(this, t, pos);
+			return completedVoid();
+		}
 
 		// No UI to play it in (e.g. only the car's own media screen is connected): keep offering it.
 		resumeItem = i;
@@ -692,6 +703,12 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	public void onPlay() {
 		if (interceptTransport(KeyTester.Transport.PLAY)) return;
 		DiagnosticLog.log(LogCat.TRANSPORT, "onPlay", "state=" + stateName(getPlaybackState().getState()));
+		playerTask.cancel();
+		playerTask = play();
+	}
+
+	/** Plays what is paused (or was played last), asked for on a screen: never a key the user bound to something else. */
+	public void goOn() {
 		playerTask.cancel();
 		playerTask = play();
 	}
@@ -774,6 +791,10 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 
 	@Override
 	public void onPlayFromMediaId(String mediaId, Bundle extras) {
+		if (CarBrowser.isCarId(mediaId)) {
+			service.carBrowser.play(mediaId);
+			return;
+		}
 		playerTask.cancel();
 		playerTask = playFromMediaId(mediaId, extras);
 	}
@@ -808,14 +829,35 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	@Override
 	public void onPlayFromSearch(String query, Bundle extras) {
 		Log.i("Search query received: " + query);
-		getMediaLib().getMetadataRetriever().queryId(query).onSuccess(id -> {
+		// "Play music", with nothing named: what was played last goes on.
+		if ((query == null) || query.trim().isEmpty()) {
+			goOn();
+			return;
+		}
+		getMediaLib().getMetadataRetriever().queryId(query).main().onSuccess(id -> {
 			if (id != null) {
 				Log.i("Playing media from search: " + id);
 				onPlayFromMediaId(id, null);
 			} else {
-				Log.i("No media found for query: " + query + ". Playing last item");
+				me.aap.fermata.discover.RadioPlayer.get().startFound(this, query);
 			}
 		});
+	}
+
+	/**
+	 * Something is being looked up to play (a radio) with nothing playing yet: Android Auto's media screen, where the app can
+	 * show nothing of its own, says so.
+	 */
+	public void showLookingUp() {
+		if (getEngine() != null) return;
+		setPlaybackState(new PlaybackStateCompat.Builder().setActions(SUPPORTED_ACTIONS).setState(STATE_CONNECTING, 0, 1.0f).build());
+	}
+
+	/** What was looked up ({@link #showLookingUp}) could not be had. */
+	public void lookUpFailed(String msg) {
+		if ((getEngine() != null) || (getPlaybackState().getState() != STATE_CONNECTING)) return;
+		setPlaybackState(new PlaybackStateCompat.Builder().setActions(SUPPORTED_ACTIONS).setState(STATE_ERROR, 0, 1.0f)
+				.setErrorMessage(PlaybackStateCompat.ERROR_CODE_APP_ERROR, msg).build());
 	}
 
 	@Override
@@ -1277,6 +1319,10 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			case CUSTOM_ACTION_SHUFFLE_DISABLE -> shuffleEnableDisable(false);
 			case CUSTOM_ACTION_FAVORITES_ADD -> favoriteAddRemove(true);
 			case CUSTOM_ACTION_FAVORITES_REMOVE -> favoriteAddRemove(false);
+			case CUSTOM_ACTION_RADIO -> {
+				PlayableItem i = me.aap.fermata.discover.Discover.playing(this);
+				if (i != null) me.aap.fermata.discover.RadioPlayer.get().start(this, i);
+			}
 		}
 	}
 
@@ -2219,17 +2265,27 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 				position, speed);
 	}
 
+	/** Whether what plays can be the start of a radio: a YouTube song (whose session item may only be a placeholder). */
+	private boolean offersRadio(PlayableItem i) {
+		if (!me.aap.fermata.discover.RadioPlayer.isAvailable()) return false;
+		if (YtDownloads.videoIdOf(i) != null) return true;
+		MediaEngine eng = getEngine();
+		return (eng != null) && (eng.getId() == MediaPrefs.MEDIA_ENG_YT);
+	}
+
 	private PlaybackStateCompat createPlayingState(PlayableItem i, int state, long qid,
 																								 long position, float speed) {
 		BrowsableItemPrefs p = i.getParent().getPrefs();
 		boolean repeat = p.getRepeatPref();
 		boolean shuffle = p.getShufflePref();
-		return new PlaybackStateCompat.Builder().setActions(SUPPORTED_ACTIONS)
+		PlaybackStateCompat.Builder b = new PlaybackStateCompat.Builder().setActions(SUPPORTED_ACTIONS)
 				.setState(state, position, speed).setActiveQueueItemId(qid).addCustomAction(customRewind)
 				.addCustomAction(customFastForward)
 				.addCustomAction(repeat ? customRepeatDisable : customRepeatEnable)
 				.addCustomAction(shuffle ? customShuffleDisable : customShuffleEnable)
-				.addCustomAction(i.isFavoriteItem() ? customFavoritesRemove : customFavoritesAdd).build();
+				.addCustomAction(i.isFavoriteItem() ? customFavoritesRemove : customFavoritesAdd);
+		if (offersRadio(i)) b.addCustomAction(customRadio);
+		return b.build();
 	}
 
 	/** The current playback position, extrapolated from the session state while playing. */

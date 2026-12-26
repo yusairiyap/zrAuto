@@ -1,0 +1,32 @@
+package me.aap.fermata.discover;
+
+import me.aap.fermata.ui.activity.MainActivityPrefs;
+import me.aap.utils.function.BooleanSupplier;
+import me.aap.utils.function.Supplier;
+import me.aap.utils.pref.PreferenceStore;
+import me.aap.utils.pref.PreferenceStore.Pref;
+
+/** The settings of what is found and remembered for the user: play history, New releases, radio and Android Auto's media screen. */
+public interface DiscoverPrefs {
+	/** Remember what was played (Recently played, and whose new releases to look for). Never in Private Mode. */
+	Pref<BooleanSupplier> HISTORY = Pref.b("PLAY_HISTORY", true);
+	/** Look for new releases by itself only where data is free; asked for by hand it always does. */
+	Pref<BooleanSupplier> NEW_WIFI_ONLY = Pref.b("NEW_RELEASES_WIFI_ONLY", true);
+	/** The rows of the Home tab of Android Auto's media screen, in order, and the ones not shown. */
+	Pref<Supplier<String[]>> CAR_ROWS = Pref.sa("CAR_MEDIA_ROWS");
+	Pref<Supplier<String[]>> CAR_ROWS_HIDDEN = Pref.sa("CAR_MEDIA_ROWS_HIDDEN");
+	/** Large covers side by side rather than a list, on the Home and Browse tabs. */
+	Pref<BooleanSupplier> CAR_COVERS = Pref.b("CAR_MEDIA_COVERS", true);
+	Pref<BooleanSupplier> CAR_TAB_RECENT = Pref.b("CAR_MEDIA_TAB_RECENT", true);
+	Pref<BooleanSupplier> CAR_TAB_BROWSE = Pref.b("CAR_MEDIA_TAB_BROWSE", true);
+	/** The media screen as it was before: the library's own folders. */
+	Pref<BooleanSupplier> CAR_CLASSIC = Pref.b("CAR_MEDIA_CLASSIC", false);
+
+	static PreferenceStore store() {
+		return MainActivityPrefs.get();
+	}
+
+	static boolean is(Pref<BooleanSupplier> p) {
+		return store().getBooleanPref(p);
+	}
+}

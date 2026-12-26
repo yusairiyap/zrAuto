@@ -27,11 +27,13 @@ import me.aap.fermata.addon.music.MusicPlayer;
 import me.aap.fermata.addon.music.MusicTrackItem;
 import me.aap.fermata.addon.web.R;
 import me.aap.fermata.addon.web.WebBrowserAddon;
+import me.aap.fermata.discover.RadioPlayer;
 import me.aap.fermata.media.engine.MediaEngine;
 import me.aap.fermata.media.engine.stage.FxSettings;
 import me.aap.fermata.media.lib.DefaultMediaLib;
 import me.aap.fermata.media.lib.MediaLib.Item;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
+import me.aap.fermata.spotify.SpotifyImportModel.Video;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.activity.MainActivityPrefs;
 import me.aap.fermata.util.DiagnosticLog;
@@ -502,6 +504,43 @@ public class YoutubeAddon extends WebBrowserAddon
 		}
 
 		@Override
+		public int watchRadio(MainActivityDelegate a, List<Video> videos) {
+			if (videos.isEmpty() || !(a.getFragment(getFragmentId()) instanceof YoutubeFragment f)) return -1;
+			YoutubeWebView web = f.getWebView();
+			YoutubeMediaEngine eng = (web == null) ? null : web.getEngine();
+			if ((eng == null) || !eng.isActive()) return -1;
+			Video first = videos.get(0);
+			List<Video> next = videos.subList(1, videos.size());
+			int n = Math.min(getUpNextMax(), next.size());
+			cacheVideos(videos.subList(0, n + 1));
+			List<String> ids = new ArrayList<>(n);
+			for (Video v : next.subList(0, n)) ids.add(v.videoId);
+			setUpNext(ids);
+			PlayableItem cur = eng.getFavoritableItem();
+			if (!first.videoId.equals(YoutubeVideoItem.extractYoutubeVideoId(cur))) f.playVideoNow(first.videoId, first.title);
+			return n;
+		}
+
+		@Override
+		public int addRadioUpNext(List<Video> videos) {
+			List<String> ids = getUpNext();
+			int n = Math.min(Math.max(0, getUpNextMax() - ids.size()), videos.size());
+			if (n == 0) return 0;
+			List<Video> l = videos.subList(0, n);
+			cacheVideos(l);
+			for (Video v : l) if (!ids.contains(v.videoId)) ids.add(v.videoId);
+			setUpNext(ids);
+			return n;
+		}
+
+		/** Their titles and channels, which Up next shows, in one go. */
+		private void cacheVideos(List<Video> videos) {
+			Map<String, VideoInfo> m = new LinkedHashMap<>();
+			for (Video v : videos) m.put(v.videoId, new VideoInfo(v.title, v.channel, null, v.durationMs));
+			cacheVideoInfo(m);
+		}
+
+		@Override
 		public int addToVideoQueue(MainActivityDelegate a, List<? extends PlayableItem> items) {
 			if (!(a.getFragment(getFragmentId()) instanceof YoutubeFragment f)) return -1;
 			YoutubeWebView web = f.getWebView();
@@ -684,10 +723,12 @@ public class YoutubeAddon extends WebBrowserAddon
 		List<String> l = getUpNext();
 		if (!l.remove(videoId)) return false;
 		setUpNext(l);
+		RadioPlayer.get().upNextTaken(l.size());
 		return true;
 	}
 
 	void clearUpNext() {
+		RadioPlayer.get().upNextReplaced();
 		if (hasUpNext()) setUpNext(Collections.emptyList());
 	}
 
@@ -875,7 +916,9 @@ public class YoutubeAddon extends WebBrowserAddon
 	@Nullable
 	@Override
 	public VideoInfo getCachedVideoInfo(String videoId) {
-		return getVideoInfo(videoId);
+		VideoInfo i = getVideoInfo(videoId);
+		// Nothing kept of it, but it was played a moment ago.
+		return (i != null) ? i : liveInfo.get(videoId);
 	}
 
 	/** What's stored about {@code videoId}, or null if nothing is. */

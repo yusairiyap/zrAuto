@@ -27,6 +27,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import me.aap.fermata.R;
+import me.aap.fermata.discover.RadioPlayer;
+import me.aap.fermata.discover.VideoItem;
 import me.aap.fermata.media.lib.ExtRoot;
 import me.aap.fermata.media.lib.MediaLib;
 import me.aap.fermata.media.lib.MediaLib.Item;
@@ -220,6 +222,7 @@ public class MusicQueue extends ExtRoot {
 			if ((first >= 0) && (first < added.size())) playOrder(added.get(first));
 		}
 
+		RadioPlayer.get().queueReplaced(isRadio(items));
 		changed();
 		return added;
 	}
@@ -237,11 +240,32 @@ public class MusicQueue extends ExtRoot {
 	private static String listNameOf(List<? extends PlayableItem> items) {
 		if (items.isEmpty()) return null;
 		MediaLib.BrowsableItem p = items.get(0).getParent();
-		if ((p instanceof MediaLib.Playlist) || (p instanceof MediaLib.Favorites)) {
+		if ((p instanceof MediaLib.Playlist) || (p instanceof MediaLib.Favorites) || (p instanceof VideoItem.Source)) {
 			String n = p.getName();
 			return ((n == null) || n.isEmpty()) ? null : n;
 		}
 		return null;
+	}
+
+	private static boolean isRadio(List<? extends PlayableItem> items) {
+		return !items.isEmpty() && (items.get(0).getParent() instanceof VideoItem.Source s) && s.radio;
+	}
+
+	/**
+	 * Appends {@code items}, and lets go of what was played long before {@code playing} (all but the last {@code keep} of
+	 * it): a radio goes on for hours, and its queue is saved and drawn as a whole.
+	 */
+	public List<MusicTrackItem> addTrimmed(List<? extends PlayableItem> items, MusicTrackItem playing, int keep) {
+		synchronized (this) {
+			List<MusicTrackItem> order = playOrder(null);
+			int drop = order.indexOf(playing) - keep;
+			if (drop > 0) {
+				List<MusicTrackItem> old = new ArrayList<>(order.subList(0, drop));
+				tracks.removeAll(old);
+				if (shuffleOrder != null) shuffleOrder.removeAll(old);
+			}
+		}
+		return add(items);
 	}
 
 	/** Appends {@code items} to the queue, and to the end of its shuffled order too, if any. */
@@ -406,6 +430,7 @@ public class MusicQueue extends ExtRoot {
 			insertAfterLast = null;
 			shuffleOrder = null;
 		}
+		RadioPlayer.get().queueReplaced(false);
 		changed();
 	}
 

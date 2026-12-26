@@ -57,6 +57,7 @@ import me.aap.fermata.R;
 import me.aap.fermata.addon.AddonManager;
 import me.aap.fermata.addon.FermataAddon;
 import me.aap.fermata.addon.FermataMediaServiceAddon;
+import me.aap.fermata.discover.Discover;
 import me.aap.fermata.media.lib.DefaultMediaLib;
 import me.aap.fermata.media.lib.MediaLib;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
@@ -98,6 +99,9 @@ public class FermataMediaService extends MediaBrowserServiceCompat {
 	private DefaultMediaLib lib;
 	private MediaSessionCompat session;
 	MediaSessionCallback callback;
+	private Discover discover;
+	/** Android Auto's own media screen. */
+	CarBrowser carBrowser;
 
 	private BroadcastReceiver intentReceiver;
 	private int notifColor;
@@ -132,6 +136,8 @@ public class FermataMediaService extends MediaBrowserServiceCompat {
 				FermataApplication.get().getHandler());
 		callback.onPrepare();
 		session.setCallback(callback);
+		discover = new Discover(callback);
+		carBrowser = new CarBrowser(this, lib, callback);
 
 		Intent mediaButtonIntent =
 				new Intent(Intent.ACTION_MEDIA_BUTTON, null, ctx, MediaButtonReceiver.class);
@@ -158,6 +164,8 @@ public class FermataMediaService extends MediaBrowserServiceCompat {
 		NotificationManagerCompat.from(this).cancel(NOTIF_ID);
 		if (intentReceiver != null) unregisterReceiver(intentReceiver);
 		intentReceiver = null;
+		carBrowser.close();
+		discover.close();
 		callback.close();
 		session.release();
 		Log.d("FermataMediaService destroyed");
@@ -217,7 +225,8 @@ public class FermataMediaService extends MediaBrowserServiceCompat {
 		extras.putBoolean(CONTENT_STYLE_SUPPORTED, true);
 		extras.putInt(CONTENT_STYLE_BROWSABLE_HINT, CONTENT_STYLE_LIST_ITEM_HINT_VALUE);
 		extras.putInt(CONTENT_STYLE_PLAYABLE_HINT, CONTENT_STYLE_LIST_ITEM_HINT_VALUE);
-		return new BrowserRoot(getLib().getRootId(), extras);
+		BrowserRoot car = carBrowser.root(clientPackageName, rootHints, extras);
+		return (car != null) ? car : new BrowserRoot(getLib().getRootId(), extras);
 	}
 
 	@Override
@@ -228,7 +237,8 @@ public class FermataMediaService extends MediaBrowserServiceCompat {
 	@Override
 	public void onLoadChildren(@NonNull String parentMediaId,
 														 @NonNull Result<List<MediaItem>> result) {
-		getLib().getChildren(parentMediaId, result);
+		if (CarBrowser.isCarId(parentMediaId)) carBrowser.load(parentMediaId, result);
+		else getLib().getChildren(parentMediaId, result);
 	}
 
 	@Override
@@ -237,9 +247,15 @@ public class FermataMediaService extends MediaBrowserServiceCompat {
 	}
 
 	@Override
+	public void onCustomAction(@NonNull String action, Bundle extras, @NonNull Result<Bundle> result) {
+		carBrowser.action(action, extras, result);
+	}
+
+	@Override
 	public void onSearch(@NonNull String query, Bundle extras,
 											 @NonNull Result<List<MediaItem>> result) {
-		getLib().search(query, result);
+		if (carBrowser.isInUse()) carBrowser.search(query, result);
+		else getLib().search(query, result);
 	}
 
 	@Override

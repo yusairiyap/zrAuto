@@ -1831,6 +1831,15 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 				return true;
 			});
 		}
+		if ((id != null) && me.aap.fermata.discover.RadioPlayer.isAvailable()) {
+			b.addItem(me.aap.fermata.R.id.radio_start,
+					ResourcesCompat.getDrawable(r, me.aap.fermata.R.drawable.radio, ctx.getTheme()),
+					r.getString(me.aap.fermata.R.string.radio_start)).setHandler(i -> {
+				web.post(() -> me.aap.fermata.discover.RadioMenu.start(MainActivityDelegate.get(web.getContext()), id,
+						web.getAddon().getVideoTitle(id)));
+				return true;
+			});
+		}
 		if (id != null) {
 			b.addItem(me.aap.fermata.R.id.youtube_channel,
 					ResourcesCompat.getDrawable(r, me.aap.fermata.R.drawable.account, ctx.getTheme()),

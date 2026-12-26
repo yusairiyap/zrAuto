@@ -293,4 +293,21 @@
     <string name="home_pref_aa_reset_sub">Back to the ones the car screen starts with</string>
     <string name="home_pref_aa_reset_done">The car screen is back to its default widgets</string>
     <string name="home_pref_reset_done">Home is back to the default widgets</string>
+    <string name="home_w_new">New releases</string>
+    <string name="home_w_new_d">The latest songs from artists you play, or what\'s trending</string>
+    <string name="home_w_radio">Radio</string>
+    <string name="home_w_radio_d">Endless songs from one you like, or for a mood</string>
+    <string name="home_w_recent">Recently played</string>
+    <string name="home_w_recent_d">The songs you played last, or most</string>
+    <string name="home_opt_songs_look">Layout</string>
+    <string name="home_songs_covers">Covers</string>
+    <string name="home_songs_list">List</string>
+    <string name="home_opt_songs_names">Names under the covers</string>
+    <string name="home_opt_more_settings">More settings</string>
+    <string name="home_new_artists">Artists I play</string>
+    <string name="home_new_empty">Nothing new yet. Play some YouTube songs, then refresh.</string>
+    <string name="home_recent_last">Played last</string>
+    <string name="home_recent_most">Played most</string>
+    <string name="home_recent_empty">Songs you play show up here</string>
+    <string name="home_recent_off">Play history is off</string>
 </resources>

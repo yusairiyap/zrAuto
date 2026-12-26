@@ -99,6 +99,9 @@ public class FermataContentProvider extends ContentProvider {
 						throw new FileNotFoundException(msg);
 					}
 				}
+				case IconTile.SCHEME -> {
+					return IconTile.open(u);
+				}
 				case SCHEME_CONTENT, SCHEME_ANDROID_RESOURCE -> {
 					return FermataApplication.get().getBitmapCache().openResourceImage(u);
 				}

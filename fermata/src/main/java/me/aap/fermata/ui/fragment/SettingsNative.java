@@ -25,6 +25,7 @@ final class SettingsNative {
 	private static final int LAYOUT = R.id.layout_settings_fragment;
 	private static final int NETWORK = R.id.network_settings_fragment;
 	private static final int PRIVACY = R.id.privacy_settings_fragment;
+	private static final int CAR_MEDIA = R.id.car_media_fragment;
 
 	private static final Row[] ROWS = {
 			new Row(R.string.theme, R.string.theme_settings_sub, R.drawable.view_grid, R.string.appearance_prefs, THEME),
@@ -34,6 +35,10 @@ final class SettingsNative {
 			new Row(R.string.offline_stall_seconds, R.string.offline_stall_seconds_sub, R.drawable.wifi, R.string.network_settings, NETWORK),
 			new Row(R.string.network_data_usage, R.string.network_data_usage_sub, R.drawable.wifi, R.string.network_settings, NETWORK),
 			new Row(R.string.nav_tabs_prefs, R.string.prefs_sub_nav_tabs, R.drawable.view_grid, R.string.layout_settings, LAYOUT),
+			new Row(CarMediaFragment.title(), CarMediaFragment.subtitle(), R.drawable.radio, R.string.layout_settings, CAR_MEDIA),
+			new Row(R.string.new_releases_wifi, R.string.new_releases_wifi_sub, R.drawable.history, CarMediaFragment.title(), CAR_MEDIA),
+			new Row(R.string.play_history, R.string.play_history_sub, R.drawable.history, CarMediaFragment.title(), CAR_MEDIA),
+			new Row(R.string.play_history_clear, R.string.play_history_clear_sub, R.drawable.history, CarMediaFragment.title(), CAR_MEDIA),
 			new Row(R.string.secondary_fab_prefs, R.string.prefs_sub_fab, R.drawable.fab, R.string.layout_settings, LAYOUT),
 			new Row(R.string.all_in_one, R.string.all_in_one_sub, R.drawable.view_grid, R.string.layout_settings, LAYOUT),
 			new Row(R.string.info_overlay_prefs, R.string.prefs_sub_info_overlay, R.drawable.about, R.string.layout_settings, LAYOUT),

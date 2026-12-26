@@ -171,6 +171,19 @@ public final class MusicPlayer {
 		default void openChannel(MainActivityDelegate a, String videoId) {
 		}
 
+		/**
+		 * The radio of a video being watched: its songs replace Up next, and {@code videos}' first one plays unless it does
+		 * already. How many went into Up next, -1 if no YouTube video is playing.
+		 */
+		default int watchRadio(MainActivityDelegate a, List<me.aap.fermata.spotify.SpotifyImportModel.Video> videos) {
+			return -1;
+		}
+
+		/** Adds a radio's next songs to the end of Up next: how many fitted. */
+		default int addRadioUpNext(List<me.aap.fermata.spotify.SpotifyImportModel.Video> videos) {
+			return 0;
+		}
+
 		/** Forgets one past search (a long press on its chip). */
 		default void removeSearchHistory(String query) {
 		}
@@ -178,6 +191,162 @@ public final class MusicPlayer {
 		/** Opens the YouTube tab with {@code query} searched in its search panel, over whatever is playing. */
 		default void searchInPanel(MainActivityDelegate a, String query) {
 		}
+	}
+
+	// ---- Without the app's screens: Android Auto's media screen, the radio ----
+
+	/**
+	 * Whether a streamed YouTube song has to be played by the app's own player: no window of the app is there, or it is out of
+	 * sight and never had YouTube's page, which can't be added to it now.
+	 */
+	static boolean needsDirectStream() {
+		if (youtube == null) return false;
+		MainActivityDelegate a = playbackActivity();
+		if (a == null) return true;
+		return (a.getFragment(R.id.youtube_fragment) == null) && a.getSupportFragmentManager().isStateSaved();
+	}
+
+	/** {@code t} is about to play directly: as music, whatever was watched before. */
+	static void startingDirect(MusicTrackItem t) {
+		applyStartRequest(t);
+		watchRequested = false;
+		watchingLocal = false;
+		setYoutubeAudioMode(true);
+	}
+
+	/** Whether a YouTube video is on screen and playing as a video (not as music, nor in the background). */
+	public static boolean isWatchingYoutube(MediaSessionCallback cb) {
+		MediaEngine eng = cb.getEngine();
+		if ((eng == null) || (eng.getId() != MediaPrefs.MEDIA_ENG_YT) || youtubeAudioMode) return false;
+		return isOnVideoScreen(playbackActivity());
+	}
+
+	private static boolean isOnVideoScreen(@Nullable MainActivityDelegate a) {
+		if (a == null) return false;
+		if (a.isVideoMode()) return true;
+		ActivityFragment f = a.getActiveFragment();
+		return (f != null) && (f.getFragmentId() == R.id.youtube_fragment);
+	}
+
+	/** Whether {@code videoId} is what plays (or is paused) now. */
+	public static boolean isCurrentVideo(MediaSessionCallback cb, String videoId) {
+		MediaEngine eng = cb.getEngine();
+		if ((eng == null) || (eng instanceof YoutubeStartEngine)) return false;
+		MusicTrackItem t = getCurrentTrack(cb);
+		return videoId.equals((t != null) ? t.getVideoId() : YtDownloads.videoIdOf(eng.getFavoritableItem()));
+	}
+
+	/**
+	 * Replaces the queue with {@code items} and plays it as music from {@code idx}, from anywhere: the app's window may be out
+	 * of sight, or there may be none. The Music tab only comes up over a video on screen, which would be in the way. False if
+	 * the Music addon is off.
+	 */
+	public static boolean playList(MediaSessionCallback cb, List<? extends PlayableItem> items, int idx) {
+		MusicAddon addon = MusicAddon.get();
+		if ((addon == null) || items.isEmpty()) return false;
+		MainActivityDelegate a = playbackActivity();
+		boolean wasPlaying = cb.isPlaying();
+		if (a != null) {
+			boolean show = isOnVideoScreen(a) && !a.getSupportFragmentManager().isStateSaved();
+			play(a, items, idx, show);
+		} else {
+			markStarted();
+			Start s = playable(items, idx);
+			if (s == null) return true;
+			MusicQueue q = addon.getQueue(cb.getMediaLib());
+			MusicTrackItem t = q.replace(s.items, s.idx).get(s.idx);
+			MediaEngine eng = cb.getEngine();
+			PlayableItem cur = (eng == null) ? null : eng.getSource();
+			if ((cur instanceof MusicTrackItem ct) && isSameMedia(eng, cur, t)) {
+				t.takeStream(ct);
+				if (!cb.switchItem(t)) startWithoutWindow(cb, t, 0);
+			} else {
+				startWithoutWindow(cb, t, 0);
+			}
+		}
+		// The song that was paused was asked for again: it plays on.
+		if (!wasPlaying) resumeIfPaused(cb);
+		return true;
+	}
+
+	/** Plays a song of the queue, from anywhere (see {@link #playList}). */
+	public static void playQueued(MediaSessionCallback cb, MusicTrackItem t) {
+		markStarted();
+		if (t.equals(getCurrentTrack(cb)) && (cb.getEngine() != null)) {
+			resumeIfPaused(cb);
+			return;
+		}
+		MainActivityDelegate a = playbackActivity();
+		if (a != null) playTrack(a, t, 0);
+		else startWithoutWindow(cb, t, 0);
+	}
+
+	/** Plays a song of the queue from {@code pos}: where it was left when the app was last closed. */
+	public static void playQueuedFrom(MediaSessionCallback cb, MusicTrackItem t, long pos) {
+		markStarted();
+		MainActivityDelegate a = playbackActivity();
+		if (a != null) playTrack(a, t, pos);
+		else startWithoutWindow(cb, t, pos);
+	}
+
+	private static void resumeIfPaused(MediaSessionCallback cb) {
+		if (cb.getPlaybackState().getState() == android.support.v4.media.session.PlaybackStateCompat.STATE_PAUSED) cb.goOn();
+	}
+
+	/** Plays {@code t} with no window of the app: from its file, or directly (see {@link #needsDirectStream}). */
+	public static void startWithoutWindow(MediaSessionCallback cb, MusicTrackItem t, long pos) {
+		DiagnosticLog.log(LogCat.MUSIC, "play without the app's window", "track=" + t, "id=" + t.getSourceId(), "pos=" + (pos / 1000) + 's');
+		t.setStartPosition(pos);
+		startRequest = new StartRequest(t, false);
+		cb.playItem(t, pos);
+	}
+
+	/** See {@link YoutubeHooks#watchRadio}; -1 without the YouTube addon or a window. */
+	public static int watchRadio(MediaSessionCallback cb, List<me.aap.fermata.spotify.SpotifyImportModel.Video> videos) {
+		YoutubeHooks h = youtube;
+		MainActivityDelegate a = playbackActivity();
+		return ((h == null) || (a == null) || !isWatchingYoutube(cb)) ? -1 : h.watchRadio(a, videos);
+	}
+
+	/** See {@link YoutubeHooks#addRadioUpNext}. */
+	public static int addRadioUpNext(List<me.aap.fermata.spotify.SpotifyImportModel.Video> videos) {
+		YoutubeHooks h = youtube;
+		return (h == null) ? 0 : h.addRadioUpNext(videos);
+	}
+
+	/** Remembers where the queue is while there is no window of the app (with one the Music addon does, see MusicAddon). */
+	public static void savePosition(MediaSessionCallback cb, android.support.v4.media.session.PlaybackStateCompat state) {
+		if (activity.get() != null) return;
+		MusicTrackItem t = getCurrentTrack(cb);
+		if (t != null) t.getParent().setCurrent(t, state.getPosition());
+	}
+
+	private record Start(List<? extends PlayableItem> items, int idx) {}
+
+	/**
+	 * What of {@code items} can be played now. No connection: only what is stored on the phone goes into the queue. It starts at
+	 * the song asked for, or when that is not stored (a whole playlist played from its card), at the next downloaded one after
+	 * it. Null, and the user told, when nothing is.
+	 */
+	@Nullable
+	private static Start playable(List<? extends PlayableItem> items, int startIdx) {
+		int want = Math.max(0, Math.min(startIdx, items.size() - 1));
+		if (me.aap.fermata.util.NetworkState.isOnline()) return new Start(items, want);
+		List<PlayableItem> kept = new ArrayList<>();
+		PlayableItem from = null;
+		for (int i = 0; i < items.size(); i++) {
+			PlayableItem it = items.get(i);
+			if (!me.aap.fermata.ytdl.OfflineFallback.isOffline(it)) continue;
+			kept.add(it);
+			if ((from == null) && (i >= want)) from = it;
+		}
+		if (kept.isEmpty()) {
+			me.aap.fermata.util.NetworkState.toastUnavailable();
+			return null;
+		}
+		if (from == null) from = kept.get(0);
+		DiagnosticLog.log(LogCat.NETWORK, "offline: queue without undownloaded", "kept=" + kept.size(), "of=" + items.size());
+		return new Start(kept, kept.indexOf(from));
 	}
 
 	public static void setYoutubeHooks(@Nullable YoutubeHooks hooks) {
@@ -689,29 +858,9 @@ public final class MusicPlayer {
 		markStarted();
 		MusicQueue q = getQueue(a);
 		if ((q == null) || items.isEmpty()) return;
-		if (!me.aap.fermata.util.NetworkState.isOnline()) {
-			// No connection: only what is stored on the phone goes into the queue. It starts at the song asked for, or when that is not
-			// stored (a whole playlist played from its card), at the next downloaded one after it.
-			int want = Math.max(0, Math.min(startIdx, items.size() - 1));
-			List<PlayableItem> kept = new java.util.ArrayList<>();
-			PlayableItem from = null;
-			for (int i = 0; i < items.size(); i++) {
-				PlayableItem it = items.get(i);
-				if (!me.aap.fermata.ytdl.OfflineFallback.isOffline(it)) continue;
-				kept.add(it);
-				if ((from == null) && (i >= want)) from = it;
-			}
-			if (kept.isEmpty()) {
-				me.aap.fermata.util.NetworkState.toastUnavailable();
-				return;
-			}
-			if (from == null) from = kept.get(0);
-			DiagnosticLog.log(LogCat.NETWORK, "offline: queue without undownloaded", "kept=" + kept.size(), "of=" + items.size());
-			startIdx = kept.indexOf(from);
-			items = kept;
-		}
-		int first = Math.max(0, Math.min(startIdx, items.size() - 1));
-		MusicTrackItem t = q.replace(items, first).get(first);
+		Start s = playable(items, startIdx);
+		if (s == null) return;
+		MusicTrackItem t = q.replace(s.items, s.idx).get(s.idx);
 		if (show) open(a);
 		MediaEngine eng = a.getMediaSessionCallback().getEngine();
 		PlayableItem cur = (eng == null) ? null : eng.getSource();

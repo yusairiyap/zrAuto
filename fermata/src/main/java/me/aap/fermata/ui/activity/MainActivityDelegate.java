@@ -2456,6 +2456,8 @@ public class MainActivityDelegate extends ActivityDelegate
 			return new me.aap.fermata.ui.fragment.HomeSettingsFragment();
 		} else if (id == R.id.glass_settings_fragment) {
 			return new me.aap.fermata.ui.fragment.GlassSettingsFragment();
+		} else if (id == R.id.car_media_fragment) {
+			return new me.aap.fermata.ui.fragment.CarMediaFragment();
 		} else if (id == R.id.nav_tabs_fragment) {
 			return new me.aap.fermata.ui.fragment.NavTabsFragment();
 		} else if (id == R.id.info_overlay_fragment) {

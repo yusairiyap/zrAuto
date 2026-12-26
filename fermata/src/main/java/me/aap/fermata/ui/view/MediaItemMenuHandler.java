@@ -214,6 +214,7 @@ public class MediaItemMenuHandler implements OverlayMenu.SelectionHandler {
 				b.addItem(R.id.favorites_add, R.drawable.favorite, R.string.favorites_add);
 			}
 
+			me.aap.fermata.discover.RadioMenu.addTo(b, a, pi);
 			MenuGroup.add(b, R.id.menu_playlist, R.drawable.playlist, R.string.menu_playlist, this, g -> {
 				a.addPlaylistMenu(g, completed(Collections.singletonList(pi)));
 				if (pi.getParent() instanceof Playlist) {

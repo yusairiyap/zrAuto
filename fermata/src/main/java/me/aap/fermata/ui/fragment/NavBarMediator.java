@@ -454,6 +454,11 @@ public class NavBarMediator extends PrefNavBarMediator
 		}
 	}
 
+	/** Whether {@code prefs} has one that says which tabs there are, or in what order. */
+	public static boolean isTabsPref(List<PreferenceStore.Pref<?>> prefs) {
+		return prefs.contains(PREF_HIDDEN) || prefs.contains(PREF_B);
+	}
+
 	public static Set<String> getHiddenTabs(PreferenceStore ps) {
 		Set<String> hidden = newLinkedHashSet(4);
 		CollectionUtils.addAll(hidden, ps.getStringArrayPref(PREF_HIDDEN));

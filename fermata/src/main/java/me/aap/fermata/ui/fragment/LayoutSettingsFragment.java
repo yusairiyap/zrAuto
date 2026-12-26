@@ -170,6 +170,8 @@ public class LayoutSettingsFragment extends ReorderListFragment {
 		section(box, R.string.layout_section_pages);
 		addActionRow(box, R.string.nav_tabs_prefs, R.string.prefs_sub_nav_tabs, R.drawable.view_grid,
 				() -> delegate().showFragment(R.id.nav_tabs_fragment));
+		addActionRow(box, CarMediaFragment.title(), CarMediaFragment.subtitle(), R.drawable.radio,
+				() -> delegate().showFragment(R.id.car_media_fragment));
 		addActionRow(box, R.string.secondary_fab_prefs, R.string.prefs_sub_fab, R.drawable.fab,
 				() -> delegate().showFragment(R.id.fab_settings_fragment, car));
 		addActionRow(box, R.string.all_in_one, R.string.all_in_one_sub, R.drawable.view_grid,

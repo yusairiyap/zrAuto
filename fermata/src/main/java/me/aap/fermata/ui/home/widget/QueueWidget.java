@@ -161,6 +161,7 @@ public final class QueueWidget extends LibraryWidget {
 						HomePlay.asVideo(a, t);
 						return true;
 					});
+			me.aap.fermata.discover.RadioMenu.addTo(b, a, t);
 			YtChannelMenu.addTo(b, a, t);
 			YtDownloadMenu.addTo(b, a, Collections.singletonList(t));
 			b.addItem(R.id.queue_row_share, R.drawable.share, R.string.share)

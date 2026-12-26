@@ -155,18 +155,24 @@ public final class YoutubeSearch {
 
 	/** Asks YouTube's own web endpoint {@code endpoint} with {@code body} (its context is added here). */
 	static JSONObject innerTube(String endpoint, JSONObject body) throws IOException, JSONException {
+		return innerTube(endpoint, body, "WEB", CLIENT_VERSION, "1", "https://www.youtube.com");
+	}
+
+	/** The same as another of YouTube's web pages (YouTube Music's answers radio stations and new music). */
+	static JSONObject innerTube(String endpoint, JSONObject body, String clientName, String clientVersion, String clientId,
+															String origin) throws IOException, JSONException {
 		JSONObject client = new JSONObject();
-		client.put("clientName", "WEB");
-		client.put("clientVersion", CLIENT_VERSION);
+		client.put("clientName", clientName);
+		client.put("clientVersion", clientVersion);
 		client.put("hl", "en");
 		JSONObject ctx = new JSONObject();
 		ctx.put("client", client);
 		body.put("context", ctx);
 
 		Map<String, String> headers = new HashMap<>();
-		headers.put("X-YouTube-Client-Name", "1");
-		headers.put("X-YouTube-Client-Version", CLIENT_VERSION);
-		headers.put("Origin", "https://www.youtube.com");
+		headers.put("X-YouTube-Client-Name", clientId);
+		headers.put("X-YouTube-Client-Version", clientVersion);
+		headers.put("Origin", origin);
 		headers.put("Cookie", "SOCS=CAI; CONSENT=YES+1");
 
 		Http.Response r = Http.post("https://www.youtube.com/youtubei/v1/" + endpoint + "?prettyPrint=false",

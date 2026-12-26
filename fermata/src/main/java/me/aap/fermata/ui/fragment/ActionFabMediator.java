@@ -47,7 +47,8 @@ public abstract class ActionFabMediator implements FloatingButton.Mediator,
 			Action.QUALITY, Action.YOUTUBE_ALTERNATIVES, Action.YOUTUBE_COMMENTS, Action.LYRICS,
 			Action.POWER_USAGE, Action.POWER_SAVER, Action.AMBIENCE, Action.AMBIENCE_TOGGLE,
 			Action.SETTINGS, Action.SHARE_VIDEO, Action.COVER_HIDE, Action.SLEEP, Action.SLEEP_TOGGLE,
-			Action.CAPTIONS_SETTINGS, Action.SNAPSHOT, Action.OFFLINE_TOGGLE, Action.GO_TO_CHANNEL);
+			Action.CAPTIONS_SETTINGS, Action.SNAPSHOT, Action.OFFLINE_TOGGLE, Action.GO_TO_CHANNEL,
+			Action.START_RADIO);
 
 	private final Pref<IntSupplier> actionPref;
 	@Nullable
@@ -212,6 +213,7 @@ public abstract class ActionFabMediator implements FloatingButton.Mediator,
 		if (action == Action.POWER_SAVER) return R.drawable.power_saver;
 		if (action == Action.SHARE_VIDEO) return R.drawable.share;
 		if (action == Action.GO_TO_CHANNEL) return R.drawable.account;
+		if (action == Action.START_RADIO) return R.drawable.radio;
 		if (action == Action.COVER_HIDE) return me.aap.fermata.ui.view.CoverHide.isOn() ?
 				R.drawable.cover_hidden : R.drawable.visibility;
 		if ((action == Action.AMBIENCE) || (action == Action.AMBIENCE_TOGGLE)) return R.drawable.ambience;
@@ -323,6 +325,7 @@ public abstract class ActionFabMediator implements FloatingButton.Mediator,
 							addAction(a, fb, sb, Action.YOUTUBE_COMMENTS, 3);
 							addAction(a, fb, sb, Action.LYRICS, 4);
 							addAction(a, fb, sb, Action.GO_TO_CHANNEL, 5);
+							addAction(a, fb, sb, Action.START_RADIO, 6);
 						});
 			}
 			category(a, fb, b, R.id.fab_cat_tools, R.drawable.fuel, R.string.fab_cat_tools,

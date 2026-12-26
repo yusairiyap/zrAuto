@@ -19,8 +19,12 @@ import me.aap.fermata.media.lib.MediaLib.Item;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
 import me.aap.fermata.media.pref.BrowsableItemPrefs;
 import me.aap.fermata.media.pref.MediaPrefs;
+import me.aap.fermata.util.DiagnosticLog;
+import me.aap.fermata.util.LogCat;
+import me.aap.fermata.ytdl.YtDirect;
 import me.aap.fermata.ytdl.YtDownloads;
 import me.aap.fermata.ytdl.YtOffline;
+import me.aap.utils.app.App;
 import me.aap.utils.async.FutureSupplier;
 import me.aap.utils.log.Log;
 import me.aap.utils.text.SharedTextBuilder;
@@ -56,6 +60,9 @@ public class MusicTrackItem extends ExtPlayable {
 	private String artist;
 	private long durationMs;
 	private long startPos;
+	/** The song's sound for the app's own player, when YouTube's page has no window to play in: see {@link #prepareSource}. */
+	@Nullable
+	private volatile YtDirect direct;
 
 	MusicTrackItem(String id, MusicQueue queue, String sourceId, @Nullable PlayableItem source,
 								 @Nullable String title, @Nullable String artist, long durationMs) {
@@ -309,6 +316,8 @@ public class MusicTrackItem extends ExtPlayable {
 	@NonNull
 	@Override
 	public Uri getLocation() {
+		YtDirect d = direct;
+		if ((d != null) && !isDownloaded()) return d.uri;
 		PlayableItem src = source;
 		return (src != null) ? src.getLocation() : super.getLocation();
 	}
@@ -322,6 +331,8 @@ public class MusicTrackItem extends ExtPlayable {
 	@Nullable
 	@Override
 	public String getUserAgent() {
+		YtDirect d = direct;
+		if ((d != null) && !isDownloaded()) return d.userAgent;
 		PlayableItem src = source;
 		return (src != null) ? src.getUserAgent() : null;
 	}
@@ -343,15 +354,46 @@ public class MusicTrackItem extends ExtPlayable {
 			// ExoPlayer when it's there: it runs the YouTube equalizer's effects on the file.
 			return getLib().getMediaEngineManager().createPreferringExo(current, this, listener);
 		}
-		return (videoId != null) ? MusicPlayer.getYoutubeEngine(this, current, listener) : null;
+		if (videoId == null) return null;
+		if ((direct != null) && MusicPlayer.needsDirectStream()) {
+			MusicPlayer.startingDirect(this);
+			return getLib().getMediaEngineManager().createPreferringExo(current, this, listener);
+		}
+		direct = null;
+		return MusicPlayer.getYoutubeEngine(this, current, listener);
 	}
 
 	@NonNull
 	@Override
 	public synchronized FutureSupplier<Void> prepareSource() {
-		if ((videoId != null) || (source != null)) return completedVoid();
 		if ((resolving != null) && !resolving.isDone()) return resolving;
+		if (videoId != null) {
+			if (isDownloaded() || !MusicPlayer.needsDirectStream()) return completedVoid();
+			YtDirect d = direct;
+			if ((d != null) && d.isValid()) return completedVoid();
+			return resolving = resolveDirect();
+		}
+		if (source != null) return completedVoid();
 		return resolving = resolveLocal();
+	}
+
+	/** With no address to be had it is left to YouTube's page, whose engine says that it can't play. */
+	private FutureSupplier<Void> resolveDirect() {
+		long start = android.os.SystemClock.uptimeMillis();
+		return App.get().getExecutor().submitTask(() -> YtDirect.of(videoId)).main().map(d -> {
+			direct = d;
+			DiagnosticLog.log(LogCat.MUSIC, "no window for YouTube's page: played directly", "id=" + videoId, "took=" + (android.os.SystemClock.uptimeMillis() - start) + "ms");
+			return (Void) null;
+		}).ifFail(err -> {
+			direct = null;
+			DiagnosticLog.w(LogCat.MUSIC, "no direct stream", "id=" + videoId, err);
+			return null;
+		});
+	}
+
+	/** The same song played on in another queue goes on from the same address. */
+	void takeStream(MusicTrackItem from) {
+		if ((videoId != null) && videoId.equals(from.videoId)) direct = from.direct;
 	}
 
 	private FutureSupplier<Void> resolveLocal() {

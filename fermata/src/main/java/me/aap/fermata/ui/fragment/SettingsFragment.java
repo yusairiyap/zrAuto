@@ -1838,6 +1838,7 @@ public class SettingsFragment extends MainActivityFragment
 			for (me.aap.fermata.addon.FermataAddon ad : me.aap.fermata.addon.AddonManager.get().getAddons()) {
 				if (ad instanceof me.aap.fermata.addon.VideoTitleCache c) c.storedVideosReplaced();
 			}
+			me.aap.fermata.discover.Discover.restored();
 		} catch (IOException | RuntimeException ex) {
 			HomeModel.freeze(false);
 			throw ex;

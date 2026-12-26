@@ -695,6 +695,7 @@ public class DownloadsFragment extends MainActivityFragment implements YtDownloa
 								return true;
 							});
 				}
+				me.aap.fermata.discover.RadioMenu.addTo(b, a, pi);
 				a.addPlaylistMenu(b, completed(Collections.singletonList(pi)));
 				me.aap.fermata.ytdl.YtChannelMenu.addTo(b, a, pi);
 				YtDownloadMenu.addTo(b, a, Collections.singletonList(pi));

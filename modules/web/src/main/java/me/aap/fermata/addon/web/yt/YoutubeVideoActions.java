@@ -53,6 +53,7 @@ final class YoutubeVideoActions {
 			});
 		}
 
+		me.aap.fermata.discover.RadioMenu.addTo(b, a, item);
 		a.addPlaylistMenu(b, completed(selection));
 		me.aap.fermata.ytdl.YtChannelMenu.addTo(b, a, videoId);
 		YtDownloadMenu.addTo(b, a, selection);
