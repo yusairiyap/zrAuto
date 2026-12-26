@@ -428,12 +428,28 @@ public abstract class ActivityDelegate implements EventBroadcaster<ActivityListe
 			if (activeId != ID_NULL) {
 				crossfadeFragmentViews(fromView, switchingTo.getView(), switchingTo.getFadeInMillis(),
 						switchingTo.getFadeInDelayMillis());
+				putAwayHidden(switchingFrom);
+				if (switchingTo.getView() != null) switchingTo.getView().postDelayed(() -> putAwayHidden(null), 600);
 			}
 			return switchingTo;
 		} catch (IllegalStateException err) {
 			activeFragmentId = ID_NULL;
 			Log.d(err);
 			return null;
+		}
+	}
+
+	/**
+	 * A tab whose fade out was cut short (it was still coming in, with an animation of its own) stayed on screen behind the next
+	 * ones, and was seen through those with no background. {@code fading} is the one that is fading out right now.
+	 */
+	private void putAwayHidden(@Nullable ActivityFragment fading) {
+		for (var f : getSupportFragmentManager().getFragments()) {
+			if ((f == fading) || !(f instanceof ActivityFragment) || !f.isHidden()) continue;
+			View v = f.getView();
+			if ((v == null) || (v.getVisibility() == View.GONE)) continue;
+			v.animate().cancel();
+			v.setVisibility(View.GONE);
 		}
 	}
 

@@ -128,6 +128,12 @@ public final class SettingsStyle {
 				v.addView(info, ip);
 				tl.endToStart = info.getId();
 				sl.endToStart = info.getId();
+				// At the end of the row: held between the texts and it, the switch sat in the middle of what was left.
+				android.view.View end = v.findViewById(me.aap.utils.R.id.pref_value);
+				if (end != null) {
+					((androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) end.getLayoutParams()).startToEnd =
+							androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET;
+				}
 			}
 		}
 		// One line of text in the middle of the row, not at its top.
@@ -135,6 +141,64 @@ public final class SettingsStyle {
 			int pad = c.dp(6);
 			title.setPadding(0, pad, 0, pad);
 		}
+	}
+
+	/**
+	 * A slider or a text box under the row's icon and name, over the whole width, with the value at the end of the name's line
+	 * (as the option pages' sliders are). They shared the icon's place, which they ran through.
+	 */
+	private static void under(PreferenceView v, PreferenceView.Opts o, Colors c, ImageView icon, TextView title, TextView sub) {
+		boolean slider = (o instanceof PreferenceView.NumberOpts<?> n) && n.showProgress;
+		if (!slider && !(o instanceof PreferenceView.StringOpts)) return;
+		android.view.View foot = v.findViewById(me.aap.utils.R.id.pref_footer);
+		android.view.View value = v.findViewById(me.aap.utils.R.id.pref_value);
+		if ((foot == null) || (value == null)) return;
+		int none = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET;
+		int parent = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID;
+		var il = (androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) icon.getLayoutParams();
+		var tl = (androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) title.getLayoutParams();
+		var sl = (androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) sub.getLayoutParams();
+		var vl = (androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) value.getLayoutParams();
+		var fl = (androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) foot.getLayoutParams();
+		boolean words = sub.getVisibility() == android.view.View.VISIBLE;
+		tl.bottomToTop = none;
+		sl.bottomToTop = none;
+		il.topToTop = title.getId();
+		il.bottomToBottom = words ? sub.getId() : title.getId();
+		if (!words) {
+			title.setPadding(0, 0, 0, 0);
+			title.setMinHeight(il.height);
+			title.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
+		}
+		fl.topToBottom = sub.getId();
+		fl.startToStart = parent;
+		fl.endToStart = none;
+		fl.endToEnd = parent;
+		fl.topMargin = c.dp(slider ? 4 : 8);
+		if (slider) {
+			vl.topToTop = title.getId();
+			vl.bottomToBottom = title.getId();
+		} else {
+			foot.setPadding(c.dp(12), c.dp(10), c.dp(12), c.dp(10));
+			if (foot instanceof TextView t) {
+				t.setTextColor(c.textPrimary);
+				t.setHintTextColor(c.textSecondary);
+			}
+			if (value instanceof ImageView) {
+				// The file rows' browse button stays beside the box.
+				vl.startToEnd = none;
+				vl.topToTop = foot.getId();
+				vl.bottomToBottom = foot.getId();
+				fl.endToEnd = none;
+				fl.endToStart = value.getId();
+				fl.setMarginEnd(c.dp(10));
+				tl.endToStart = none;
+				tl.endToEnd = parent;
+				sl.endToStart = none;
+				sl.endToEnd = parent;
+			}
+		}
+		for (android.view.View x : new android.view.View[]{icon, title, sub, value, foot}) x.setLayoutParams(x.getLayoutParams());
 	}
 
 	/** Restyles one row of a PreferenceSet page; set as {@link PreferenceView#setRowStyler}. */
@@ -153,12 +217,17 @@ public final class SettingsStyle {
 		sub.setTextColor(c.textSecondary);
 		sub.setTypeface(Typeface.DEFAULT);
 		sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		// Two lines of a name belong together (the text style's own line height is for larger text), and no text touches the switch.
+		title.setLineSpacing(0f, 1f);
+		for (TextView t : new TextView[]{title, sub}) {
+			((android.view.ViewGroup.MarginLayoutParams) t.getLayoutParams()).setMarginEnd(c.dp(12));
+		}
 		tintSliders(v, c);
 		if (o.carOnly) {
 			// "Car screen" after the title, small and in the accent: this setting only does something on Android Auto.
 			android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(title.getText());
 			int from = sb.length() + 2;
-			sb.append("  ").append(v.getContext().getString(me.aap.fermata.R.string.settings_car_only));
+			sb.append("  ").append(v.getContext().getString(me.aap.fermata.R.string.settings_car_only).replace(' ', '\u00A0'));
 			sb.setSpan(new android.text.style.RelativeSizeSpan(0.72f), from, sb.length(), 0);
 			sb.setSpan(new android.text.style.ForegroundColorSpan(c.accent), from, sb.length(), 0);
 			sb.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), from, sb.length(), 0);
@@ -170,6 +239,8 @@ public final class SettingsStyle {
 		// these rows (audio effects, sort) stays as compact as it was.
 		if (v.getTag(R.id.settings_colour_tag) instanceof Integer colour) dress(v, o, c, icon, title, sub, colour);
 		else if (icon.getVisibility() == android.view.View.VISIBLE) icon.setImageTintList(ColorStateList.valueOf(c.accent));
+
+		if (icon.getVisibility() == android.view.View.VISIBLE) under(v, o, c, icon, title, sub);
 
 		android.view.View value = v.findViewById(me.aap.utils.R.id.pref_value);
 		if (value instanceof ImageView chevron) {

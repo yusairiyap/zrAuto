@@ -112,7 +112,57 @@ public class OverlayMenuView extends ScrollView implements OverlayMenu {
 		showMenu(b);
 	}
 
+	private boolean fitted;
+	private int covered;
+
+	/**
+	 * Keeps a menu with many entries a card on the screen, not one from edge to edge: no taller than a good part of the screen,
+	 * scrolled inside, its content fading out where there is more. Off for a dialog, which has its own layout.
+	 *
+	 * @param coveredBottom how much of the screen's bottom (px) the bars there take, with the gap to keep above them
+	 */
+	public void setFitted(boolean fit, int coveredBottom) {
+		if (covered != coveredBottom) {
+			covered = coveredBottom;
+			requestLayout();
+		}
+		if (fitted == fit) return;
+		fitted = fit;
+		setVerticalFadingEdgeEnabled(fit);
+		setFadingEdgeLength(fit ? (int) toPx(getContext(), 36) : 0);
+		setOverScrollMode(fit ? OVER_SCROLL_NEVER : OVER_SCROLL_IF_CONTENT_SCROLLS);
+		requestLayout();
+	}
+
+	public boolean isFitted() {
+		return fitted;
+	}
+
+	/** See {@link #setFitted}. */
+	public int getCoveredBottom() {
+		return covered;
+	}
+
+	@Override
+	protected void onMeasure(int widthSpec, int heightSpec) {
+		if (fitted && (MeasureSpec.getMode(heightSpec) != MeasureSpec.EXACTLY)) {
+			int room = (getParent() instanceof View p) ? p.getHeight() : 0;
+			if (room <= 0) room = getResources().getDisplayMetrics().heightPixels;
+			// A low screen (the car's, a phone held sideways) has no room to give away.
+			int max = (room >= toPx(getContext(), 600)) ? Math.round(room * 0.68f) : room - (int) toPx(getContext(), 32);
+			// Above the bars at the bottom too, unless that leaves room for no more than a few entries.
+			int clear = room - covered - (int) toPx(getContext(), 24);
+			if (clear >= toPx(getContext(), 260)) max = Math.min(max, clear);
+			if ((MeasureSpec.getMode(heightSpec) == MeasureSpec.UNSPECIFIED) || (MeasureSpec.getSize(heightSpec) > max)) {
+				heightSpec = MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST);
+			}
+		}
+		super.onMeasure(widthSpec, heightSpec);
+	}
+
 	private void showMenu(MenuBuilder builder) {
+		// Not where the menu before was scrolled to.
+		scrollTo(0, 0);
 		ActivityDelegate a = ActivityDelegate.get(getContext());
 		// A child menu (or back from it) is this same view: setting it again would first hide it, and so close the menu it
 		// belongs to and forget where on the screen that was opened.

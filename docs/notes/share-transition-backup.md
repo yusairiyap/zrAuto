@@ -158,3 +158,6 @@ provider doesn't offer a folder to pick, so Drive is manual only.
 - **Comments panel** shows views/likes from the `next` response (`YtComments#views/likes`, best effort).
 - **Download picker** shows sizes per quality (`DownloadsAddon#estimateSizes`, one player request per video,
   up to 10 videos).
+
+The transition screen's editor (`TransitionSettingsFragment`) has the screen to itself: `barsAway` puts the control panel, the floating buttons and the nav
+bar away while it is open; the tool bar, with Back, stays.

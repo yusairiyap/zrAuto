@@ -110,8 +110,14 @@ public class ControlPanelView extends ConstraintLayout
 	/** The room kept for the seek bar (dp): the rest gets smaller for it, down to this scale, and then it is two lines. */
 	private static final int LINE_SEEK = 100;
 	private static final float LINE_MIN_SCALE = 0.8f;
+	/** The least of it (dp) when the panel is set larger than it is by itself: larger still is two lines. */
+	private static final int LINE_SEEK_LEAST = 56;
+	/** The two lines' seek line grows no further than this: its times would leave no room for the seek bar. */
+	private static final float SEEK_LINE_MAX_SCALE = 1.35f;
 	/** With less than this (dp) left for the name and the seek bar, a wide screen's line leaves out the same as a phone's. */
 	private static final int ROW_FREE = 300;
+	/** The least of that: a small name and a short seek bar. */
+	private static final int ROW_LEAST = 270;
 	/** Narrower than this (dp), the compact single line no longer fits: two lines instead. */
 	private static final int COMPACT_ROW_MIN_WIDTH = 720;
 	/**
@@ -427,15 +433,39 @@ public class ControlPanelView extends ConstraintLayout
 		// Nothing to seek leaves no seek bar to put on a line of its own: a single line fits.
 		if (!seek) return LAYOUT_ROW;
 		if (width <= 0) width = getResources().getDisplayMetrics().widthPixels;
-		if (width >= toIntPx(getContext(), COMPACT_ROW_MIN_WIDTH)) return LAYOUT_ROW;
+		if (width >= toIntPx(getContext(), COMPACT_ROW_MIN_WIDTH)) {
+			// Set so large that even the short row has no room for the art and a seek bar: two lines.
+			MainActivityDelegate a = getActivity();
+			boolean fits = (5 * COMPACT_BUTTON + 70) * a.getPrefs().getControlPanelSizePref(a) + ROW_LEAST <= phoneRoom(width);
+			return fits ? LAYOUT_ROW : LAYOUT_STACKED;
+		}
 		if (isOnCar()) return LAYOUT_STACKED;
-		return (lineFit(width) < LINE_MIN_SCALE) ? LAYOUT_STACKED : LAYOUT_LINE;
+		if (lineFit(width) < LINE_MIN_SCALE) return LAYOUT_STACKED;
+		return (phoneScale(width) * LINE_TAKEN + LINE_SEEK_LEAST > phoneRoom(width)) ? LAYOUT_STACKED : LAYOUT_LINE;
+	}
+
+	/**
+	 * The scale of a phone's panel: the one that fits on the single line, times the size set. (It was the smaller of the two, so
+	 * on a phone, where the line is full at 1x already, no larger size did anything.)
+	 */
+	private float phoneScale(int width) {
+		MainActivityDelegate a = getActivity();
+		float set = a.getPrefs().getFloatPref(MainActivityPrefs.CONTROL_PANEL_SIZE);
+		float fit = lineFit(width);
+		// Too narrow for the line: the two lines' five buttons do fit at this.
+		if (fit < LINE_MIN_SCALE) fit = 1f;
+		if (set <= 0f) return fit;
+		return Math.min(a.getPrefs().getControlPanelSizePref(a) / set * 0.85f, fit) * set;
+	}
+
+	private float phoneRoom(int width) {
+		if (width <= 0) width = getResources().getDisplayMetrics().widthPixels;
+		return (width - 2 * pillPadH) / getResources().getDisplayMetrics().density;
 	}
 
 	/** The scale at which all of the single line fits in {@code width}. */
 	private float lineFit(int width) {
-		if (width <= 0) width = getResources().getDisplayMetrics().widthPixels;
-		return ((width - 2 * pillPadH) / getResources().getDisplayMetrics().density - LINE_SEEK) / LINE_TAKEN;
+		return (phoneRoom(width) - LINE_SEEK) / LINE_TAKEN;
 	}
 
 	/** On the phone's single line there is no room for rewind, fast forward and the total time, nor on a car screen's of the usual width. */
@@ -704,13 +734,14 @@ public class ControlPanelView extends ConstraintLayout
 	private void setCompactSize(float scale) {
 		Context ctx = getContext();
 		boolean stacked = layoutMode == LAYOUT_STACKED;
-		// The size set is that of a panel with the whole width for its buttons.
-		if (layoutMode == LAYOUT_LINE) scale = Math.min(scale * 0.85f, lineFit(getWidth()));
-		float textSize = getTextAppearanceSize(ctx, textAppearance) * scale;
+		boolean phone = (layoutMode == LAYOUT_LINE) || (stacked && !isOnCar());
+		if (phone) scale = phoneScale(getWidth());
+		float seekScale = (phone && stacked) ? Math.min(scale, SEEK_LINE_MAX_SCALE) : scale;
+		float textSize = getTextAppearanceSize(ctx, textAppearance) * seekScale;
 		int box = toIntPx(ctx, Math.round(COMPACT_BUTTON * scale));
 		int pad = toIntPx(ctx, Math.round(COMPACT_BUTTON_PAD * scale));
-		int seekLine = stacked ? toIntPx(ctx, Math.round(COMPACT_SEEK_LINE * scale)) : box;
-		int cornerPad = stacked ? toIntPx(ctx, Math.round(8 * scale)) : pad;
+		int seekLine = stacked ? toIntPx(ctx, Math.round(COMPACT_SEEK_LINE * seekScale)) : box;
+		int cornerPad = stacked ? toIntPx(ctx, Math.round(8 * seekScale)) : pad;
 
 		for (int id : TRANSPORT_IDS) {
 			setSize(id, box);
@@ -718,6 +749,17 @@ public class ControlPanelView extends ConstraintLayout
 		}
 		int playPad = toIntPx(ctx, Math.round(COMPACT_PLAY_PAD * scale));
 		setPadding(R.id.control_play_pause, playPad, playPad);
+		if (phone && stacked) {
+			// Five in the panel's width: large ones give up the room around the glyph, not the glyph.
+			int w = toIntPx(ctx, (int) (phoneRoom(getWidth()) / TRANSPORT_IDS.length));
+			if (w < box) {
+				for (int id : TRANSPORT_IDS) {
+					int p = (id == R.id.control_play_pause) ? playPad : pad;
+					setWidth(id, w);
+					setPadding(id, Math.max(0, p - (box - w) / 2), p);
+				}
+			}
+		}
 
 		setSize(R.id.show_hide_bars_icon, seekLine);
 		setSize(R.id.control_menu_button_icon, seekLine);
@@ -1608,7 +1650,9 @@ public class ControlPanelView extends ConstraintLayout
 		MainActivityDelegate a = getActivity();
 
 		if (MainActivityPrefs.hasControlPanelSizePref(a, prefs)) {
-			setSize(a.getPrefs().getControlPanelSizePref(a));
+			// One line or two goes by the size as well.
+			if (layoutMode == LAYOUT_CLASSIC) setSize(a.getPrefs().getControlPanelSizePref(a));
+			else applyLayout();
 		} else if ((mask == MASK_VISIBLE) && MainActivityPrefs.hasHideBarsPref(a, prefs)) {
 			if (a.getPrefs().getHideBarsPref(a)) a.setBarsHidden(getVisibility() == VISIBLE);
 			else if (a.isBarsHidden()) a.setBarsHidden(false);

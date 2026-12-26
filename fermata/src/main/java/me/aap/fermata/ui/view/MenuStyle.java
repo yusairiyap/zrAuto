@@ -71,6 +71,7 @@ public final class MenuStyle implements OverlayMenuView.Styler {
 		// Every menu is drawn over the modal cards (effects, lyrics, playlists ... at 30dp), whichever opened it.
 		menu.setElevation(40f * ctx.getResources().getDisplayMetrics().density);
 		boolean dialog = hasDialog(content);
+		menu.setFitted(!dialog, ((a == null) || dialog) ? 0 : covered(menu, a));
 		if (!dialog) {
 			SettingsStyle.Colors c = new SettingsStyle.Colors(ctx);
 			int panel = panelColor(ctx);
@@ -217,6 +218,32 @@ public final class MenuStyle implements OverlayMenuView.Styler {
 	// ---------------------------------------------------------------------------------------------
 	// Where it opens
 
+	/** The gap (dp) between a menu and the bars at the bottom. */
+	private static final int BARS_GAP = 12;
+
+	/** What the control panel and a nav bar at the bottom take of the menu's screen, and the gap above them; 0 with neither showing. */
+	private static int covered(OverlayMenuView menu, MainActivityDelegate a) {
+		if (!(menu.getParent() instanceof View parent) || (parent.getHeight() == 0)) return 0;
+		int[] at = new int[2];
+		parent.getLocationOnScreen(at);
+		int bottom = at[1] + parent.getHeight();
+		int top = bottom;
+		for (View bar : new View[]{a.getControlPanel(), a.getNavBar()}) {
+			if ((bar == null) || !bar.isShown() || (bar.getHeight() == 0)) continue;
+			// Not a nav bar at the side.
+			if (bar.getHeight() > bar.getWidth()) continue;
+			bar.getLocationOnScreen(at);
+			top = Math.min(top, at[1]);
+		}
+		return (top >= bottom) ? 0 : bottom - top + Math.round(BARS_GAP * menu.getResources().getDisplayMetrics().density);
+	}
+
+	/** The lowest a menu this tall may reach in its parent: above the bars at the bottom, or over them if it does not fit there. */
+	private static float lowest(OverlayMenuView menu, float ph, float h, float topRoom, float m) {
+		float clear = ph - menu.getCoveredBottom();
+		return (menu.getCoveredBottom() > 0) && (h <= clear - topRoom) ? clear : ph - m;
+	}
+
 	private static void place(OverlayMenuView menu, boolean car, boolean dialog) {
 		boolean wasAnchored = menu.getTag(R.id.menu_anchored) != null;
 		// A submenu of a menu opened at the finger stays where it is, however long the first one was open.
@@ -234,15 +261,15 @@ public final class MenuStyle implements OverlayMenuView.Styler {
 				// A dialog rises into place by its own translation (DialogStyle): left alone.
 				if (!dialog) menu.setTranslationY(0f);
 			}
+			if (!dialog) {
+				follow(menu);
+				anchor(menu);
+			}
 			return;
 		}
 		if (!submenu) menu.setTag(R.id.menu_anchor, new float[]{touchX, touchY});
 		menu.setTag(R.id.menu_anchored, Boolean.TRUE);
-		if (menu.getTag(R.id.menu_place_listener) == null) {
-			View.OnLayoutChangeListener l = (v, left, top, right, bottom, ol, ot, or, ob) -> anchor(menu);
-			menu.addOnLayoutChangeListener(l);
-			menu.setTag(R.id.menu_place_listener, l);
-		}
+		follow(menu);
 		anchor(menu);
 		if (!submenu) {
 			// Grows out of the finger.
@@ -253,9 +280,29 @@ public final class MenuStyle implements OverlayMenuView.Styler {
 		}
 	}
 
+	private static void follow(OverlayMenuView menu) {
+		if (menu.getTag(R.id.menu_place_listener) != null) return;
+		View.OnLayoutChangeListener l = (v, left, top, right, bottom, ol, ot, or, ob) -> anchor(menu);
+		menu.addOnLayoutChangeListener(l);
+		menu.setTag(R.id.menu_place_listener, l);
+	}
+
+	/** Not opened at the finger: where its layout puts it, moved up as far as it takes to stay clear of the bars at the bottom. */
+	private static void clearBars(OverlayMenuView menu) {
+		// (A dialog moves by itself, see DialogStyle.)
+		if (!menu.isFitted() || !(menu.getParent() instanceof View parent) || (menu.getHeight() == 0)) return;
+		float d = menu.getResources().getDisplayMetrics().density;
+		float h = menu.getHeight();
+		float low = lowest(menu, parent.getHeight(), h, 12 * d, 0f);
+		menu.setTranslationY(Math.min(0f, low - h - menu.getTop()));
+	}
+
 	/** Beside and below the finger, flipped left / up where the menu would not fit, never off the screen. */
 	private static void anchor(OverlayMenuView menu) {
-		if (!(menu.getTag(R.id.menu_anchor) instanceof float[] at)) return;
+		if (!(menu.getTag(R.id.menu_anchor) instanceof float[] at)) {
+			clearBars(menu);
+			return;
+		}
 		if (!(menu.getParent() instanceof View parent)) return;
 		int w = menu.getWidth();
 		int h = menu.getHeight();
@@ -272,9 +319,11 @@ public final class MenuStyle implements OverlayMenuView.Styler {
 		if (left + w > pw - m) left = ax - w - 8 * d;
 		left = (w > pw - 2 * m) ? (pw - w) / 2f : Math.max(m, Math.min(left, pw - w - m));
 		float top = ay;
-		if (top + h > ph - m) top = ay - h;
 		float topRoom = 24 * d;
-		top = (h > ph - m - topRoom) ? (ph - h) / 2f : Math.max(topRoom, Math.min(top, ph - h - m));
+		float low = lowest(menu, ph, h, topRoom, m);
+		// Above the finger, or where there is no room there either, as low as it goes.
+		if (top + h > low) top = (ay - h >= topRoom) ? ay - h : low - h;
+		top = (h > ph - m - topRoom) ? (ph - h) / 2f : Math.max(topRoom, Math.min(top, low - h));
 		menu.setTranslationX(left - menu.getLeft());
 		menu.setTranslationY(top - menu.getTop());
 		menu.setPivotX(Math.max(0f, Math.min(w, ax - left)));

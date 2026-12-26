@@ -221,6 +221,15 @@ Moved verbatim out of CLAUDE.md so it is only read when a task touches this area
 - **The control panel is one line** on a phone (`ControlPanelView`, `LINE_*`): it scales itself to the width, and a row with no room (`isTight`) drops
   rewind, fast forward and the total. `MainActivityPrefs#shortScreen` makes the bars smaller on a low screen (car, phone held sideways);
   `MainActivityDelegate#fitBars` follows a change of height.
+- **The panel's size setting** is a factor on the size that fits (`phoneScale`), not a size cut to the line's room: on a phone the line is full at 1x, so every
+  larger size used to do nothing. Too large for one line it becomes two; a wide or car screen's row does the same (`ROW_LEAST`).
+- **A settings row with a slider or a text box** has it under the icon and the name, the value at the end of the name's line (`SettingsStyle#under`).
+  `FitTest#rowsDoNotRunIntoEachOther` opens every page and fails when two parts of a row overlap or a text touches the switch.
+- **Long menus** stay a card: at most 68% of a tall screen, scrolled inside, the content fading at the edges (`OverlayMenuView#setFitted`, not for dialogs).
+  They keep 12dp off the control panel and a bottom nav bar (`MenuStyle#covered`), and only lie over them on a screen too low for that.
+- **A page that wants the whole screen** (the transition screen's editor): `keepsOverlaysAway` + `MainActivityDelegate#setNavBarAway`; the tool bar stays.
+- A tab left while it was still coming in stayed visible behind the next pages: `ActivityDelegate#putAwayHidden`.
+- An animation that posts itself again must ask `isShown()`, not `getVisibility()`: `HomeLayoutPreview` ran on behind a hidden page.
 - **What is on, under each settings heading**: `SettingsSummary` (one line per category). A new category needs its line there.
 - On a screen under 480dp wide the tool bar's Search is only its icon (`SettingsSearchChip`).
 - **Looking at every size**: `SHOTS=<dir> tools/gw app-tests --tests "*ExpressiveShotsTest.<normal|glass|small|tablet|wide|car>"`, one at a time (the start is once

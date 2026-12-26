@@ -1139,7 +1139,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			if (tb.getMediator() != ToolBarView.Mediator.Invisible.instance) {
 				animateBar(tb, !barsHidden, 0, -tb.getBottom());
 			}
-			animateNavBar(!barsHidden);
+			animateNavBar(!barsHidden && !navBarAway);
 			syncSideNavInset();
 			// tool_bar keeps its actual layout height above even when its mediator is Invisible (e.g.
 			// while browsing a WebView, which draws its own navigation) -- its own visibility is
@@ -1148,6 +1148,21 @@ public class MainActivityDelegate extends ActivityDelegate
 			// a WebView never reclaims that reserved top space when the user hides the bars.
 			refreshContentInsets();
 		});
+	}
+
+	// Whether the page showing keeps the nav bar away, see setNavBarAway().
+	private boolean navBarAway;
+
+	/** A page that wants the whole screen for itself (an editor with a preview) keeps the nav bar away; its tool bar stays. */
+	public void setNavBarAway(boolean away) {
+		if (navBarAway == away) return;
+		navBarAway = away;
+		// Away with the others already, or to stay so.
+		if (barsHidden) return;
+		if (scrollBars != null) scrollBars.reset(false);
+		animateNavBar(!away);
+		syncSideNavInset();
+		refreshContentInsets();
 	}
 
 	/** "Class.method" of a stack frame: a release build's file name is a long map id that says nothing in the log. */
@@ -1565,7 +1580,7 @@ public class MainActivityDelegate extends ActivityDelegate
 	 * the nav bar's own visibility, which lags behind it by its fade (see animateNavBar()).
 	 */
 	private boolean isSideNavShown(NavBarView nb) {
-		return !nb.isBottom() && !barsHidden && (nb.getVisibility() == VISIBLE) && (nb.getWidth() > 0);
+		return !nb.isBottom() && !barsHidden && !navBarAway && (nb.getVisibility() == VISIBLE) && (nb.getWidth() > 0);
 	}
 
 	/**
@@ -1901,7 +1916,7 @@ public class MainActivityDelegate extends ActivityDelegate
 
 		anim.alpha(0f).translationX(outX).translationY(outY).setDuration(BARS_HIDE_MS)
 				.setInterpolator(new PathInterpolator(0f, 0f, 0.2f, 1f)).withEndAction(() -> {
-					if (barsHidden) v.setVisibility(GONE);
+					if (barsHidden || (navBarAway && (v == navBar))) v.setVisibility(GONE);
 					v.setAlpha(1f);
 					v.setTranslationX(0f);
 					v.setTranslationY(0f);
@@ -3444,6 +3459,7 @@ public class MainActivityDelegate extends ActivityDelegate
 	}
 
 	private void resyncOverlaysAfterSwitch() {
+		setNavBarAway(getActiveFragment() instanceof me.aap.fermata.ui.fragment.TransitionSettingsFragment);
 		if (keepsOverlaysAway(getActiveFragment()) || isVideoMode() || pipSuppressed) return;
 		ControlPanelView cp = getControlPanel();
 		if ((cp != null) && cp.isSuppressed()) {
@@ -3453,9 +3469,10 @@ public class MainActivityDelegate extends ActivityDelegate
 		getMediaServiceBinder().resyncControlPanel();
 	}
 
-	/** The tabs with their own player UI (Music, Home): no control panel, floating buttons or loading spinner over them. */
+	/** The tabs with their own player UI (Music, Home), and the transition screen's editor: no control panel, floating buttons or loading spinner over them. */
 	private static boolean keepsOverlaysAway(@Nullable ActivityFragment f) {
-		return (f instanceof MusicPlayerFragment) || (f instanceof HomeFragment);
+		return (f instanceof MusicPlayerFragment) || (f instanceof HomeFragment) ||
+				(f instanceof me.aap.fermata.ui.fragment.TransitionSettingsFragment);
 	}
 
 	/** The tab being shown (already the new one while a switch runs) has its own player UI: Music or Home. */

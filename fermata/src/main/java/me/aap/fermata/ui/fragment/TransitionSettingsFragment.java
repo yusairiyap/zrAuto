@@ -89,6 +89,36 @@ public class TransitionSettingsFragment extends ReorderListFragment implements T
 		else switchSet(carInput);
 	}
 
+	// ---- The whole screen for the preview: no control panel, floating buttons or nav bar over it ----
+
+	@Override
+	public void switchingFrom(@Nullable me.aap.utils.ui.fragment.ActivityFragment from) {
+		super.switchingFrom(from);
+		MainActivityDelegate a = null;
+		if (getContext() != null) a = getActivityDelegate();
+		else if ((from instanceof MainActivityFragment m) && (m.getContext() != null)) a = m.getActivityDelegate();
+		if (a != null) barsAway(a, true);
+	}
+
+	@Override
+	public void switchingTo(@NonNull me.aap.utils.ui.fragment.ActivityFragment to) {
+		super.switchingTo(to);
+		if (getContext() != null) barsAway(getActivityDelegate(), false);
+	}
+
+	@Override
+	public void onViewCreated(@NonNull View view, @Nullable android.os.Bundle state) {
+		super.onViewCreated(view, state);
+		// Made again by a change of theme, with no switch to it.
+		MainActivityDelegate a = getActivityDelegate();
+		if (a.getActiveFragment() == this) barsAway(a, true);
+	}
+
+	private static void barsAway(MainActivityDelegate a, boolean away) {
+		a.setOverlaysSuppressed(away || a.activeKeepsOverlaysAway());
+		a.setNavBarAway(away);
+	}
+
 	// ---- No rows ----
 
 	@Override
@@ -307,8 +337,7 @@ public class TransitionSettingsFragment extends ReorderListFragment implements T
 		FrameLayout.LayoutParams hlp = new FrameLayout.LayoutParams(MATCH_PARENT, dp(40), Gravity.BOTTOM);
 		hlp.bottomMargin = dp(6);
 		hlp.setMarginStart(dp(12));
-		// Room for the app's own floating button at the right on a phone.
-		hlp.setMarginEnd(wide ? panelW + dp(12) : dp(84));
+		hlp.setMarginEnd(wide ? panelW + dp(12) : dp(12));
 		hintLp = hlp;
 		root.addView(hint, hlp);
 
@@ -347,7 +376,7 @@ public class TransitionSettingsFragment extends ReorderListFragment implements T
 		FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(MATCH_PARENT, dp(44), Gravity.BOTTOM);
 		blp.bottomMargin = dp(6);
 		blp.setMarginStart(dp(8));
-		blp.setMarginEnd(wide ? panelW + dp(8) : dp(84));
+		blp.setMarginEnd(wide ? panelW + dp(8) : dp(8));
 		selLp = blp;
 		root.addView(selBar, blp);
 
