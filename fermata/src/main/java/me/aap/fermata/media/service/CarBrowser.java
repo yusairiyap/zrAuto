@@ -223,6 +223,7 @@ final class CarBrowser {
 		if (prefs.contains(DiscoverPrefs.CAR_BUTTONS)) App.get().run(cb::refreshButtons);
 		if (prefs.contains(DiscoverPrefs.CAR_TAB_BROWSE) || prefs.contains(DiscoverPrefs.CAR_TAB_RECENT)) changed(ROOT);
 		if (prefs.contains(DiscoverPrefs.CAR_ROWS) || prefs.contains(DiscoverPrefs.CAR_ROWS_HIDDEN)) changed(HOME);
+		if (prefs.contains(DiscoverPrefs.CAR_ROWS_HIDDEN)) changed(BROWSE);
 		if (prefs.contains(DiscoverPrefs.CAR_COVERS)) changed(ROOT, HOME, BROWSE);
 		if (NavBarMediator.isTabsPref(prefs)) changed(HOME, LIBRARY);
 	}
@@ -405,8 +406,10 @@ final class CarBrowser {
 				IconTile.uri(R.drawable.new_releases, PURPLE), music, LIST_ITEM));
 		l.add(folder(TRENDING, str(R.string.car_trending), null, IconTile.uri(R.drawable.trending, ORANGE), music, LIST_ITEM));
 		stations(l, str(R.string.radio_recent), 12);
-		moods(l, str(R.string.radio_moods), Mood.all(false), 20);
-		moods(l, str(R.string.radio_genres), RadioPlayer.get().genres(false), 20);
+		// Switched off, they are nowhere on this screen, not only off the Home tab.
+		List<CarRow> shown = CarRow.shown();
+		if (shown.contains(CarRow.MOODS)) moods(l, str(R.string.radio_moods), Mood.all(false), 20);
+		if (shown.contains(CarRow.GENRES)) moods(l, str(R.string.radio_genres), RadioPlayer.get().genres(false), 20);
 		return l;
 	}
 

@@ -208,8 +208,18 @@ public class CarBrowserTest {
 			}
 		}
 		assertEquals("Jump back in", groups.get(0));
+		assertNotNull(find(l, "Pop"));
+		assertNotNull(find(load("car:browse"), "Chill"));
+		assertNotNull(find(load("car:browse"), "Pop"));
 		CarRow.setShown(CarRow.MOODS, false);
 		assertNull(find(load("car:home"), "Chill"));
+		assertNull(find(load("car:browse"), "Chill"));
+		assertNotNull(find(load("car:browse"), "Pop"));
+		CarRow.setShown(CarRow.GENRES, false);
+		assertNull(find(load("car:home"), "Pop"));
+		assertNull(find(load("car:browse"), "Pop"));
+		CarRow.setShown(CarRow.MOODS, true);
+		CarRow.setShown(CarRow.GENRES, true);
 	}
 
 	@Test

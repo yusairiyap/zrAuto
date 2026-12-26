@@ -103,7 +103,7 @@
     <string name="car_media_classic">Simple folder list</string>
     <string name="car_media_classic_sub">The old screen. Reconnect Android Auto to see it</string>
     <string name="car_media_rows">Rows on its Home tab</string>
-    <string name="car_media_hint">Drag to reorder. Switch off the ones you don\'t want.</string>
+    <string name="car_media_hint">Drag to reorder. Switch off the ones you don\'t want. Moods and genres leave the Browse tab too.</string>
     <string name="car_media_reset">Reset to defaults</string>
     <string name="car_media_reset_question">Put its tabs and rows back to how they were at first?</string>
     <string name="moods_mine">Moods and genres for me</string>
