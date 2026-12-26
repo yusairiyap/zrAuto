@@ -35,6 +35,7 @@ public class CarPicturesTest extends Pictures {
 	@Config(qualifiers = "w1067dp-h600dp-land-night-xhdpi")
 	public void car() throws Exception {
 		addActivity();
+		looks(me.aap.fermata.ui.view.Glass.FROSTED, 1);
 		start(Car.class, "media 4 2", "queue 2 3 \"remove\":false,\"handle\":false", "lyrics 2 2", "fuel 2 1", "aio 2 1", "data 2 1", "favorites 2 2", "playlists 2 2", "ambience 2 2", "power 2 2");
 		a.showFragment(R.id.home_fragment);
 		picture("car-home");

@@ -200,6 +200,12 @@ abstract class Pictures extends ScreenTest {
 		}
 	}
 
+	/** The UI style, and Home's cards: solid, glass or in colour. */
+	static void looks(int glass, int cards) {
+		me.aap.fermata.ui.view.Glass.applyStyle(MainActivityPrefs.get(), glass);
+		me.aap.fermata.ui.home.HomeScreen.setAllStyles(MainActivityPrefs.get(), cards);
+	}
+
 	void picture(String name) throws Exception {
 		run(6000);
 		a.getMediaSessionCallback().onSeekTo(83_000);
