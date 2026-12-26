@@ -38,7 +38,7 @@ final class RadioWidget extends SongsWidget {
 			Song s = Song.of(Action.getFavoritableItem(act()));
 			if ((s != null) && (s.videoId() != null)) {
 				seen.add(s.id);
-				l.add(new Tile("now " + s.id, ctx.getString(R.string.radio_from_playing), s.shownTitle(), s, 0, 0, true, () -> startRadio(s), null));
+				l.add(new Tile("now " + s.id, ctx.getString(R.string.radio_now), s.shownTitle(), s, 0, 0, true, () -> startRadio(s), null));
 			}
 		}
 		boolean moods = optBool("moods", true);
@@ -47,7 +47,7 @@ final class RadioWidget extends SongsWidget {
 				Mood m = RadioPlayer.moodOf(s);
 				if (((m != null) && moods) || !seen.add(s.id)) continue;
 				if (m != null) l.add(mood(m));
-				else l.add(new Tile(s.id, RadioPlayer.nameOf(ctx, s), s.shownArtist(), s, 0, 0, true, () -> startRadio(s), () -> showMenu(s)));
+				else l.add(new Tile(s.id, s.shownTitle(), s.shownArtist(), s, 0, 0, true, () -> startRadio(s), () -> showMenu(s)));
 			}
 		}
 		if (moods) for (Mood m : Mood.values()) l.add(mood(m));

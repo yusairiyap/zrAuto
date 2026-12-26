@@ -54,12 +54,6 @@ public final class Discover implements MediaSessionCallback.Listener {
 		RadioPlayer.get().reread();
 	}
 
-	/** Plays the videos {@code l} as music, from {@code idx}, as a queue called {@code name}. */
-	public static void play(MediaSessionCallback cb, List<Video> l, int idx, @NonNull String name) {
-		MediaLib lib = cb.getMediaLib();
-		MusicPlayer.playList(cb, VideoItem.list(lib, l, name, false), idx);
-	}
-
 	/** Plays {@code songs} (videos, and songs of the library) as music, from {@code idx}. */
 	public static void playSongs(MediaSessionCallback cb, List<Song> songs, int idx, @NonNull String name) {
 		String id = songs.get(idx).id;

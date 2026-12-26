@@ -11,6 +11,7 @@
     <string name="radio_needs_network">Radio needs a connection</string>
     <string name="radio_from_playing">From what\'s playing</string>
     <string name="radio_from_playing_sub">Songs that go with this one</string>
+    <string name="radio_now">Now playing</string>
     <string name="radio_recent">Your stations</string>
     <string name="radio_moods">Moods</string>
     <string name="radio_forget">Remove this station</string>

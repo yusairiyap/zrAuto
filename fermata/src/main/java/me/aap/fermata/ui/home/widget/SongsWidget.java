@@ -40,6 +40,7 @@ import me.aap.fermata.ui.home.HomeWidgetView;
 import me.aap.fermata.ui.view.ArtAccent;
 import me.aap.fermata.ui.view.MediaItemMenuHandler;
 import me.aap.fermata.util.NetworkState;
+import me.aap.fermata.ytdl.YtDownloads;
 
 /**
  * Songs as covers one swipes through sideways, in as many rows as the card has room for, or as a list: what New releases, Radio
@@ -267,7 +268,7 @@ abstract class SongsWidget extends HomeWidgetView {
 	private void play(List<Song> songs, int idx, String name) {
 		MainActivityDelegate a = act();
 		Song s = songs.get(idx);
-		if ((s.videoId() != null) && !NetworkState.isOnline() && !me.aap.fermata.ytdl.YtDownloads.get().isDownloaded(s.videoId())) {
+		if ((s.videoId() != null) && !NetworkState.isOnline() && !YtDownloads.get().isDownloaded(s.videoId())) {
 			NetworkState.toastUnavailable();
 			return;
 		}
@@ -425,7 +426,11 @@ abstract class SongsWidget extends HomeWidgetView {
 					frame.setBackground(g);
 				} else {
 					frame.setBackgroundColor(softFill());
-					if (v != null) {
+					// A downloaded one has its picture on the phone.
+					PlayableItem own = ((v != null) && YtDownloads.get().isDownloaded(v.videoId)) ? VideoItem.libraryItem(act().getLib(), v) : null;
+					if (own != null) {
+						HomeImages.loadItem(act(), art, own);
+					} else if (v != null) {
 						HomeImages.loadUri(act(), art, v.thumbnailUrl());
 					} else {
 						HomeImages.loadUri(act(), art, null);

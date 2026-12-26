@@ -1,0 +1,269 @@
+package me.aap.fermata.media.service;
+
+import static androidx.media.utils.MediaConstants.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
+
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Looper;
+import android.os.ParcelFileDescriptor;
+import android.support.v4.media.MediaBrowserCompat.MediaItem;
+
+import androidx.media.MediaBrowserServiceCompat.BrowserRoot;
+import androidx.media.ResultAccess;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
+
+import java.io.File;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+import me.aap.fermata.FermataApplication;
+import me.aap.fermata.addon.music.MusicAddon;
+import me.aap.fermata.addon.music.MusicPlayer;
+import me.aap.fermata.addon.music.MusicTrackItem;
+import me.aap.fermata.discover.CarRow;
+import me.aap.fermata.discover.DiscoverPrefs;
+import me.aap.fermata.media.lib.DefaultMediaLib;
+import me.aap.fermata.media.lib.MediaLib.BrowsableItem;
+import me.aap.fermata.media.lib.MediaLib.Folders;
+import me.aap.fermata.media.lib.MediaLib.PlayableItem;
+import me.aap.fermata.media.lib.MediaLib.Playlist;
+import me.aap.fermata.media.pref.MediaPrefs;
+import me.aap.fermata.provider.FermataContentProvider;
+import me.aap.fermata.playback.Speaker;
+import me.aap.fermata.ui.fragment.NavBarMediator;
+import me.aap.utils.async.FutureSupplier;
+
+/** Android Auto's own media screen, asked as it asks: the lists it gets, and what plays when something in them is tapped. */
+@RunWith(RobolectricTestRunner.class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = 34, shadows = Speaker.class)
+public class CarBrowserTest {
+	private static final String AUTO = "com.google.android.projection.gearhead";
+	private FermataMediaService s;
+	private DefaultMediaLib lib;
+	private MediaSessionCallback cb;
+
+	@Before
+	public void setUp() {
+		s = Robolectric.setupService(FermataMediaService.class);
+		lib = (DefaultMediaLib) s.getLib();
+		cb = s.callback;
+		lib.getPrefs().setAudioEnginePref(MediaPrefs.MEDIA_ENG_EXO);
+		// Kept in memory from the test before.
+		DiscoverPrefs.store().applyBooleanPref(DiscoverPrefs.CAR_CLASSIC, false);
+		DiscoverPrefs.store().applyBooleanPref(DiscoverPrefs.CAR_TAB_BROWSE, true);
+		DiscoverPrefs.store().applyStringArrayPref(DiscoverPrefs.CAR_ROWS_HIDDEN, new String[0]);
+		NavBarMediator.setTabHidden(DiscoverPrefs.store(), "folders", false);
+	}
+
+	private static void run(long ms) {
+		for (long i = 0; i < ms; i += 10) {
+			shadowOf(Looper.getMainLooper()).idleFor(10, TimeUnit.MILLISECONDS);
+			try {
+				Thread.sleep(1);
+			} catch (InterruptedException ex) {
+				throw new AssertionError(ex);
+			}
+		}
+	}
+
+	private static <T> T get(FutureSupplier<T> f) {
+		for (int i = 0; (i < 1000) && !f.isDone(); i++) run(10);
+		return f.getOrThrow();
+	}
+
+	private BrowserRoot root(String client, int actions) {
+		Bundle hints = new Bundle();
+		hints.putInt(BROWSER_ROOT_HINTS_KEY_ROOT_CHILDREN_LIMIT, 4);
+		hints.putInt(BROWSER_ROOT_HINTS_KEY_CUSTOM_BROWSER_ACTION_LIMIT, actions);
+		return s.onGetRoot(client, 0, hints);
+	}
+
+	private List<MediaItem> load(String id) {
+		ResultAccess<List<MediaItem>> r = new ResultAccess<>();
+		s.onLoadChildren(id, r);
+		for (int i = 0; (i < 1000) && !r.done; i++) run(10);
+		assertTrue(id, r.done);
+		for (MediaItem i : r.sent.get()) assertNotNull(i.getMediaId());
+		return r.sent.get();
+	}
+
+	private static MediaItem find(List<MediaItem> l, String title) {
+		for (MediaItem i : l) if (title.contentEquals(i.getDescription().getTitle())) return i;
+		return null;
+	}
+
+	private static List<String> titles(List<MediaItem> l) {
+		List<String> t = new ArrayList<>();
+		for (MediaItem i : l) t.add(i.getDescription().getTitle().toString());
+		return t;
+	}
+
+	private Playlist playlist(int songs) throws Exception {
+		File dir = new File(FermataApplication.get().getFilesDir(), "album");
+		dir.mkdirs();
+		int n = 8000 * 2 * 60;
+		for (int i = 1; i <= songs; i++) {
+			ByteBuffer b = ByteBuffer.allocate(44 + n).order(ByteOrder.LITTLE_ENDIAN);
+			b.put("RIFF".getBytes()).putInt(36 + n).put("WAVEfmt ".getBytes()).putInt(16).putShort((short) 1).putShort((short) 1)
+					.putInt(8000).putInt(16000).putShort((short) 2).putShort((short) 16).put("data".getBytes()).putInt(n);
+			Files.write(new File(dir, "song" + i + ".wav").toPath(), b.array());
+		}
+		BrowsableItem f = (BrowsableItem) get(((Folders) lib.getFolders()).addItem(Uri.fromFile(dir)));
+		Playlist pl = get(((me.aap.fermata.media.lib.MediaLib.Playlists) lib.getPlaylists()).addItem("Road trip"));
+		get(pl.addItems(get(f.getPlayableChildren(false))));
+		return pl;
+	}
+
+	private void awaitPlaying() {
+		for (int i = 0; (i < 100) && !cb.isPlaying(); i++) run(100);
+		assertTrue("Nothing plays", cb.isPlaying());
+	}
+
+	@Test
+	public void tabsHaveIconsAndroidAutoCanColour() {
+		String root = root(AUTO, 0).getRootId();
+		List<MediaItem> tabs = load(root);
+		assertEquals(List.of("Home", "Recents", "Browse", "Library"), titles(tabs));
+		for (MediaItem t : tabs) {
+			assertTrue(t.isBrowsable());
+			Bitmap b = t.getDescription().getIconBitmap();
+			assertNotNull(b);
+			// A shape on nothing: an opaque picture is what became a black square.
+			int solid = 0;
+			for (int y = 0; y < b.getHeight(); y++) {
+				for (int x = 0; x < b.getWidth(); x++) {
+					int p = b.getPixel(x, y);
+					if (Color.alpha(p) == 0) continue;
+					if (Color.alpha(p) == 255) assertEquals(Color.WHITE, p);
+					solid++;
+				}
+			}
+			float part = (float) solid / (b.getWidth() * b.getHeight());
+			assertTrue(t.getDescription().getTitle() + " " + part, (part > 0.03f) && (part < 0.8f));
+		}
+		DiscoverPrefs.store().applyBooleanPref(DiscoverPrefs.CAR_TAB_BROWSE, false);
+		assertEquals(List.of("Home", "Recents", "Library"), titles(load(root)));
+	}
+
+	@Test
+	public void othersAndTheClassicScreenGetTheLibrary() {
+		assertEquals(lib.getRootId(), root("com.example.browser", 0).getRootId());
+		assertNotEquals(lib.getRootId(), root(AUTO, 0).getRootId());
+		DiscoverPrefs.store().applyBooleanPref(DiscoverPrefs.CAR_CLASSIC, true);
+		assertEquals(lib.getRootId(), root(AUTO, 0).getRootId());
+	}
+
+	@Test
+	public void aTabSwitchedOffIsNotInTheLibrary() {
+		root(AUTO, 0);
+		assertNotNull(find(load("car:library"), "Folders"));
+		NavBarMediator.setTabHidden(DiscoverPrefs.store(), "folders", true);
+		List<MediaItem> l = load("car:library");
+		assertNull(find(l, "Folders"));
+		assertNotNull(find(l, "Favorites"));
+		assertNull(find(l, "YouTube"));
+	}
+
+	@Test
+	public void homeHasItsRowsTogether() throws Exception {
+		root(AUTO, 0);
+		playlist(3);
+		List<MediaItem> l = load("car:home");
+		assertNotNull(titles(l).toString(), find(l, "Road trip"));
+		assertNotNull(find(l, "Chill"));
+		// Android Auto makes a new heading each time the title changes.
+		List<String> groups = new ArrayList<>();
+		for (MediaItem i : l) {
+			String g = i.getDescription().getExtras().getString(DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE);
+			assertNotNull(g);
+			if (groups.isEmpty() || !groups.get(groups.size() - 1).equals(g)) {
+				assertFalse(g, groups.contains(g));
+				groups.add(g);
+			}
+		}
+		assertEquals("Jump back in", groups.get(0));
+		CarRow.setShown(CarRow.MOODS, false);
+		assertNull(find(load("car:home"), "Chill"));
+	}
+
+	@Test
+	public void aTileIsAPicture() throws Exception {
+		root(AUTO, 0);
+		Uri u = find(load("car:library"), "Favorites").getDescription().getIconUri();
+		assertNotNull(u);
+		FermataContentProvider p = Robolectric.setupContentProvider(FermataContentProvider.class);
+		try (ParcelFileDescriptor fd = p.openFile(u, "r")) {
+			Bitmap b = BitmapFactory.decodeFileDescriptor(fd.getFileDescriptor());
+			assertEquals(320, b.getWidth());
+			assertEquals(255, Color.alpha(b.getPixel(2, 2)));
+			assertNotEquals(b.getPixel(2, 2), b.getPixel(160, 160));
+		}
+	}
+
+	@Test
+	public void aSongPlaysWithItsListBehindIt() throws Exception {
+		root(AUTO, 0);
+		playlist(4);
+		MediaItem pl = find(load("car:home"), "Road trip");
+		List<MediaItem> songs = load(pl.getMediaId());
+		assertEquals("Shuffle", songs.get(0).getDescription().getTitle().toString());
+		assertEquals(5, songs.size());
+		cb.onPlayFromMediaId(songs.get(2).getMediaId(), null);
+		awaitPlaying();
+		MusicTrackItem t = MusicPlayer.getCurrentTrack(cb);
+		assertNotNull(t);
+		assertEquals(songs.get(2).getDescription().getTitle().toString(), t.getName());
+		List<MusicTrackItem> q = MusicAddon.get().getQueue(lib).getTracks();
+		assertEquals(4, q.size());
+		run(25_000);
+		// It is in Recents once it was listened to, and plays from there too.
+		List<MediaItem> recent = load("car:recent");
+		assertEquals(1, recent.size());
+		assertEquals("Today", recent.get(0).getDescription().getExtras().getString(DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE));
+		// The queue, from the song playing on.
+		List<MediaItem> queue = load("car:queue");
+		assertEquals(3, queue.size());
+		cb.onPlayFromMediaId(queue.get(1).getMediaId(), null);
+		run(3000);
+		awaitPlaying();
+		assertEquals(queue.get(1).getDescription().getTitle().toString(), MusicPlayer.getCurrentTrack(cb).getName());
+		cb.onPlayFromMediaId(recent.get(0).getMediaId(), null);
+		run(3000);
+		awaitPlaying();
+		assertEquals(songs.get(2).getDescription().getTitle().toString(), MusicPlayer.getCurrentTrack(cb).getName());
+	}
+
+	@Test
+	public void brokenIdsDoNothing() {
+		root(AUTO, 0);
+		assertTrue(load("car:list/nothing").isEmpty());
+		assertTrue(load("car:what").isEmpty());
+		cb.onPlayFromMediaId("car:play/x", null);
+		cb.onPlayFromMediaId("car:play/car%3Alist%2Fnone/none", null);
+		cb.onPlayFromMediaId("car:radio/", null);
+		run(500);
+		assertFalse(cb.isPlaying());
+	}
+}

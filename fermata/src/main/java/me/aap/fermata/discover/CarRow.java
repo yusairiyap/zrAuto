@@ -17,7 +17,7 @@ public enum CarRow {
 	NEW_RELEASES(R.string.new_releases, R.string.car_row_new_sub, R.drawable.new_releases),
 	RECENT(R.string.recently_played, R.string.car_row_recent_sub, R.drawable.history),
 	STATIONS(R.string.radio_recent, R.string.car_row_stations_sub, R.drawable.radio),
-	MOODS(R.string.radio_moods, R.string.car_row_moods_sub, R.drawable.ambience_tune);
+	MOODS(R.string.radio_moods, R.string.car_row_moods_sub, R.drawable.mood_chill);
 
 	@StringRes
 	public final int title;

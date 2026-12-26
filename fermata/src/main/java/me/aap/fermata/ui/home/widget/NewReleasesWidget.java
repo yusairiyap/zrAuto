@@ -67,7 +67,7 @@ final class NewReleasesWidget extends SongsWidget {
 
 	@Override
 	protected CharSequence emptyText() {
-		return ctx.getString(NetworkState.isOnline() ? R.string.home_new_empty : R.string.radio_needs_network);
+		return ctx.getString(NetworkState.isOnline() ? R.string.home_new_empty : R.string.no_network_now);
 	}
 
 	@Override

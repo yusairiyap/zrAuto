@@ -36,6 +36,7 @@ public final class IconTile {
 	static final String SCHEME = "tile";
 	private static final int SIZE = 320;
 	private static final int TAB_SIZE = 96;
+	private static final int MAX_FILES = 150;
 
 	private IconTile() {
 	}
@@ -71,6 +72,9 @@ public final class IconTile {
 			File f = new File(dir, BuildConfig.VERSION_CODE + "_" + icon + '_' + Integer.toHexString(color) + ".png");
 			if (!f.isFile()) {
 				if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("No room for the picture");
+				// The provider answers other apps too: whatever they ask for, this stays small.
+				File[] old = dir.listFiles();
+				if ((old != null) && (old.length >= MAX_FILES)) for (File o : old) o.delete();
 				// Complete before it has its name: two may be asked for it at once.
 				File tmp = File.createTempFile("tile", null, dir);
 				try (FileOutputStream out = new FileOutputStream(tmp)) {

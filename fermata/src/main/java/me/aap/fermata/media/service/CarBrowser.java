@@ -544,8 +544,25 @@ final class CarBrowser {
 			else art = IconTile.uri(((PlayableItem) i).isVideo() ? R.drawable.video : R.drawable.music, GREY);
 			CharSequence title = (d.getTitle() == null) ? i.getName() : d.getTitle();
 			if (browsable) return folder(listId(i), title, d.getSubtitle(), art, group, LIST_ITEM);
-			return playable(playId((list == null) ? "" : list, i.getId()), title, d.getSubtitle(), art, group, vid);
+			CharSequence sub = d.getSubtitle();
+			Song g = (vid == null) ? null : Song.of((PlayableItem) i);
+			if (g != null) {
+				// As in the other lists: the song and its artist, not the video's whole title.
+				title = g.shownTitle();
+				sub = g.shownArtist();
+			} else {
+				title = withoutNumber(title.toString(), i.getName());
+			}
+			return playable(playId((list == null) ? "" : list, i.getId()), title, sub, art, group, vid);
 		}).ifFail(err -> null);
+	}
+
+	/** The library puts "3. " in front of a playlist's songs, unless that is the song's own name. */
+	private static String withoutNumber(String title, String name) {
+		int i = 0;
+		while ((i < title.length()) && Character.isDigit(title.charAt(i))) i++;
+		if ((i == 0) || !title.startsWith(". ", i) || name.startsWith(title.substring(0, i + 2))) return title;
+		return title.substring(i + 2);
 	}
 
 	private List<MediaItem> songs(String list, List<Song> songs, @Nullable String group, boolean date) {
@@ -716,7 +733,7 @@ final class CarBrowser {
 				result.sendError(b);
 			} else if (ACTION_RADIO.equals(action)) {
 				RadioPlayer.get().start(cb, item);
-				b.putString(EXTRAS_KEY_CUSTOM_BROWSER_ACTION_RESULT_SHOW_PLAYING_ITEM, null);
+				b.putString(EXTRAS_KEY_CUSTOM_BROWSER_ACTION_RESULT_SHOW_PLAYING_ITEM, "");
 				result.sendResult(b);
 			} else {
 				MusicQueue q = queueOf();

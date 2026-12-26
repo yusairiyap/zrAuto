@@ -210,8 +210,8 @@ Moved verbatim out of CLAUDE.md so it is only read when a task touches this area
   black behind our own cut, so **our cut must be the smaller one** (`CLIP_RADIUS_DP`, 20): at 26 a thin black line showed round the corner between the
   two. The rim light runs at `WINDOW_RADIUS_DP` (24). The same black is why the window is not inset from the screen's edges (tried, taken back).
 - The colours (`AutoLook#rim`) are guesses from a photo of the new Android Auto screen.
-- **Reaching under Android Auto's floating bar** and a Spotify-like Simple mode: research and plan in `docs/AA_SIMPLE_MODE_RADIO_PLAN.md`. The `HOST window shape` log line
-  (`MainCarActivity#logWindowShape`) says what window and insets Android Auto really gives us.
+- **Reaching under Android Auto's floating bar** is not possible for our window (its display ends at the bar, see `media-screen-and-radio.md`).
+  `HOST window shape` (`MainCarActivity#logWindowShape`) says what Android Auto really gives us.
 
 ## Settings descriptions: one short line
 
