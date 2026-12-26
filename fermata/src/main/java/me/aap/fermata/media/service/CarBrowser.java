@@ -92,6 +92,9 @@ final class CarBrowser {
 	private static final String QUEUE = PREFIX + "queue";
 	private static final String SEARCH = PREFIX + "search";
 	private static final String LIST = PREFIX + "list/";
+	/** The playlists, to add what plays to one of them. */
+	private static final String ADD_TO = PREFIX + "addto";
+	private static final String ADD_TO_ONE = PREFIX + "addto/";
 	private static final String PLAY = PREFIX + "play/";
 	/** The queue as it was left: whatever that is when it is tapped, not when the tile was made. */
 	private static final String CONTINUE = PREFIX + "continue";
@@ -216,6 +219,7 @@ final class CarBrowser {
 	}
 
 	private void prefsChanged(List<Pref<?>> prefs) {
+		if (prefs.contains(DiscoverPrefs.CAR_BUTTONS)) App.get().run(cb::refreshButtons);
 		if (prefs.contains(DiscoverPrefs.CAR_TAB_BROWSE) || prefs.contains(DiscoverPrefs.CAR_TAB_RECENT)) changed(ROOT);
 		if (prefs.contains(DiscoverPrefs.CAR_ROWS) || prefs.contains(DiscoverPrefs.CAR_ROWS_HIDDEN)) changed(HOME);
 		if (prefs.contains(DiscoverPrefs.CAR_COVERS)) changed(ROOT, HOME, BROWSE);
@@ -266,6 +270,8 @@ final class CarBrowser {
 				return completed(withShuffle(DOWNLOADS, songs(DOWNLOADS, downloads(), null, false)));
 			case QUEUE:
 				return completed(queue());
+			case ADD_TO:
+				return playlistsToAddTo();
 		}
 		if (id.startsWith(LIST)) return list(id);
 		return completed(new ArrayList<>());
@@ -456,6 +462,7 @@ final class CarBrowser {
 		if (!hidden.contains("playlists")) {
 			l.add(folder(listId(lib.getPlaylists()), str(R.string.playlists), null, IconTile.uri(R.drawable.playlist, BLUE), null, LIST_ITEM));
 		}
+		l.add(folder(ADD_TO, str(R.string.car_add_to), str(R.string.car_add_to_sub), IconTile.uri(R.drawable.playlist_add, PURPLE), null, LIST_ITEM));
 		int downloads = YtDownloads.get().getDownloaded().size();
 		if ((downloads > 0) && !hidden.contains(DOWNLOADS_TAB)) {
 			l.add(folder(DOWNLOADS, str(R.string.car_downloads), r.getQuantityString(R.plurals.music_queue_size, downloads, downloads),
@@ -477,6 +484,29 @@ final class CarBrowser {
 			l.add(folder(listId(root), str(a.getInfo().addonName), null, IconTile.uri(a.getInfo().icon, ORANGE), null, LIST_ITEM));
 		}
 		return completed(l);
+	}
+
+	private FutureSupplier<List<MediaItem>> playlistsToAddTo() {
+		return childrenOf(lib.getPlaylists()).map(children -> {
+			List<MediaItem> l = new ArrayList<>();
+			for (Item i : children) {
+				if (i instanceof me.aap.fermata.media.lib.MediaLib.Playlist p) {
+					l.add(playable(ADD_TO_ONE + Uri.encode(p.getId()), p.getName(), null, IconTile.uri(R.drawable.playlist_add, BLUE), null, null));
+				}
+			}
+			return l;
+		});
+	}
+
+	private void addTo(String id) {
+		String pl = decode(id, ADD_TO_ONE);
+		((me.aap.fermata.media.lib.MediaLib) lib).getPlaylists().getUnsortedChildren().main().onSuccess(l -> {
+			for (Item i : l) {
+				if (!i.getId().equals(pl) || !(i instanceof me.aap.fermata.media.lib.MediaLib.Playlist p)) continue;
+				me.aap.fermata.discover.CarPlaylist.addPlaying(cb, p);
+				return;
+			}
+		});
 	}
 
 	private List<Song> downloads() {
@@ -630,6 +660,8 @@ final class CarBrowser {
 		DiagnosticLog.log(LogCat.HOST, "media screen play", "id=" + id);
 		if (CONTINUE.equals(id)) {
 			continueQueue();
+		} else if (id.startsWith(ADD_TO_ONE)) {
+			addTo(id);
 		} else if (id.startsWith(RADIO)) {
 			radio(id);
 		} else if (id.startsWith(SHUFFLE)) {

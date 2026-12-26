@@ -196,10 +196,12 @@ final class AmbienceWidget extends HomeWidgetView {
 		action.setLayoutParams(lp(btn, btn, Gravity.END | (strip ? Gravity.CENTER_VERTICAL : Gravity.BOTTOM),
 				0, 0, pad, strip ? 0 : pad));
 		title.setTextSize(strip ? 17 : 21);
-		boolean showTimer = !strip && optBool("timer", true) && (getCellsW() >= 3 || getCellsH() >= 2);
+		boolean showTimer = !strip && optBool("timer", true) && (getCellsW() >= 3 || getCellsH() >= 2) &&
+				// (A narrow card has the width for its name or the chip.)
+				((widthPx() <= 0) || (widthPx() >= px(230)));
 		// The words wrap to a second line and stop short of the timer chip (which they ran under, cut off with no dots), and take
 		// the room back when the chip is off.
-		texts.setLayoutParams(lp(-1, -2, Gravity.TOP | Gravity.START, pad, pad, strip ? px(60) : showTimer ? px(124) : px(66), 0));
+		texts.setLayoutParams(lp(-1, -2, Gravity.TOP | Gravity.START, pad, pad, strip ? px(60) : showTimer ? px(124) : pad, 0));
 		subtitle.setMaxLines(strip ? 1 : 2);
 		timer.setVisibility(showTimer ? VISIBLE : GONE);
 		timer.setLayoutParams(lp(-2, px(34), Gravity.TOP | Gravity.END, 0, pad, pad, 0));

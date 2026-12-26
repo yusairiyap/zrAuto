@@ -41,6 +41,7 @@
     <item name="all_in_one_fragment" type="id" />
     <item name="nav_tabs_fragment" type="id" />
     <item name="car_media_fragment" type="id" />
+    <item name="car_buttons_fragment" type="id" />
     <item name="discover_fragment" type="id" />
     <item name="fab_settings_fragment" type="id" />
     <item name="fab_app_settings" type="id" />
@@ -311,6 +312,8 @@
     <item name="caption_menu_romaji" type="id" />
     <item name="caption_menu_translation" type="id" />
     <item name="caption_menu_item" type="id" />
+    <item name="expressive_shape" type="id" />
+    <item name="expressive_margin" type="id" />
     <item name="art_orig_text" type="id" />
     <item name="art_orig_tint" type="id" />
     <item name="art_orig_progress" type="id" />

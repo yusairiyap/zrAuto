@@ -969,6 +969,12 @@ public class MainActivityDelegate extends ActivityDelegate
 		return toolBar;
 	}
 
+	/** The window's height changed (the phone was turned): the bars' size goes by it. */
+	void fitBars() {
+		if (toolBar != null) toolBar.setSize(getPrefs().getToolBarSizePref(this));
+		if (controlPanel != null) controlPanel.computeSize();
+	}
+
 	@Override
 	public float getToolBarSize() {
 		return getPrefs().getToolBarSizePref(this);
@@ -2460,6 +2466,8 @@ public class MainActivityDelegate extends ActivityDelegate
 			return new me.aap.fermata.ui.fragment.DiscoverFragment();
 		} else if (id == R.id.car_media_fragment) {
 			return new me.aap.fermata.ui.fragment.CarMediaFragment();
+		} else if (id == R.id.car_buttons_fragment) {
+			return new me.aap.fermata.ui.fragment.CarButtonsFragment();
 		} else if (id == R.id.nav_tabs_fragment) {
 			return new me.aap.fermata.ui.fragment.NavTabsFragment();
 		} else if (id == R.id.info_overlay_fragment) {
@@ -2981,6 +2989,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		me.aap.utils.ui.view.DialogView.setStyler(me.aap.fermata.ui.view.DialogStyle::apply);
 		me.aap.utils.ui.menu.OverlayMenuView.setStyler(new me.aap.fermata.ui.view.MenuStyle());
 		// One switch look everywhere (see SwitchStyle); the settings rows' switches follow it too.
+		me.aap.utils.pref.PreferenceViewAdapter.setRowJoiner(me.aap.fermata.ui.view.Expressive.JoinedRows::new);
 		me.aap.utils.pref.PreferenceView.setRowStyler(me.aap.fermata.ui.view.SettingsStyle::apply);
 		me.aap.utils.pref.PreferenceView.setSwitchStyler(b -> {
 			if (b instanceof androidx.appcompat.widget.SwitchCompat sw) {
@@ -3153,6 +3162,7 @@ public class MainActivityDelegate extends ActivityDelegate
 
 	@Override
 	public void onPreferenceChanged(PreferenceStore store, List<PreferenceStore.Pref<?>> prefs) {
+		me.aap.fermata.ui.view.SettingsSplit.valuesChanged();
 		if (prefs.contains(MainActivityPrefs.ART_ACCENT)) {
 			me.aap.fermata.ui.view.ArtAccent.onSwitched();
 			// The whole window is looked at at once (the settings page you are on too), then as the colour glides.

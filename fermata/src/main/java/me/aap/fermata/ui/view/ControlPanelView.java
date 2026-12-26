@@ -96,11 +96,22 @@ public class ControlPanelView extends ConstraintLayout
 	 * How the panel is laid out (see {@link #applyLayout}): the two-line layout of fullscreen video
 	 * (control_panel_view.xml, or control_panel_view2.xml for something not seekable), or, while
 	 * browsing the tabs, the compact one with the playing item's art and title: a single line
-	 * (control_panel_compact.xml), or on a narrow screen two lines (control_panel_compact2.xml).
+	 * (control_panel_compact.xml), or on a narrow screen two lines (control_panel_compact2.xml). A phone held upright gets a
+	 * single line too, with what there is room for: previous, play, next (holding one seeks), the time and the seek bar.
 	 */
 	private static final int LAYOUT_CLASSIC = 0;
 	private static final int LAYOUT_ROW = 1;
 	private static final int LAYOUT_STACKED = 2;
+	private static final int LAYOUT_LINE = 3;
+	/** On that line, in dp: a transport button's width, the corner icons' and what all but the seek bar takes. */
+	private static final int LINE_BUTTON = 42;
+	private static final int LINE_CORNER = 32;
+	private static final int LINE_TAKEN = 3 * LINE_BUTTON + 2 * LINE_CORNER + 56;
+	/** The room kept for the seek bar (dp): the rest gets smaller for it, down to this scale, and then it is two lines. */
+	private static final int LINE_SEEK = 100;
+	private static final float LINE_MIN_SCALE = 0.8f;
+	/** With less than this (dp) left for the name and the seek bar, a wide screen's line leaves out the same as a phone's. */
+	private static final int ROW_FREE = 300;
 	/** Narrower than this (dp), the compact single line no longer fits: two lines instead. */
 	private static final int COMPACT_ROW_MIN_WIDTH = 720;
 	/**
@@ -387,6 +398,7 @@ public class ControlPanelView extends ConstraintLayout
 		boolean seek = findViewById(R.id.seek_bar).isEnabled();
 		int mode = wantedLayout(seek, getWidth());
 		layoutMode = mode;
+		tightRow = isTight(getWidth());
 		int res;
 		if (mode == LAYOUT_CLASSIC) res = seek ? R.layout.control_panel_view : R.layout.control_panel_view2;
 		else if (mode == LAYOUT_STACKED) res = R.layout.control_panel_compact2;
@@ -415,8 +427,31 @@ public class ControlPanelView extends ConstraintLayout
 		// Nothing to seek leaves no seek bar to put on a line of its own: a single line fits.
 		if (!seek) return LAYOUT_ROW;
 		if (width <= 0) width = getResources().getDisplayMetrics().widthPixels;
-		return (width < toIntPx(getContext(), COMPACT_ROW_MIN_WIDTH)) ? LAYOUT_STACKED : LAYOUT_ROW;
+		if (width >= toIntPx(getContext(), COMPACT_ROW_MIN_WIDTH)) return LAYOUT_ROW;
+		if (isOnCar()) return LAYOUT_STACKED;
+		return (lineFit(width) < LINE_MIN_SCALE) ? LAYOUT_STACKED : LAYOUT_LINE;
 	}
+
+	/** The scale at which all of the single line fits in {@code width}. */
+	private float lineFit(int width) {
+		if (width <= 0) width = getResources().getDisplayMetrics().widthPixels;
+		return ((width - 2 * pillPadH) / getResources().getDisplayMetrics().density - LINE_SEEK) / LINE_TAKEN;
+	}
+
+	/** On the phone's single line there is no room for rewind, fast forward and the total time, nor on a car screen's of the usual width. */
+	public boolean isShort() {
+		return (layoutMode == LAYOUT_LINE) || ((layoutMode == LAYOUT_ROW) && tightRow);
+	}
+
+	private boolean isTight(int width) {
+		if (width <= 0) width = getResources().getDisplayMetrics().widthPixels;
+		MainActivityDelegate a = getActivity();
+		// Seven buttons and the two times.
+		float taken = (7 * COMPACT_BUTTON + 100) * a.getPrefs().getControlPanelSizePref(a);
+		return (width - 2 * pillPadH) / getResources().getDisplayMetrics().density - taken < ROW_FREE;
+	}
+
+	private boolean tightRow;
 
 	@Override
 	protected void onSizeChanged(int w, int h, int oldw, int oldh) {
@@ -424,7 +459,7 @@ public class ControlPanelView extends ConstraintLayout
 		if ((w == oldw) || (layoutMode == LAYOUT_CLASSIC)) return;
 		boolean seek = findViewById(R.id.seek_bar).isEnabled();
 		// Not from inside the layout pass: posted, see CLAUDE.md on layout callbacks.
-		if (wantedLayout(seek, w) != layoutMode) post(this::applyLayout);
+		if ((wantedLayout(seek, w) != layoutMode) || (layoutMode == LAYOUT_LINE) || (isTight(w) != tightRow)) post(this::applyLayout);
 	}
 
 	private static void knobs(View v) {
@@ -452,7 +487,7 @@ public class ControlPanelView extends ConstraintLayout
 		View prev = findViewById(R.id.control_prev);
 		View next = findViewById(R.id.control_next);
 
-		if (mode == LAYOUT_ROW) {
+		if ((mode == LAYOUT_ROW) || (mode == LAYOUT_LINE)) {
 			prev.setNextFocusLeftId(R.id.control_menu_button);
 			menu.setNextFocusRightId(R.id.control_prev);
 			showHide.setNextFocusLeftId(R.id.control_next);
@@ -492,7 +527,12 @@ public class ControlPanelView extends ConstraintLayout
 			View v = findViewById(id);
 			if (v != null) v.setVisibility(videoLook ? GONE : VISIBLE);
 		}
-		boolean seek = !videoLook && findViewById(R.id.seek_bar).isEnabled();
+		boolean seekable = findViewById(R.id.seek_bar).isEnabled();
+		boolean seek = !videoLook && seekable && !isShort();
+		// (Not known yet: the binder shows it with the time.)
+		View total = findViewById(R.id.seek_total);
+		if (isShort()) total.setVisibility(GONE);
+		else if (seekable && (total.getVisibility() == GONE)) total.setVisibility(VISIBLE);
 		View rw = findViewById(R.id.control_rw);
 		View ff = findViewById(R.id.control_ff);
 		if (rw != null) rw.setVisibility(seek ? VISIBLE : GONE);
@@ -588,7 +628,7 @@ public class ControlPanelView extends ConstraintLayout
 		b.bound();
 	}
 
-	void computeSize() {
+	public void computeSize() {
 		MainActivityDelegate a = getActivity();
 		setSize(a.getPrefs().getControlPanelSizePref(a));
 	}
@@ -664,6 +704,8 @@ public class ControlPanelView extends ConstraintLayout
 	private void setCompactSize(float scale) {
 		Context ctx = getContext();
 		boolean stacked = layoutMode == LAYOUT_STACKED;
+		// The size set is that of a panel with the whole width for its buttons.
+		if (layoutMode == LAYOUT_LINE) scale = Math.min(scale * 0.85f, lineFit(getWidth()));
 		float textSize = getTextAppearanceSize(ctx, textAppearance) * scale;
 		int box = toIntPx(ctx, Math.round(COMPACT_BUTTON * scale));
 		int pad = toIntPx(ctx, Math.round(COMPACT_BUTTON_PAD * scale));
@@ -682,6 +724,14 @@ public class ControlPanelView extends ConstraintLayout
 		setPadding(R.id.show_hide_bars_icon, cornerPad, cornerPad);
 		setPadding(R.id.control_menu_button_icon, cornerPad, cornerPad);
 		setHeight(R.id.seek_bar, seekLine);
+		if (layoutMode == LAYOUT_LINE) {
+			for (int id : TRANSPORT_IDS) setWidth(id, toIntPx(ctx, Math.round(LINE_BUTTON * scale)));
+			int corner = toIntPx(ctx, Math.round(LINE_CORNER * scale));
+			for (int id : new int[]{R.id.show_hide_bars_icon, R.id.control_menu_button_icon}) {
+				setWidth(id, corner);
+				setPadding(id, toIntPx(ctx, Math.round(5 * scale)), pad);
+			}
+		}
 		seTextAppearance(findViewById(R.id.seek_time), textSize * 0.85f);
 		seTextAppearance(findViewById(R.id.seek_total), textSize * 0.85f);
 
@@ -736,6 +786,13 @@ public class ControlPanelView extends ConstraintLayout
 		View v = findViewById(id);
 		ViewGroup.LayoutParams lp = v.getLayoutParams();
 		lp.width = lp.height = size;
+		v.setLayoutParams(lp);
+	}
+
+	private void setWidth(@IdRes int id, int w) {
+		View v = findViewById(id);
+		ViewGroup.LayoutParams lp = v.getLayoutParams();
+		lp.width = w;
 		v.setLayoutParams(lp);
 	}
 
@@ -1597,12 +1654,12 @@ public class ControlPanelView extends ConstraintLayout
 
 	/** The classic layout has the seek bar's line on top, the compact two-line one under the buttons. */
 	private boolean isTopLine(View v) {
-		if (layoutMode == LAYOUT_ROW) return true;
+		if ((layoutMode == LAYOUT_ROW) || (layoutMode == LAYOUT_LINE)) return true;
 		return (layoutMode == LAYOUT_STACKED) != isLine1(v);
 	}
 
 	private boolean isBottomLine(View v) {
-		if (layoutMode == LAYOUT_ROW) return true;
+		if ((layoutMode == LAYOUT_ROW) || (layoutMode == LAYOUT_LINE)) return true;
 		return (layoutMode == LAYOUT_STACKED) == isLine1(v);
 	}
 

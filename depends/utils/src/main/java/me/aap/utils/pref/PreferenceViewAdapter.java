@@ -21,6 +21,13 @@ import me.aap.utils.ui.UiUtils;
 public class PreferenceViewAdapter extends RecyclerView.Adapter<PreferenceViewAdapter.PrefViewHolder> {
 	private PreferenceSet set;
 	private RecyclerView recyclerView;
+	private static java.util.function.Supplier<RecyclerView.ItemDecoration> rowJoiner;
+	private RecyclerView.ItemDecoration joiner;
+
+	/** What draws the rows of a list as one group, asked for once for every list. */
+	public static void setRowJoiner(java.util.function.Supplier<RecyclerView.ItemDecoration> j) {
+		rowJoiner = j;
+	}
 
 	public PreferenceViewAdapter(PreferenceSet set) {
 		this.set = set;
@@ -29,6 +36,13 @@ public class PreferenceViewAdapter extends RecyclerView.Adapter<PreferenceViewAd
 	@Override
 	public void onAttachedToRecyclerView(@NonNull RecyclerView recyclerView) {
 		this.recyclerView = recyclerView;
+		if (rowJoiner != null) recyclerView.addItemDecoration(joiner = rowJoiner.get());
+	}
+
+	@Override
+	public void onDetachedFromRecyclerView(@NonNull RecyclerView recyclerView) {
+		if (joiner != null) recyclerView.removeItemDecoration(joiner);
+		joiner = null;
 	}
 
 	@NonNull
@@ -38,7 +52,7 @@ public class PreferenceViewAdapter extends RecyclerView.Adapter<PreferenceViewAd
 		PreferenceView v = new PreferenceView(ctx);
 		RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
 		int marginH = (int) UiUtils.toPx(ctx, 12);
-		int marginV = (int) UiUtils.toPx(ctx, 4);
+		int marginV = (int) (1.5f * ctx.getResources().getDisplayMetrics().density);
 		int paddingH = (int) UiUtils.toPx(ctx, 20);
 		int paddingV = (int) UiUtils.toPx(ctx, 14);
 		v.setLayoutParams(lp);

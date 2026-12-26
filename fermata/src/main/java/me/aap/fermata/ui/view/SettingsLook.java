@@ -75,6 +75,8 @@ public final class SettingsLook {
 		put(R.string.lang, R.drawable.set_language);
 		put(R.string.settings_descriptions, R.drawable.about);
 		put(R.string.car_media, R.drawable.car);
+		put(R.string.car_buttons, R.drawable.set_call_to_action);
+		put(R.string.car_buttons_playlist, R.drawable.playlist_add);
 		put(R.string.car_home, R.drawable.home_page);
 		put(R.string.car_layout, R.drawable.set_dashboard);
 		put(R.string.key_car_mode, R.drawable.set_directions_car);

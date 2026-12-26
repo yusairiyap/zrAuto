@@ -39,6 +39,7 @@ import java.util.List;
 
 import me.aap.fermata.R;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
+import me.aap.fermata.ui.view.Expressive;
 import me.aap.fermata.ui.view.SettingsJump;
 import me.aap.fermata.ui.view.SettingsLook;
 import me.aap.fermata.ui.view.EffectsUi;
@@ -221,6 +222,7 @@ public abstract class ReorderListFragment extends MainActivityFragment {
 		int pad = dp(16);
 		rv.setPadding(pad, dp(8), pad, pad);
 		rv.setAdapter(adapter);
+		rv.addItemDecoration(new Expressive.JoinedRows());
 		dragHelper = new ItemTouchHelper(new DragCallback());
 		dragHelper.attachToRecyclerView(rv);
 		list = rv;
@@ -232,6 +234,8 @@ public abstract class ReorderListFragment extends MainActivityFragment {
 			((LinearLayout) header).addView(stickySpacer, 0, new LinearLayout.LayoutParams(MATCH_PARENT, dp(160)));
 		}
 		footer = createFooter();
+		joinRows(header);
+		joinRows(footer);
 		reload();
 		if (st == null) return rv;
 		stickyView = st;
@@ -523,11 +527,11 @@ public abstract class ReorderListFragment extends MainActivityFragment {
 		row.setOrientation(LinearLayout.HORIZONTAL);
 		row.setGravity(Gravity.CENTER_VERTICAL);
 		row.setPadding(dp(4), dp(6), dp(4), dp(6));
-		row.setBackground(pressable(rounded(tileFill, 16)));
+		row.setBackground(pressable(rounded(tileFill, (int) Expressive.OUTER)));
 		row.setClickable(true);
 		row.setFocusable(true);
 		RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
-		lp.topMargin = dp(6);
+		lp.topMargin = dp((int) Expressive.GAP);
 		row.setLayoutParams(lp);
 
 		ImageView handle = new ImageView(palette);
@@ -593,6 +597,16 @@ public abstract class ReorderListFragment extends MainActivityFragment {
 		row.setOnClickListener(options);
 		more.setOnClickListener(options);
 		return h;
+	}
+
+	/** The rows of options become groups, again when some are shown or hidden. */
+	private static void joinRows(View v) {
+		if (!(v instanceof LinearLayout l)) return;
+		Expressive.join(l);
+		// (Posted: nothing is changed from inside a layout. It changes nothing once all is as it should be.)
+		l.addOnLayoutChangeListener((x, a, b, c, d, oa, ob, oc, od) -> {
+			if ((d - b) != (od - ob)) l.post(() -> Expressive.join(l));
+		});
 	}
 
 	/** Drags the rows (only) up and down; saved once dropped. */
@@ -720,7 +734,7 @@ public abstract class ReorderListFragment extends MainActivityFragment {
 		row.setOrientation(LinearLayout.HORIZONTAL);
 		row.setGravity(Gravity.CENTER_VERTICAL);
 		row.setPadding(dp(16), dp(12), dp(12), dp(12));
-		row.setBackground(pressable(rounded(tileFill, 16)));
+		row.setBackground(pressable(rounded(tileFill, (int) Expressive.OUTER)));
 		row.setClickable(true);
 		row.setFocusable(true);
 		View labels = head(row, row, title, sub, 0);
@@ -759,7 +773,7 @@ public abstract class ReorderListFragment extends MainActivityFragment {
 		LinearLayout row = new LinearLayout(palette);
 		row.setOrientation(LinearLayout.VERTICAL);
 		row.setPadding(dp(16), dp(12), dp(16), dp(6));
-		row.setBackground(rounded(tileFill, 16));
+		row.setBackground(rounded(tileFill, (int) Expressive.OUTER));
 		LinearLayout top = new LinearLayout(palette);
 		top.setOrientation(LinearLayout.HORIZONTAL);
 		top.setGravity(Gravity.CENTER_VERTICAL);
@@ -817,8 +831,7 @@ public abstract class ReorderListFragment extends MainActivityFragment {
 
 	protected final void section(LinearLayout content, @StringRes int title) {
 		TextView t = text(title, 13, accent, true);
-		t.setAllCaps(true);
-		t.setLetterSpacing(0.08f);
+		me.aap.fermata.ui.view.Expressive.heading(t);
 		t.setPadding(dp(4), dp(20), 0, dp(6));
 		content.addView(t);
 	}
@@ -965,7 +978,7 @@ public abstract class ReorderListFragment extends MainActivityFragment {
 		LinearLayout row = new LinearLayout(palette);
 		row.setOrientation(LinearLayout.VERTICAL);
 		row.setPadding(dp(16), dp(12), dp(16), dp(6));
-		row.setBackground(rounded(tileFill, 16));
+		row.setBackground(rounded(tileFill, (int) Expressive.OUTER));
 		LinearLayout top = new LinearLayout(palette);
 		top.setOrientation(LinearLayout.HORIZONTAL);
 		top.setGravity(Gravity.CENTER_VERTICAL);
@@ -1020,7 +1033,7 @@ public abstract class ReorderListFragment extends MainActivityFragment {
 		LinearLayout row = new LinearLayout(palette);
 		row.setOrientation(LinearLayout.VERTICAL);
 		row.setPadding(dp(16), dp(12), dp(16), dp(14));
-		row.setBackground(rounded(tileFill, 16));
+		row.setBackground(rounded(tileFill, (int) Expressive.OUTER));
 		LinearLayout top = new LinearLayout(palette);
 		top.setOrientation(LinearLayout.HORIZONTAL);
 		top.setGravity(Gravity.CENTER_VERTICAL);
@@ -1036,6 +1049,7 @@ public abstract class ReorderListFragment extends MainActivityFragment {
 				boolean on = i == sel;
 				views[i].setTextColor(on ? onAccent : textPrimary);
 				fillColor((GradientDrawable) views[i].getTag(R.id.settings_row_tag), on ? accent : 0x1F808080);
+				Expressive.segment(views[i], i, views.length, on, true);
 			}
 		};
 		for (int i = 0; i < labels.length; i++) {
@@ -1056,7 +1070,7 @@ public abstract class ReorderListFragment extends MainActivityFragment {
 			});
 			views[i] = t;
 			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f);
-			lp.setMargins((i == 0) ? 0 : dp(3), 0, (i == labels.length - 1) ? 0 : dp(3), 0);
+			if (i > 0) lp.setMarginStart(dp(2));
 			chips.addView(t, lp);
 		}
 		row.addView(chips);
@@ -1074,7 +1088,7 @@ public abstract class ReorderListFragment extends MainActivityFragment {
 		row.setOrientation(LinearLayout.HORIZONTAL);
 		row.setGravity(Gravity.CENTER_VERTICAL);
 		row.setPadding(dp(16), dp(12), dp(12), dp(12));
-		row.setBackground(pressable(rounded(tileFill, 16)));
+		row.setBackground(pressable(rounded(tileFill, (int) Expressive.OUTER)));
 		row.setClickable(true);
 		row.setFocusable(true);
 		head(row, row, title, sub, icon);

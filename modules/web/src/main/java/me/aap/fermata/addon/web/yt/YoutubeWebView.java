@@ -1974,12 +1974,16 @@ public class YoutubeWebView extends FermataWebView {
 				""".formatted(next ? 1 : 0), null));
 	}
 
+	/** The video's length; 0 while it is not known, or an advert plays (whose length is not the video's). */
 	FutureSupplier<Long> getDuration() {
-		return getMilliseconds("duration");
+		return getMilliseconds("(function(){var v = document.querySelector('video'), p = document.querySelector('#movie_player') || " +
+				"document.querySelector('.html5-video-player'), c = p && p.classList;" +
+				"if (window.__fermataAdShowing || (c && (c.contains('ad-showing') || c.contains('ad-interrupting')))) return 0;" +
+				"return (v && isFinite(v.duration)) ? v.duration : 0})();");
 	}
 
 	FutureSupplier<Long> getPosition() {
-		return getMilliseconds("currentTime");
+		return getMilliseconds("(function(){var v = document.querySelector('video'); return (v != null) ? v.currentTime : 0})();");
 	}
 
 	/**
@@ -2221,12 +2225,10 @@ public class YoutubeWebView extends FermataWebView {
 				"})();");
 	}
 
-	private FutureSupplier<Long> getMilliseconds(String value) {
+	private FutureSupplier<Long> getMilliseconds(String js) {
 		Promise<Long> p = new Promise<>();
 		evaluateJavascript(
-				"(function(){var v = document.querySelector('video'); return (v != null) ? v." + value +
-						" : 0})();",
-				v -> {
+				js, v -> {
 					try {
 						p.complete((long) (Double.parseDouble(v) * 1000));
 					} catch (NumberFormatException ex) {

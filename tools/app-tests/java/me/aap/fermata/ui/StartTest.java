@@ -47,7 +47,8 @@ import me.aap.utils.app.App;
 
 /**
  * The start with Home first and long lists (5,000 known videos): the main thread makes no list, the cards show theirs, and a closed
- * screen is let go of. One test only: the start is once per process.
+ * screen is let go of. One test only, and run alone
+ * ({@code --tests "*StartTest.longLists"}): the start is once per process, and other tests leave their settings (the wizard over it all).
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34, qualifiers = "w384dp-h832dp-xhdpi")
@@ -102,6 +103,12 @@ public class StartTest extends ScreenTest {
 		c.getSharedPreferences("music_queue", 0).edit().putString("tracks", q.toString()).putLong("serial", 90).putString("current", "music:7").commit();
 	}
 
+	private boolean shows(String... all) {
+		Set<String> t = new HashSet<>();
+		texts(a.findViewById(R.id.main_activity), t);
+		return t.containsAll(java.util.List.of(all));
+	}
+
 	/** The app as it starts for someone with long lists: how long the main thread is taken at a time, and what then shows. */
 	@Test
 	public void longLists() throws Exception {
@@ -123,6 +130,13 @@ public class StartTest extends ScreenTest {
 			shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(10));
 			worst = Math.max(worst, (System.nanoTime() - t) / 1000000);
 			Thread.sleep(1);
+		}
+		// The lists are read by threads that work in real time: more of it on a busy computer.
+		long until = System.nanoTime() + 20_000_000_000L;
+		while (!shows("Queued 6", "Song number 6 of the list 3 (Official Video)", "Song number 0 of the list 0 (Official Video)") &&
+				(System.nanoTime() < until)) {
+			shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(10));
+			Thread.sleep(5);
 		}
 		filling.end("filling");
 		System.out.println("START longest step " + worst + "ms");

@@ -410,7 +410,7 @@ public class FermataMediaService extends MediaBrowserServiceCompat {
 		builder.addAction(actionPrev).addAction(actionRw)
 				.addAction((st == STATE_PLAYING) ? actionPause : actionPlay).addAction(actionFf)
 				.addAction(actionNext)
-				.addAction(((i != null) && i.isFavoriteItem()) ? actionFavRm : actionFavAdd);
+				.addAction(((i != null) && callback.isPlayingFavorite()) ? actionFavRm : actionFavAdd);
 
 		return builder.build();
 	}

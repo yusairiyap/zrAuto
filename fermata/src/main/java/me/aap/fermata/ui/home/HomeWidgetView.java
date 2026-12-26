@@ -75,6 +75,8 @@ public abstract class HomeWidgetView extends FrameLayout {
 	private boolean hasHeader;
 	@Nullable
 	private View headerTitle;
+	@Nullable
+	private View headerArrow;
 
 	private static final class Tint {
 		final View view;
@@ -329,6 +331,8 @@ public abstract class HomeWidgetView extends FrameLayout {
 				(MeasureSpec.getMode(hSpec) == MeasureSpec.EXACTLY) && ((w != measuredWpx) || (h != measuredHpx))) {
 			measuredWpx = w;
 			measuredHpx = h;
+			// A narrow card's name needs the arrow's room: the name and the icon open the tab too.
+			if (headerArrow != null) headerArrow.setVisibility((w < px(196)) && optBool(OPT_TITLE, true) ? GONE : VISIBLE);
 			onSized(w, h);
 		}
 		super.onMeasure(wSpec, hSpec);
@@ -794,6 +798,7 @@ public abstract class HomeWidgetView extends FrameLayout {
 			ImageView b = iconButton(me.aap.utils.R.drawable.chevron_right, 30, ROLE_SECONDARY,
 					R.string.home_open, open);
 			row.addView(b);
+			headerArrow = b;
 		}
 		applyTitle();
 		return row;

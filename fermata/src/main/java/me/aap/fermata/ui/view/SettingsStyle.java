@@ -140,8 +140,9 @@ public final class SettingsStyle {
 	/** Restyles one row of a PreferenceSet page; set as {@link PreferenceView#setRowStyler}. */
 	public static void apply(PreferenceView v, PreferenceView.Opts o) {
 		Colors c = new Colors(v.getContext());
-		v.setBackground(c.pressable(c.tile(16, false)));
+		v.setBackground(c.pressable(c.tile(Expressive.OUTER, false)));
 		v.setPadding(c.dp(16), c.dp(12), c.dp(16), c.dp(12));
+		Expressive.press(v, 0.98f);
 
 		// The same sizes as the option pages built in code and the category list: 15sp over 12.5sp.
 		TextView title = v.getTitleView();

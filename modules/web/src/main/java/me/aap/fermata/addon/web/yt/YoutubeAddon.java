@@ -1,6 +1,7 @@
 package me.aap.fermata.addon.web.yt;
 
 import static me.aap.utils.async.Completed.completed;
+import static me.aap.utils.async.Completed.completedNull;
 
 import android.content.Context;
 
@@ -1027,6 +1028,8 @@ public class YoutubeAddon extends WebBrowserAddon
 																								 String id) {
 		if (!"youtube".equals(scheme)) return null;
 		String videoId = id.substring(id.indexOf(':') + 1);
+		// The player's stand-ins are no videos. One saved by an older version (the car's favorite button did) is left out of its list.
+		if (YoutubeMediaEngine.isPlaceholderId(id)) return completedNull();
 		return completed(new YoutubeVideoItem(videoId, getRootItem(lib)));
 	}
 

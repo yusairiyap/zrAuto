@@ -41,6 +41,7 @@ import me.aap.fermata.FermataApplication;
 import me.aap.fermata.addon.music.MusicAddon;
 import me.aap.fermata.addon.music.MusicPlayer;
 import me.aap.fermata.addon.music.MusicTrackItem;
+import me.aap.fermata.discover.CarButton;
 import me.aap.fermata.discover.CarRow;
 import me.aap.fermata.discover.DiscoverPrefs;
 import me.aap.fermata.media.lib.DefaultMediaLib;
@@ -350,5 +351,98 @@ public class CarBrowserTest {
 		cb.onPlayFromMediaId("car:radio/", null);
 		run(500);
 		assertFalse(cb.isPlaying());
+	}
+
+	private List<String> buttons() {
+		List<String> l = new ArrayList<>();
+		for (var b : cb.getPlaybackState().getCustomActions()) l.add(b.getName().toString());
+		return l;
+	}
+
+	private void press(String name) {
+		for (var b : cb.getPlaybackState().getCustomActions()) {
+			if (!b.getName().toString().equals(name)) continue;
+			cb.onCustomAction(b.getAction(), null);
+			run(300);
+			return;
+		}
+		throw new AssertionError(name + " is not in " + buttons());
+	}
+
+	/** The buttons are the ones picked in the settings, in their order, on a screen already showing them too. */
+	@Test
+	public void theButtonsAreTheUsersOwn() throws Exception {
+		DiscoverPrefs.store().removePref(DiscoverPrefs.CAR_BUTTONS);
+		root(AUTO, 0);
+		playlist(2);
+		cb.onPlayFromMediaId(load(find(load("car:home"), "Road trip").getMediaId()).get(1).getMediaId(), null);
+		awaitPlaying();
+		// (A song of the phone has no radio.)
+		assertEquals(List.of("Rewind", "Fast forward", "Add to favorites", "Add to playlist", "Shuffle", "Repeat"), buttons());
+		long pos = get(cb.getEngine().getPosition());
+		CarButton.setOrder(List.of("PLAYLIST", "TIMER", "REPEAT"));
+		CarButton.setShown(CarButton.TIMER, true);
+		CarButton.setShown(CarButton.SPEED, true);
+		CarButton.setShown(CarButton.REWIND, false);
+		run(300);
+		assertEquals(List.of("Add to playlist", "Sleep timer", "Repeat", "Fast forward", "Add to favorites", "Shuffle", "Playback speed"), buttons());
+		assertTrue(cb.isPlaying());
+		press("Sleep timer");
+		assertEquals(15 * 60, cb.getPlaybackTimer(), 2);
+		press("Sleep timer");
+		assertEquals(30 * 60, cb.getPlaybackTimer(), 2);
+		assertEquals("Stops in 30 min", cb.getPlaybackState().getErrorMessage().toString());
+		run(5000);
+		assertNull(cb.getPlaybackState().getErrorMessage());
+		press("Sleep timer");
+		press("Sleep timer");
+		press("Sleep timer");
+		assertFalse(cb.hasPlaybackTimer());
+		press("Playback speed");
+		assertEquals(1.25f, cb.getPlaybackState().getPlaybackSpeed(), 0.001f);
+		press("Repeat");
+		assertTrue(buttons().toString(), buttons().contains("Disable repeat") || !buttons().contains("Repeat"));
+		assertTrue(get(cb.getEngine().getPosition()) > pos);
+		DiscoverPrefs.store().removePref(DiscoverPrefs.CAR_BUTTONS);
+	}
+
+	/** One tap adds the song to the playlist picked, once; the Library's list adds it to any of them. */
+	@Test
+	public void theSongPlayingGoesToAPlaylist() throws Exception {
+		DiscoverPrefs.store().removePref(DiscoverPrefs.CAR_BUTTONS);
+		root(AUTO, 0);
+		playlist(3);
+		Playlist evening = get(((me.aap.fermata.media.lib.MediaLib) lib).getPlaylists().addItem("Evening"));
+		Playlist third = get(((me.aap.fermata.media.lib.MediaLib) lib).getPlaylists().addItem("Third"));
+		DiscoverPrefs.store().applyStringPref(DiscoverPrefs.CAR_PLAYLIST, evening.getId());
+		cb.onPlayFromMediaId(load(find(load("car:home"), "Road trip").getMediaId()).get(2).getMediaId(), null);
+		awaitPlaying();
+		press("Add to playlist");
+		assertEquals("Added to \"Evening\"", cb.getPlaybackState().getErrorMessage().toString());
+		assertEquals(1, get(evening.getUnsortedChildren()).size());
+		press("Add to playlist");
+		assertEquals("Already in \"Evening\"", cb.getPlaybackState().getErrorMessage().toString());
+		assertEquals(1, get(evening.getUnsortedChildren()).size());
+		assertTrue(cb.isPlaying());
+		MediaItem add = find(load("car:library"), "Add this song to a playlist");
+		cb.onPlayFromMediaId(find(load(add.getMediaId()), "Third").getMediaId(), null);
+		run(500);
+		assertEquals(1, get(third.getUnsortedChildren()).size());
+		assertTrue(cb.isPlaying());
+		DiscoverPrefs.store().removePref(DiscoverPrefs.CAR_PLAYLIST);
+	}
+
+	/** A song that starts without its length gets it once the player knows it: with none the car has nothing to seek in. */
+	@Test
+	public void aLengthKnownLateIsTold() throws Exception {
+		root(AUTO, 0);
+		Playlist pl = playlist(2);
+		for (PlayableItem i : get(pl.getPlayableChildren(false))) get(i.setDuration(0));
+		cb.onPlayFromMediaId(load(find(load("car:home"), "Road trip").getMediaId()).get(1).getMediaId(), null);
+		awaitPlaying();
+		run(1500);
+		assertEquals(60_000, cb.getPublishedMetadata().getLong(android.support.v4.media.MediaMetadataCompat.METADATA_KEY_DURATION), 200);
+		assertEquals(60_000, get(cb.getEngine().getSource().getDuration()), 200);
+		assertTrue(cb.isPlaying());
 	}
 }

@@ -460,9 +460,9 @@ public class SettingsFragment extends MainActivityFragment
 				int colour = SettingsLook.colour(opts.title);
 				if (colour == 0) colour = EffectsUi.accent(ctx);
 				if (o instanceof PreferenceSet s) {
-					out.add(new SettingsNav.Entry(SettingsNav.categoryKey(s.getId()), title, sub, icon, colour, s.getId(), null));
+					out.add(new SettingsNav.Entry(SettingsNav.categoryKey(s.getId()), title, opts.title, sub, icon, colour, s.getId(), null));
 				} else if ((opts instanceof PreferenceView.ButtonOpts b) && (b.onClick != null)) {
-					out.add(new SettingsNav.Entry("btn:" + title, title, sub, icon, colour, 0, b.onClick));
+					out.add(new SettingsNav.Entry("btn:" + title, title, opts.title, sub, icon, colour, 0, b.onClick));
 				}
 			} catch (RuntimeException ex) {
 				Log.e(ex, "A settings entry could not be listed");
@@ -1383,6 +1383,11 @@ public class SettingsFragment extends MainActivityFragment
 			o.onClick = () -> a.showFragment(R.id.car_media_fragment);
 		});
 		car.addButton(o -> {
+			o.title = R.string.car_buttons;
+			o.subtitle = R.string.car_buttons_sub;
+			o.onClick = () -> a.showFragment(R.id.car_buttons_fragment);
+		});
+		car.addButton(o -> {
 			o.title = R.string.car_home;
 			o.subtitle = R.string.car_home_sub;
 			o.onClick = () -> a.showFragment(R.id.home_settings_fragment, HomeSettingsFragment.AA);
@@ -1518,7 +1523,7 @@ public class SettingsFragment extends MainActivityFragment
 	private static final java.util.Set<Integer> LEADS = java.util.Set.of(R.string.home, R.string.theme, R.string.glass_settings,
 			R.string.network_settings, R.string.layout_settings, R.string.key_car_mode, R.string.key_tester, R.string.captions,
 			R.string.lyrics, R.string.private_mode_prefs, R.string.tr_settings, R.string.diagnostics, R.string.discover,
-			R.string.car_media, R.string.car_home, R.string.car_layout, R.string.sleep_settings, R.string.power_settings_tab_saver,
+			R.string.car_media, R.string.car_buttons, R.string.car_home, R.string.car_layout, R.string.sleep_settings, R.string.power_settings_tab_saver,
 			R.string.power_settings_tab_usage, R.string.welcome_settings_title);
 
 	/** The entry titled {@code title} below {@code root}, the shallowest first. */

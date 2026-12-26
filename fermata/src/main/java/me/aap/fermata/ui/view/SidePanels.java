@@ -203,6 +203,7 @@ public final class SidePanels {
 		sb.setStep(5);
 		sb.setProgressTintList(ColorStateList.valueOf(p.accent));
 		sb.setThumbTintList(ColorStateList.valueOf(p.accent));
+		ExpressiveSlider.apply(sb);
 		sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
 			@Override
 			public void onProgressChanged(SeekBar s, int progress, boolean fromUser) {

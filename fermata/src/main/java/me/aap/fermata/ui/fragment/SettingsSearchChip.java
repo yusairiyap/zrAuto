@@ -25,7 +25,10 @@ final class SettingsSearchChip {
 					R.style.MusicPalette_Light : R.style.MusicPalette_Dark);
 			View chip = LayoutInflater.from(palette).inflate(R.layout.toolbar_chip, tb, false);
 			TextView t = chip.findViewById(R.id.toolbar_chip_text);
-			t.setText(R.string.settings_search_chip);
+			// On a narrow screen only the icon: the page's name needs the room.
+			if (ctx.getResources().getConfiguration().screenWidthDp >= 480) t.setText(R.string.settings_search_chip);
+			else t.setCompoundDrawablePadding(0);
+			t.setContentDescription(ctx.getString(R.string.settings_search_chip));
 			t.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.search, 0, 0, 0);
 			t.setOnClickListener(v -> me.aap.fermata.ui.activity.MainActivityDelegate.get(ctx)
 					.showFragment(R.id.search_settings_fragment));

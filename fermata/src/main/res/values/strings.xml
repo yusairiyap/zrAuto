@@ -154,6 +154,37 @@
     <string name="settings_group_library">Library and downloads</string>
     <string name="settings_group_library_sub">Spotify import, Share and storage</string>
     <string name="settings_group_backup">Backup and about</string>
+    <!-- One line under each category on the settings' main screen: what it is set to now -->
+    <plurals name="summary_widgets">
+        <item quantity="one">%d widget</item>
+        <item quantity="other">%d widgets</item>
+    </plurals>
+    <string name="summary_home_start">Opens first</string>
+    <string name="summary_tabs_bottom">Bottom tabs</string>
+    <string name="summary_tabs_left">Left tabs</string>
+    <string name="summary_tabs_right">Right tabs</string>
+    <string name="summary_bars_hide">Bars hide</string>
+    <string name="summary_car_mode">Car mode on</string>
+    <string name="summary_car_small">Small covers</string>
+    <string name="summary_gapless">Gapless</string>
+    <string name="summary_crossfade">Crossfade %d s</string>
+    <string name="summary_even">Even volume</string>
+    <string name="summary_tap_play">Tap plays</string>
+    <string name="summary_tap_menu">Tap opens menu</string>
+    <string name="summary_dimmed">Dimmed</string>
+    <string name="summary_landscape">Landscape</string>
+    <string name="summary_captions">Captions on</string>
+    <string name="summary_lyrics">Lyrics on</string>
+    <string name="summary_subtitles">Subtitles on</string>
+    <string name="summary_all_off">All off</string>
+    <string name="summary_voice">Voice on</string>
+    <string name="summary_voice_off">Voice off</string>
+    <string name="summary_offline">Offline</string>
+    <string name="summary_limit">%s limit</string>
+    <string name="summary_no_limit">No data limit</string>
+    <string name="summary_addons">%d on</string>
+    <string name="summary_backup">Auto backup on</string>
+    <string name="summary_backup_off">Auto backup off</string>
     <string name="settings_group_backup_sub">Backup, updates, welcome guide and logs</string>
     <string name="appearance_prefs">Appearance</string>
     <string name="appearance_prefs_sub">Theme, UI style and language</string>

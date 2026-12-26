@@ -106,6 +106,7 @@ public class SettingsSearchTest extends ScreenTest {
 		pages.put("FabSettingsFragment", R.id.fab_settings_fragment);
 		pages.put("InfoOverlayFragment", R.id.info_overlay_fragment);
 		pages.put("CarMediaFragment", R.id.car_media_fragment);
+		pages.put("CarButtonsFragment", R.id.car_buttons_fragment);
 		pages.put("DiscoverFragment", R.id.discover_fragment);
 		pages.put("NetworkSettingsFragment", R.id.network_settings_fragment);
 		pages.put("PrivacySettingsFragment", R.id.privacy_settings_fragment);

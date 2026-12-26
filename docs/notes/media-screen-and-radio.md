@@ -64,6 +64,20 @@ Built December 2026. The parts that only a car can show are listed at the end: n
   every 10 s, `ad=true` in the `PLAY` line).
 - "Show the queue when playing" also counts for Start radio / Play in a row's menu (`MediaItemMenuHandler#onPlay`), and the New, Radio and Recent widgets have it.
 
+## Now playing in the car: the buttons, the length (second round)
+
+- **The buttons beside play are the user's own** (`discover/CarButton`, page `CarButtonsFragment`: Settings > Android Auto > Now playing buttons): order and
+  on/off in one string, `DiscoverPrefs.CAR_BUTTONS`. `MediaSessionCallback#addButtons` makes them; the phone's media card gets the same ones. Android Auto
+  decides how many fit and puts the rest behind its own ⋮ panel, which the app cannot close, move or style.
+- **Add to playlist** (`discover/CarPlaylist`): one tap, to `CAR_PLAYLIST`, else the list last added to, else a new "From the car". Library > "Add this song to
+  a playlist" offers every list (`car:addto`). What happened is said by `carMessage`: an error *message* on a state that is not an error is shown as a
+  notice, cleared after 4 s. No toast is seen there.
+- **"0:00" and no seeking**: the length was read once as the song started, and stayed 0 if YouTube's page did not know it yet or showed an advert.
+  `learnLength` asks again (0.4 to 60 s) and publishes it. `YoutubeWebView#getDuration` says 0 for an advert's length.
+- **The heart saved "current"**: the session's item for YouTube is a stand-in (`youtube:current`), a Music queue entry another. Whatever is *kept* of
+  what plays goes through `MediaSessionCallback#favoritable` / `Discover#playing`, never `getCurrentItem()`. `YoutubeAddon#getItem` answers nothing for the
+  stand-ins' ids, so an entry saved by the old version is left out of its list. The heart also follows changes made in the app (`favoritesListener`).
+
 ## Tests
 
 - `tools/gw app-tests --tests "*CarBrowserTest"` asks as Android Auto does and plays what it taps; `DiscoverTest`, `YoutubeMusicTest`.

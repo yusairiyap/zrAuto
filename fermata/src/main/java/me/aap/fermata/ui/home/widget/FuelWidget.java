@@ -131,6 +131,8 @@ final class FuelWidget extends HomeWidgetView {
 		int avail = ((heightPx() > 0) ? heightPx() : px(getCellsH() * 90f)) - px(28) - (strip ? 0 : px(34));
 		boolean room = avail >= px(118);
 		boolean wide = getCellsW() >= 4;
+		// A narrow strip has the width for one figure: the trip.
+		last.setVisibility((strip && (widthPx() > 0) && (widthPx() < px(190))) ? GONE : VISIBLE);
 		figures.setOrientation(tall ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
 		for (LinearLayout b : new LinearLayout[]{trip, last}) {
 			LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) b.getLayoutParams();

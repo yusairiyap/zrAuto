@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Behind Previous and Next on the Music tab: a tonal container beside the play button's own shape. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="?attr/musicChipRipple">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="28dp" />
+            <solid android:color="?attr/musicChipFill" />
+        </shape>
+    </item>
+</ripple>

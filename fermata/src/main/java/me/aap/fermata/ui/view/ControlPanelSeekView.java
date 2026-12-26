@@ -39,6 +39,11 @@ public class ControlPanelSeekView extends AppCompatSeekBar {
 		if (artThumb == null) artThumb = getThumbTintList();
 		ArtAccent.addListener(artStep);
 		applyArt();
+		// The wave does not run here: the panel's glass would be drawn anew for every step of it, in every tab.
+		ExpressiveSlider.media(this, () -> {
+			var a = me.aap.fermata.ui.activity.MainActivityDelegate.getActivityDelegate(getContext()).peek();
+			return (a != null) && a.getMediaSessionCallback().isPlaying();
+		}, true);
 	}
 
 	@Override

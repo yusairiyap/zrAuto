@@ -311,6 +311,7 @@ public final class AmbienceCardView extends FrameLayout {
 		b.setProgressTintList(ColorStateList.valueOf(fx.tint));
 		b.setThumbTintList(ColorStateList.valueOf(fx.tint));
 		b.setProgressBackgroundTintList(ColorStateList.valueOf(0x40FFFFFF));
+		ExpressiveSlider.apply(b);
 		return b;
 	}
 

@@ -1182,8 +1182,7 @@ public class TransitionSettingsFragment extends ReorderListFragment implements T
 		head.setClickable(true);
 		head.setFocusable(true);
 		TextView t = text(title, 12.5f, accent, true);
-		t.setAllCaps(true);
-		t.setLetterSpacing(0.08f);
+		me.aap.fermata.ui.view.Expressive.heading(t);
 		head.addView(t, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
 		android.widget.ImageView chev = new android.widget.ImageView(palette);
 		chev.setImageResource(me.aap.utils.R.drawable.chevron_right);

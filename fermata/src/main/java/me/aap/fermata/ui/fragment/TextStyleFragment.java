@@ -374,8 +374,7 @@ public abstract class TextStyleFragment extends MainActivityFragment {
 
 	private void section(LinearLayout col, @StringRes int title) {
 		TextView t = text(getString(title), 13, accent, true);
-		t.setAllCaps(true);
-		t.setLetterSpacing(0.08f);
+		me.aap.fermata.ui.view.Expressive.heading(t);
 		t.setPadding(dp(4), dp(18), 0, dp(0));
 		col.addView(t);
 	}
@@ -457,10 +456,10 @@ public abstract class TextStyleFragment extends MainActivityFragment {
 	private SeekBar newSeekBar() {
 		Context ctx = requireContext();
 		TypedValue tv = new TypedValue();
-		if (ctx.getTheme().resolveAttribute(R.attr.appSeekBarStyle, tv, true) && (tv.resourceId != 0)) {
-			return new SeekBar(ctx, null, 0, tv.resourceId);
-		}
-		return new SeekBar(ctx);
+		SeekBar bar = (ctx.getTheme().resolveAttribute(R.attr.appSeekBarStyle, tv, true) && (tv.resourceId != 0)) ?
+				new SeekBar(ctx, null, 0, tv.resourceId) : new SeekBar(ctx);
+		me.aap.fermata.ui.view.ExpressiveSlider.apply(bar);
+		return bar;
 	}
 
 	/** Chips in a row that scrolls sideways, the chosen one filled with the accent; {@code first} offsets the index. */

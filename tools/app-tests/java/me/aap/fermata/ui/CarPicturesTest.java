@@ -22,14 +22,19 @@ public class CarPicturesTest extends Pictures {
 		}
 	}
 
-	@Test
-	@Config(qualifiers = "w1067dp-h600dp-land-night-xhdpi")
-	public void car() throws Exception {
+	/** The app's screen as Android Auto shows it, known to the system. */
+	static void addActivity() throws Exception {
 		String app = RuntimeEnvironment.getApplication().getPackageName();
 		ActivityInfo i = new ActivityInfo(RuntimeEnvironment.getApplication().getPackageManager().getActivityInfo(
 				new ComponentName(app, MainActivity.class.getName()), 0));
 		i.name = Car.class.getName();
 		shadowOf(RuntimeEnvironment.getApplication().getPackageManager()).addOrUpdateActivity(i);
+	}
+
+	@Test
+	@Config(qualifiers = "w1067dp-h600dp-land-night-xhdpi")
+	public void car() throws Exception {
+		addActivity();
 		start(Car.class, "media 4 2", "queue 2 3 \"remove\":false,\"handle\":false", "lyrics 2 2", "fuel 2 1", "aio 2 1", "data 2 1", "favorites 2 2", "playlists 2 2", "ambience 2 2", "power 2 2");
 		a.showFragment(R.id.home_fragment);
 		picture("car-home");

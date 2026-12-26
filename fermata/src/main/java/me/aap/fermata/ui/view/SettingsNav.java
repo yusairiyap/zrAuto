@@ -3,6 +3,7 @@ package me.aap.fermata.ui.view;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 
 import java.util.Collections;
 import java.util.List;
@@ -20,6 +21,9 @@ public final class SettingsNav {
 	public static final class Entry {
 		public final String key;
 		public final CharSequence title;
+		/** The title's resource, 0 for a made-up one. */
+		@StringRes
+		public final int titleId;
 		@Nullable
 		public final CharSequence subtitle;
 		@DrawableRes
@@ -31,10 +35,11 @@ public final class SettingsNav {
 		/** What its icon is drawn in. */
 		public final int colour;
 
-		public Entry(@NonNull String key, @NonNull CharSequence title, @Nullable CharSequence subtitle, int icon, int colour, int setId,
+		public Entry(@NonNull String key, @NonNull CharSequence title, @StringRes int titleId, @Nullable CharSequence subtitle, int icon, int colour, int setId,
 								 @Nullable Runnable action) {
 			this.key = key;
 			this.title = title;
+			this.titleId = titleId;
 			this.subtitle = subtitle;
 			this.icon = icon;
 			this.setId = setId;

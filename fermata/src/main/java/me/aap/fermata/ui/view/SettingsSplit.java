@@ -93,10 +93,19 @@ public final class SettingsSplit {
 		}
 	}
 
+	private static final Runnable refresh = SettingsSplit::selectionChanged;
+
+	/** A setting changed: the lines under the categories say what they are set to. */
+	public static void valuesChanged() {
+		if (live.isEmpty()) return;
+		me.aap.utils.app.App.get().getHandler().removeCallbacks(refresh);
+		me.aap.utils.app.App.get().getHandler().postDelayed(refresh, 150);
+	}
+
 	static void selectionChanged() {
 		for (WeakReference<SettingsSplit> w : live) {
 			SettingsSplit s = w.get();
-			if ((s != null) && (s.adapter != null)) s.adapter.notifyDataSetChanged();
+			if ((s != null) && s.shown && (s.adapter != null)) s.adapter.notifyDataSetChanged();
 		}
 	}
 
@@ -374,8 +383,7 @@ public final class SettingsSplit {
 			if (position >= es.size()) return;
 			SettingsNav.Entry e = es.get(position);
 			h.title.setText(e.title);
-			h.sub.setText(e.subtitle);
-			h.sub.setVisibility((e.subtitle == null) || (e.subtitle.length() == 0) || !SettingsLook.descriptions() ? View.GONE : View.VISIBLE);
+			SettingsSummary.show(h.sub, a, e);
 			if (e.icon != 0) {
 				h.icon.setVisibility(View.VISIBLE);
 				SettingsLook.badge(h.icon, e.icon, e.colour, false);

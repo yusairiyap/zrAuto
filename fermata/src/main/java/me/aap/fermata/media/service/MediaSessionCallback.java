@@ -174,6 +174,14 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	private static final String CUSTOM_ACTION_SHUFFLE_DISABLE =
 			"me.aap.fermata.action.shuffle.disable";
 	private static final String CUSTOM_ACTION_RADIO = "me.aap.fermata.action.radio";
+	private static final String CUSTOM_ACTION_PLAYLIST = "me.aap.fermata.action.playlist.add";
+	private static final String CUSTOM_ACTION_TIMER = "me.aap.fermata.action.timer";
+	private static final String CUSTOM_ACTION_SPEED = "me.aap.fermata.action.speed";
+	private static final int[] TIMER_STEPS = {15, 30, 45, 60};
+	private static final float[] SPEED_STEPS = {1f, 1.25f, 1.5f, 2f, 0.75f};
+	private static final long CAR_MESSAGE_MS = 4000;
+	/** When a length not known at the start of a song is asked for again: an advert before it can take a minute. */
+	private static final long[] LENGTH_AGAIN_MS = {400, 1000, 2000, 4000, 8000, 15000, 30000, 60000};
 	private static final String CUSTOM_ACTION_FAVORITES_ADD = "me.aap.fermata.action.favorites.add";
 	private static final String CUSTOM_ACTION_FAVORITES_REMOVE =
 			"me.aap.fermata.action.favorites.remove";
@@ -247,6 +255,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		customShuffleDisable =
 				new PlaybackStateCompat.CustomAction.Builder(CUSTOM_ACTION_SHUFFLE_DISABLE,
 						ctx.getString(R.string.shuffle_disable), R.drawable.car_shuffle_on).build();
+		me.aap.fermata.media.lib.ItemContainer.addContentListener(favoritesListener);
 		customFavoritesAdd = new PlaybackStateCompat.CustomAction.Builder(CUSTOM_ACTION_FAVORITES_ADD,
 				ctx.getString(R.string.favorites_add), R.drawable.favorite).build();
 		customFavoritesRemove =
@@ -549,6 +558,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		session.setActive(false);
 		lib.getContext().unregisterReceiver(onNoisy);
 		removeBroadcastListeners();
+		me.aap.fermata.media.lib.ItemContainer.removeContentListener(favoritesListener);
 		metadata = null;
 	}
 
@@ -1296,9 +1306,9 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		long timeShift = getTimeMillis(dur, time, timeUnit) * Math.max(1, multiply);
 
 		if (ff) {
-			dur -= 1000;
-			if (dur <= 0) return;
-			pos = Math.min(pos + timeShift, dur);
+			// A length not known yet is no reason not to go on (and it left the session "fast forwarding" for good).
+			pos += timeShift;
+			if (dur > 0) pos = Math.min(pos, Math.max(0, dur - 1000));
 		} else {
 			pos -= timeShift;
 			if (pos < 0) pos = 0;
@@ -1319,9 +1329,129 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			case CUSTOM_ACTION_SHUFFLE_DISABLE -> shuffleEnableDisable(false);
 			case CUSTOM_ACTION_FAVORITES_ADD -> favoriteAddRemove(true);
 			case CUSTOM_ACTION_FAVORITES_REMOVE -> favoriteAddRemove(false);
+			case CUSTOM_ACTION_PLAYLIST -> me.aap.fermata.discover.CarPlaylist.addPlaying(this, null);
+			case CUSTOM_ACTION_TIMER -> nextTimer();
+			case CUSTOM_ACTION_SPEED -> nextSpeed();
 			case CUSTOM_ACTION_RADIO -> {
 				PlayableItem i = me.aap.fermata.discover.Discover.playing(this);
 				if (i != null) me.aap.fermata.discover.RadioPlayer.get().start(this, i);
+			}
+		}
+	}
+
+	/** The sleep timer, a step longer with each press, then off. */
+	private void nextTimer() {
+		int left = getPlaybackTimer();
+		int min = 0;
+		// Pressed again right after it was set: the next step, not the one it is about to reach.
+		for (int m : TIMER_STEPS) {
+			if (m * 60 > left + 30) {
+				min = m;
+				break;
+			}
+		}
+		setPlaybackTimer(min * 60);
+		Context ctx = lib.getContext();
+		carMessage((min == 0) ? ctx.getString(R.string.car_timer_off) : ctx.getString(R.string.car_timer_set, min), false);
+	}
+
+	/** The next speed, for the song that plays. */
+	private void nextSpeed() {
+		MediaEngine eng = getEngine();
+		if (eng == null) return;
+		float now = getPlaybackState().getPlaybackSpeed();
+		int at = 0;
+		for (int i = 0; i < SPEED_STEPS.length; i++) if (Math.abs(SPEED_STEPS[i] - now) < 0.01f) at = i;
+		float speed = SPEED_STEPS[(at + 1) % SPEED_STEPS.length];
+		eng.setSpeed(speed);
+		PlaybackStateCompat st = getPlaybackState();
+		setPlaybackState(new PlaybackStateCompat.Builder(st).setState(st.getState(), getEstimatedPosition(), speed).build());
+		carMessage(lib.getContext().getString(R.string.car_speed_set, String.valueOf(speed).replace(".0", "")), false);
+	}
+
+	/** The buttons of Android Auto's screen were changed in the settings, or what one shows did. */
+	void refreshButtons() {
+		PlaybackStateCompat st = getPlaybackState();
+		PlayableItem i = getCurrentItem();
+		if ((i == null) || st.getCustomActions().isEmpty() && (st.getState() != STATE_PLAYING) && (st.getState() != STATE_PAUSED)) return;
+		setPlaybackState(withButtons(st, i, st.getErrorMessage()));
+	}
+
+	/** {@code st} with the buttons as they should be now; the rest, the time it was taken at too, stays. */
+	private PlaybackStateCompat withButtons(PlaybackStateCompat st, PlayableItem i, @Nullable CharSequence msg) {
+		PlaybackStateCompat.Builder b = new PlaybackStateCompat.Builder().setActions(st.getActions())
+				.setState(st.getState(), st.getPosition(), st.getPlaybackSpeed(), st.getLastPositionUpdateTime())
+				.setBufferedPosition(st.getBufferedPosition()).setActiveQueueItemId(st.getActiveQueueItemId()).setExtras(st.getExtras());
+		if (msg != null) b.setErrorMessage(PlaybackStateCompat.ERROR_CODE_APP_ERROR, msg);
+		addButtons(b, i);
+		return b.build();
+	}
+
+	private boolean buttonDone;
+	private final Runnable clearCarMessage = () -> {
+		buttonDone = false;
+		PlaybackStateCompat st = getPlaybackState();
+		PlayableItem i = getCurrentItem();
+		if ((i == null) || (st.getState() == STATE_ERROR) || st.getCustomActions().isEmpty()) return;
+		setPlaybackState(withButtons(st, i, null));
+	};
+
+	/**
+	 * Says something on Android Auto's own screen for a moment: a message with a state that is not an error is shown as a notice.
+	 * With {@code added} the Add to playlist button is a tick meanwhile.
+	 */
+	public void carMessage(String msg, boolean added) {
+		PlaybackStateCompat st = getPlaybackState();
+		PlayableItem i = getCurrentItem();
+		handler.removeCallbacks(clearCarMessage);
+		if ((i == null) || ((st.getState() != STATE_PLAYING) && (st.getState() != STATE_PAUSED))) return;
+		buttonDone = added;
+		boolean car = (service.carBrowser != null) && service.carBrowser.isInUse();
+		setPlaybackState(withButtons(st, i, car ? msg : null));
+		handler.postDelayed(clearCarMessage, CAR_MESSAGE_MS);
+	}
+
+	/**
+	 * What Favorites keeps of what plays: the song itself. The session's own item can be a stand-in that exists only while it plays
+	 * (YouTube's "current", a Music queue entry), and was once saved as a favorite with no song behind it.
+	 */
+	@Nullable
+	private PlayableItem favoritable() {
+		PlayableItem i = me.aap.fermata.discover.Discover.playing(this);
+		return (i instanceof me.aap.fermata.addon.music.MusicTrackItem t) ? t.getFavoritableItem() : i;
+	}
+
+	/** Whether what plays is a favorite. */
+	boolean isPlayingFavorite() {
+		PlayableItem i = favoritable();
+		return (i != null) && i.isFavoriteItem();
+	}
+
+	private boolean favoriteShown;
+	/** The heart follows what is added or removed in the app too. */
+	private final Runnable favoritesListener = () -> me.aap.utils.app.App.get().run(() -> {
+		if ((getCurrentItem() != null) && (isPlayingFavorite() != favoriteShown)) refreshButtons();
+	});
+
+	private void addButtons(PlaybackStateCompat.Builder b, PlayableItem i) {
+		favoriteShown = isPlayingFavorite();
+		BrowsableItemPrefs p = i.getParent().getPrefs();
+		Context ctx = lib.getContext();
+		for (me.aap.fermata.discover.CarButton c : me.aap.fermata.discover.CarButton.shown()) {
+			switch (c) {
+				case REWIND -> b.addCustomAction(customRewind);
+				case FORWARD -> b.addCustomAction(customFastForward);
+				case REPEAT -> b.addCustomAction(p.getRepeatPref() ? customRepeatDisable : customRepeatEnable);
+				case SHUFFLE -> b.addCustomAction(p.getShufflePref() ? customShuffleDisable : customShuffleEnable);
+				case FAVORITE -> b.addCustomAction(favoriteShown ? customFavoritesRemove : customFavoritesAdd);
+				case PLAYLIST -> b.addCustomAction(CUSTOM_ACTION_PLAYLIST, ctx.getString(R.string.playlist_add),
+						buttonDone ? me.aap.utils.R.drawable.check : R.drawable.playlist_add);
+				case RADIO -> {
+					if (offersRadio(i)) b.addCustomAction(customRadio);
+				}
+				case TIMER -> b.addCustomAction(CUSTOM_ACTION_TIMER, ctx.getString(R.string.car_button_timer),
+						hasPlaybackTimer() ? R.drawable.sleep : R.drawable.timer);
+				case SPEED -> b.addCustomAction(CUSTOM_ACTION_SPEED, ctx.getString(R.string.car_button_speed), R.drawable.speed);
 			}
 		}
 	}
@@ -1362,17 +1492,19 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 
 	public void favoriteAddRemove(boolean add) {
 		PlayableItem i = getCurrentItem();
-		if (i == null) return;
+		PlayableItem song = favoritable();
+		if ((i == null) || (song == null)) return;
 
 		Favorites favorites = lib.getFavorites();
+		DiagnosticLog.log(LogCat.HOST, add ? "favorite added" : "favorite removed", "id=" + song.getOrigId(), "session=" + i.getId());
 		PlaybackStateCompat state = getPlaybackState();
 		List<PlaybackStateCompat.CustomAction> actions = state.getCustomActions();
 
 		if (add) CollectionUtils.replace(actions, customFavoritesAdd, customFavoritesRemove);
 		else CollectionUtils.replace(actions, customFavoritesRemove, customFavoritesAdd);
 
-		if (add) favorites.addItem(i);
-		else favorites.removeItem(i);
+		if (add) favorites.addItem(song);
+		else favorites.removeItem(song);
 
 		if (i.getParent() == favorites) {
 			favorites.getQueue().main().onSuccess(q -> {
@@ -1538,6 +1670,37 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			PlayableItem i = engine.getSource();
 			if ((engine == getEngine()) && (i != null) && i.isExternal()) setLastPlayed(i, h.value1);
 		});
+		learnLength(engine, engine.getSource(), 0);
+	}
+
+	/**
+	 * The length a song started without. It is read once, when the song starts, and a YouTube page (or a stream just opened) may not
+	 * know it by then: the car showed "0:20 / 0:00" for the whole song and had nothing to seek in. Asked for again until it is known.
+	 */
+	private void learnLength(MediaEngine engine, @Nullable PlayableItem i, int attempt) {
+		if ((i == null) || (i instanceof StreamItem) || (attempt >= LENGTH_AGAIN_MS.length)) return;
+		handler.postDelayed(() -> {
+			if ((engine != getEngine()) || (engine.getSource() != i)) return;
+			MediaMetadataCompat m = metadata;
+			boolean out = (m != null) && (metadataItem == getCurrentItem());
+			if (out && (m.getLong(METADATA_KEY_DURATION) > 0)) return;
+			engine.getDuration().main().onCompletion((d, err) -> {
+				if ((engine != getEngine()) || (engine.getSource() != i)) return;
+				MediaMetadataCompat now = metadata;
+				PlayableItem cur = getCurrentItem();
+				if ((d == null) || (d <= 0) || (now == null) || (metadataItem != cur)) {
+					learnLength(engine, i, attempt + 1);
+					return;
+				}
+				if (now.getLong(METADATA_KEY_DURATION) > 0) return;
+				DiagnosticLog.log(LogCat.META, "length known late", "sec=" + (d / 1000), "attempt=" + attempt, "item=" + i);
+				publishMetadata(new MediaMetadataCompat.Builder(now).putLong(METADATA_KEY_DURATION, d).build(), cur);
+				// The item's own too: the app's seek bar asks it, and is told by the state going out again.
+				i.setDuration(d).main().onSuccess(v -> {
+					if ((engine == getEngine()) && (engine.getSource() == i)) refreshButtons();
+				});
+			});
+		}, LENGTH_AGAIN_MS[attempt]);
 	}
 
 	@Override
@@ -2403,16 +2566,9 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 
 	private PlaybackStateCompat createPlayingState(PlayableItem i, int state, long qid,
 																								 long position, float speed) {
-		BrowsableItemPrefs p = i.getParent().getPrefs();
-		boolean repeat = p.getRepeatPref();
-		boolean shuffle = p.getShufflePref();
 		PlaybackStateCompat.Builder b = new PlaybackStateCompat.Builder().setActions(SUPPORTED_ACTIONS)
-				.setState(state, position, speed).setActiveQueueItemId(qid).addCustomAction(customRewind)
-				.addCustomAction(customFastForward)
-				.addCustomAction(repeat ? customRepeatDisable : customRepeatEnable)
-				.addCustomAction(shuffle ? customShuffleDisable : customShuffleEnable)
-				.addCustomAction(i.isFavoriteItem() ? customFavoritesRemove : customFavoritesAdd);
-		if (offersRadio(i)) b.addCustomAction(customRadio);
+				.setState(state, position, speed).setActiveQueueItemId(qid);
+		addButtons(b, i);
 		return b.build();
 	}
 

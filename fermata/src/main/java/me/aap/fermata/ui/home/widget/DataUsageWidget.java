@@ -372,7 +372,11 @@ final class DataUsageWidget extends HomeWidgetView {
 		boolean car = optBool("session", true) && DataSessionLimit.isEnabled();
 		stripText.setVisibility(car ? VISIBLE : GONE);
 		stripBar.setVisibility(car ? VISIBLE : GONE);
-		stripLegend.setVisibility(car ? GONE : VISIBLE);
+		// What is left beside the total: the four kinds with their names, only their figures, or nothing.
+		float room = widthPx() - px(28 + 16) - used.getPaint().measureText(used.getText().toString());
+		boolean names = (widthPx() <= 0) || (room >= px(260));
+		boolean some = names || (room >= px(124));
+		stripLegend.setVisibility((car || !some) ? GONE : VISIBLE);
 		if (car) {
 			DataSessionLimit l = DataSessionLimit.get();
 			if (l.isActive()) {
@@ -388,7 +392,7 @@ final class DataUsageWidget extends HomeWidgetView {
 			return;
 		}
 		for (int i = 0; i < stripValues.length; i++) {
-			stripValues[i].setText(ctx.getString(NAMES[i]) + " " +
+			stripValues[i].setText((names ? (ctx.getString(NAMES[i]) + " ") : "") +
 					Formatter.formatShortFileSize(ctx, (i < usage.length) ? usage[i] : 0));
 		}
 	}

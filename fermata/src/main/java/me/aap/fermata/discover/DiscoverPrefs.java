@@ -24,6 +24,11 @@ public interface DiscoverPrefs {
 	/** The media screen as it was before: the library's own folders. */
 	Pref<BooleanSupplier> CAR_CLASSIC = Pref.b("CAR_MEDIA_CLASSIC", false);
 
+	/** The buttons of the screen of what plays that Android Auto draws, see {@link CarButton}. */
+	Pref<Supplier<String>> CAR_BUTTONS = Pref.s("CAR_MEDIA_BUTTONS", (String) null);
+	/** The id of the playlist its Add to playlist button adds to; none: the one last added to. */
+	Pref<Supplier<String>> CAR_PLAYLIST = Pref.s("CAR_MEDIA_PLAYLIST", (String) null);
+
 	static PreferenceStore store() {
 		return MainActivityPrefs.get();
 	}

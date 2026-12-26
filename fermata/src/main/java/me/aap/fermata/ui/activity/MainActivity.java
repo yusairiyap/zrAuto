@@ -173,9 +173,15 @@ public class MainActivity extends SplitCompatActivityBase
 	 * it, so THEME_LIGHT/THEME_DARK/etc. (which don't depend on system dark mode) aren't disturbed
 	 * by unrelated config changes (keyboard, locale, ...) that this same configChanges entry covers.
 	 */
+	private int heightDp;
+
 	@Override
 	public void onConfigurationChanged(@NonNull Configuration newConfig) {
 		super.onConfigurationChanged(newConfig);
+		if (newConfig.screenHeightDp != heightDp) {
+			heightDp = newConfig.screenHeightDp;
+			getActivityDelegate().onSuccess(MainActivityDelegate::fitBars);
+		}
 		int mode = newConfig.uiMode & Configuration.UI_MODE_NIGHT_MASK;
 		if (mode == nightMode) return;
 		nightMode = mode;

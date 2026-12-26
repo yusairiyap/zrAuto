@@ -33,6 +33,8 @@ public class YoutubeAndOfflineTest extends QueueTest {
 	private final class Page implements MediaEngine {
 		final List<PlayableItem> asked = new ArrayList<>();
 		PlayableItem item;
+		/** The video behind a stand-in {@link #item}, as the real engine tells it. */
+		PlayableItem real;
 		boolean sounds;
 		int yields;
 
@@ -81,6 +83,11 @@ public class YoutubeAndOfflineTest extends QueueTest {
 		@Override
 		public PlayableItem getQueueItem() {
 			return item;
+		}
+
+		@Override
+		public PlayableItem getFavoritableItem() {
+			return (real != null) ? real : item;
 		}
 
 		@Override
@@ -162,6 +169,45 @@ public class YoutubeAndOfflineTest extends QueueTest {
 		long gap = r.longestSilence(end, 0.02f);
 		System.out.println("SILENCE streamed to downloaded: " + gap + " ms");
 		assertTrue("silence of " + gap, gap < 700);
+	}
+
+	private String heart() {
+		for (var b : r.cb.getPlaybackState().getCustomActions()) {
+			if (b.getAction().contains("favorites")) return b.getAction().substring(b.getAction().lastIndexOf('.') + 1);
+		}
+		return null;
+	}
+
+	/** The car's heart keeps the video, not the page's stand-in for it ("youtube:current", which was in Favorites with no song). */
+	@Test
+	public void theHeartKeepsTheVideo() {
+		var fav = r.cb.getMediaLib().getFavorites();
+		PlayableItem real = song(0);
+		page.real = real;
+		page.plays(new YoutubeVideoItem("current", r.queue));
+		r.run(500);
+		assertEquals("add", heart());
+		r.cb.onCustomAction("me.aap.fermata.action.favorites.add", null);
+		r.run(500);
+		assertEquals("remove", heart());
+		assertTrue(real.isFavoriteItem());
+		var l = fav.getUnsortedChildren().peek();
+		assertEquals(1, l.size());
+		assertEquals("favorite:" + real.getOrigId(), l.get(0).getId());
+		// Removed in the app: the car's heart follows.
+		fav.removeItem(real);
+		r.run(500);
+		assertEquals("add", heart());
+		assertEquals(0, fav.getUnsortedChildren().peek().size());
+	}
+
+	/** One saved by the version that did is left out. */
+	@Test
+	public void aStandInIsNoFavorite() {
+		var yt = new me.aap.fermata.addon.web.yt.YoutubeAddon();
+		var lib = (me.aap.fermata.media.lib.DefaultMediaLib) r.cb.getMediaLib();
+		org.junit.Assert.assertNull(yt.getItem(lib, "youtube", "youtube:current").peek());
+		assertEquals("youtube:dQw4w9WgXcQ", yt.getItem(lib, "youtube", "youtube:dQw4w9WgXcQ").peek().getId());
 	}
 
 	@Test

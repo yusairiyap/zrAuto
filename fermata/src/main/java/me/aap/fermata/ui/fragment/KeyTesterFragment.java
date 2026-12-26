@@ -492,8 +492,7 @@ public class KeyTesterFragment extends MainActivityFragment implements KeyTester
 		section.setOrientation(LinearLayout.VERTICAL);
 		section.setPadding(0, dp(20), 0, 0);
 		TextView t = text(title, 13, accent, true);
-		t.setAllCaps(true);
-		t.setLetterSpacing(0.08f);
+		me.aap.fermata.ui.view.Expressive.heading(t);
 		t.setPadding(dp(4), 0, 0, dp(8));
 		section.addView(t);
 		content.addView(section);

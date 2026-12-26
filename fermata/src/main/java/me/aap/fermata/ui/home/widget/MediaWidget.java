@@ -56,6 +56,7 @@ import me.aap.fermata.media.pref.BrowsableItemPrefs;
 import me.aap.fermata.media.service.FermataServiceUiBinder;
 import me.aap.fermata.media.service.MediaSessionCallback;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
+import me.aap.fermata.ui.view.ExpressiveSlider;
 import me.aap.fermata.ui.view.TopToast;
 import me.aap.fermata.ui.home.HomeArt;
 import me.aap.fermata.ui.home.HomeBlur;
@@ -105,6 +106,7 @@ final class MediaWidget extends HomeWidgetView {
 	private ImageView play;
 	private ProgressBar playLoading;
 	private FrameLayout playBox;
+	private me.aap.fermata.ui.view.Expressive.PlayShape playShape;
 	private ImageView shuffle;
 	private ImageView repeat;
 	/** The size in dp of the shuffle and repeat buttons, wherever they sit. */
@@ -267,7 +269,7 @@ final class MediaWidget extends HomeWidgetView {
 		prev = iconButton(R.drawable.prev, 44, ROLE_ICON, R.string.action_prev, this::onPrev);
 		next = iconButton(R.drawable.next, 44, ROLE_ICON, R.string.action_next, this::onNext);
 		playBox = new FrameLayout(ctx);
-		playBox.setBackground(HomeUi.pressable(0x33000000, host.palette().playFill | 0xFF000000, px(28)));
+		playShape = new me.aap.fermata.ui.view.Expressive.PlayShape(playBox, host.palette().playFill | 0xFF000000, 0x33000000, px(52));
 		play = new ImageView(ctx);
 		play.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
 		int pp = px(13);
@@ -455,6 +457,12 @@ final class MediaWidget extends HomeWidgetView {
 		int wideBottom = px(12) + (showSeek ? px(26) + ((extrasAt == 2) ? px(ex) : px(18)) : 0);
 		if (mode == LARGE_WIDE) {
 			int room = h - wideTop - wideBottom;
+			if ((extrasAt == 2) && (room < px(pl))) {
+				// Too short for a row of its own under the seek bar: shuffle and repeat give their place to larger controls.
+				extrasAt = 0;
+				wideBottom = px(12) + px(26) + px(18) + px(5);
+				room = h - wideTop - wideBottom;
+			}
 			if ((room > 0) && (px(pl) > room)) {
 				float f = Math.max(0.7f, room / (float) px(pl));
 				ex = Math.round(ex * f);
@@ -553,7 +561,9 @@ final class MediaWidget extends HomeWidgetView {
 			lp.width = px(pl);
 			lp.height = px(pl);
 			playBox.setLayoutParams(lp);
-			playBox.setBackground(HomeUi.pressable(0x33000000, host.palette().playFill | 0xFF000000, px(pl) / 2f));
+			playShape.setSize(px(pl));
+			int pp = px(pl * 0.25f);
+			play.setPadding(pp, pp, pp, pp);
 		}
 	}
 
@@ -864,6 +874,7 @@ final class MediaWidget extends HomeWidgetView {
 		}
 		playing = nowPlaying;
 		play.setImageResource((s == PlaybackStateCompat.STATE_PLAYING) ? R.drawable.pause : R.drawable.play);
+		playShape.setPlaying(s == PlaybackStateCompat.STATE_PLAYING, host.animate());
 		// Also while playing but stalled for data, and right after a skip until the next song has started.
 		// A start from nothing is over once the session plays.
 		if (startedIdle && (s == PlaybackStateCompat.STATE_PLAYING)) {
@@ -1366,12 +1377,25 @@ final class MediaWidget extends HomeWidgetView {
 			float cy = h / 2f;
 			float t = px(4);
 			int fg = color(ROLE_PRIMARY);
+			// As every player's slider here (ExpressiveSlider): a bar for a handle, a gap around it, a wave while it plays.
+			float x = in + w * fraction;
+			float hw = touching ? px(1.5f) : px(2f);
+			float gap = hw + px(4);
 			p.setColor(HomeUi.alpha(fg, 0.27f));
-			c.drawRoundRect(in, cy - t / 2, in + w, cy + t / 2, t / 2, t / 2, p);
+			if (x + gap < in + w) c.drawRoundRect(x + gap, cy - t / 2, in + w, cy + t / 2, t / 2, t / 2, p);
 			p.setColor(fg);
-			c.drawRoundRect(in, cy - t / 2, in + w * fraction, cy + t / 2, t / 2, t / 2, p);
-			c.drawCircle(in + w * fraction, cy, touching ? px(8) : px(5.5f), p);
+			boolean waves = playing && !touching;
+			boolean moves = waves && host.animate() && !act().isCarActivity();
+			long now = SystemClock.uptimeMillis();
+			if (x - gap > in) {
+				ExpressiveSlider.wave(c, path, p, in, x - gap, cy, t, px(1), waves ? 1f : 0f, moves ? ExpressiveSlider.phase(now) : 0f);
+			}
+			float hh = Math.min(h / 2f, px(9));
+			c.drawRoundRect(x - hw, cy - hh, x + hw, cy + hh, hw, hw, p);
+			if (moves) postInvalidateDelayed(ExpressiveSlider.frameMs());
 		}
+
+		private final android.graphics.Path path = new android.graphics.Path();
 
 		@Override
 		public boolean onTouchEvent(MotionEvent e) {

@@ -432,6 +432,10 @@ public class MusicPlayerFragment extends MainActivityFragment implements
 
 		playPause.setOnClickListener(v -> onPlayPause());
 		addPressEffect(playPause);
+		addPressEffect(view.findViewById(R.id.music_prev));
+		addPressEffect(view.findViewById(R.id.music_next));
+		playShape = new me.aap.fermata.ui.view.Expressive.PlayShape(playPause, me.aap.fermata.ui.home.HomeUi.attr(playPause.getContext(), R.attr.musicPlayFill), 0x40000000, playPause.getLayoutParams().height);
+		me.aap.fermata.ui.view.ExpressiveSlider.media(seek, () -> showsPlaying, false);
 		enableArtSwipe(view.findViewById(R.id.music_art_card));
 		enableQueueDrag(view.findViewById(R.id.music_queue_grip));
 		enableQueueDrag(view.findViewById(R.id.music_queue_header));
@@ -1342,10 +1346,18 @@ public class MusicPlayerFragment extends MainActivityFragment implements
 		return (src != null) && src.isVideo();
 	}
 
+	private me.aap.fermata.ui.view.Expressive.PlayShape playShape;
+	private boolean showsPlaying;
+
 	private void updatePlayState(@Nullable PlaybackStateCompat state) {
 		int st = (state == null) ? PlaybackStateCompat.STATE_NONE : state.getState();
 		boolean playing = (st == PlaybackStateCompat.STATE_PLAYING);
 		playPause.setImageResource(playing ? R.drawable.music_pause : R.drawable.play);
+		playShape.setPlaying(playing, true);
+		if (showsPlaying != playing) {
+			showsPlaying = playing;
+			seek.invalidate();
+		}
 		// Also while playing but stalled for data (the session stays "playing" through that).
 		boolean busy = isBusy(st) || (playing && BufferingIndicator.isBuffering());
 		loading.setLoading(busy);

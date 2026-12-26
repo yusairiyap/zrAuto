@@ -706,8 +706,14 @@ public interface MainActivityPrefs
 	}
 
 	default float getToolBarSizePref(MainActivityDelegate a) {
-		if (AUTO && a.isCarActivity()) return getFloatPref(TOOL_BAR_SIZE_AA) * TOOL_BAR_SIZE_BASE_AUTO;
-		return getFloatPref(TOOL_BAR_SIZE) * TOOL_BAR_SIZE_BASE_MOBILE;
+		if (AUTO && a.isCarActivity()) return getFloatPref(TOOL_BAR_SIZE_AA) * TOOL_BAR_SIZE_BASE_AUTO * shortScreen(a);
+		return getFloatPref(TOOL_BAR_SIZE) * TOOL_BAR_SIZE_BASE_MOBILE * shortScreen(a);
+	}
+
+	/** On a short screen (most cars', a phone held sideways) the bars are a little smaller, or little is left between them. */
+	private static float shortScreen(MainActivityDelegate a) {
+		int h = a.getContext().getResources().getConfiguration().screenHeightDp;
+		return (h <= 0) ? 1f : Math.max(0.8f, Math.min(1f, h / 560f));
 	}
 
 	static boolean hasControlPanelSizePref(MainActivityDelegate a, List<Pref<?>> prefs) {
@@ -717,8 +723,8 @@ public interface MainActivityPrefs
 
 	default float getControlPanelSizePref(MainActivityDelegate a) {
 		if (AUTO && a.isCarActivity())
-			return getFloatPref(CONTROL_PANEL_SIZE_AA) * CONTROL_PANEL_SIZE_BASE_AUTO;
-		return getFloatPref(CONTROL_PANEL_SIZE) * CONTROL_PANEL_SIZE_BASE_MOBILE;
+			return getFloatPref(CONTROL_PANEL_SIZE_AA) * CONTROL_PANEL_SIZE_BASE_AUTO * shortScreen(a);
+		return getFloatPref(CONTROL_PANEL_SIZE) * CONTROL_PANEL_SIZE_BASE_MOBILE * shortScreen(a);
 	}
 
 	static boolean hasTextIconSizePref(MainActivityDelegate a, List<Pref<?>> prefs) {

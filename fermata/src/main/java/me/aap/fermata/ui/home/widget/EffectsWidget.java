@@ -314,6 +314,7 @@ final class EffectsWidget extends HomeWidgetView {
 		SeekBar sb = new SeekBar(ctx);
 		sb.setMax(1000);
 		sb.setPadding(px(10), 0, px(10), 0);
+		me.aap.fermata.ui.view.ExpressiveSlider.apply(sb);
 		sb.setOnTouchListener((v, e) -> {
 			if (e.getActionMasked() == MotionEvent.ACTION_DOWN) v.getParent().requestDisallowInterceptTouchEvent(true);
 			return false;

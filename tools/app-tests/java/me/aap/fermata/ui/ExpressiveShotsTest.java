@@ -22,12 +22,47 @@ public class ExpressiveShotsTest extends Pictures {
 		tour("glass", Glass.FROSTED);
 	}
 
+	@Test
+	@Config(qualifiers = "w360dp-h640dp-night-xhdpi")
+	public void small() throws Exception {
+		tour("small", Glass.FROSTED);
+	}
+
+	@Test
+	@Config(qualifiers = "w800dp-h1280dp-night-hdpi")
+	public void tablet() throws Exception {
+		tour("tablet", Glass.FROSTED);
+	}
+
+	@Test
+	@Config(qualifiers = "w1280dp-h800dp-land-night-hdpi")
+	public void wide() throws Exception {
+		tour("wide", Glass.FROSTED);
+	}
+
+	/** A usual car screen: 1146x720 at 240 dpi. */
+	@Test
+	@Config(qualifiers = "w764dp-h480dp-land-night-hdpi")
+	public void car() throws Exception {
+		CarPicturesTest.addActivity();
+		tour("car", Glass.FROSTED, CarPicturesTest.Car.class);
+	}
+
 	private void tour(String name, int style) throws Exception {
+		tour(name, style, MainActivity.class);
+	}
+
+	private void tour(String name, int style, Class<? extends MainActivity> type) throws Exception {
 		Glass.applyStyle(MainActivityPrefs.get(), style);
-		start(MainActivity.class, "media 4 2", "favorites 2 2", "playlists 2 2 \"openlast\":false", "data 2 2", "power 2 2");
+		start(type, "media 4 2", "favorites 2 2", "playlists 2 2 \"openlast\":false", "data 2 2", "power 2 2", "data 2 1", "power 2 1", "radio 4 2", "fuel 2 1",
+				"aio 2 1", "ambience 2 2", "lyrics 2 2");
+		// Somewhere in the song: what was played is seen.
+		a.getMediaSessionCallback().onSeekTo(90_000);
+		run(2500);
 		shot(name + "-music");
-		for (int id : new int[]{R.id.home_fragment, R.id.favorites_fragment, R.id.playlists_fragment, R.id.audio_effects_fragment, R.id.settings_fragment,
-				R.id.network_settings_fragment}) {
+		for (int id : new int[]{R.id.home_fragment, R.id.favorites_fragment, R.id.playlists_fragment, R.id.settings_fragment,
+				R.id.network_settings_fragment, R.id.car_media_fragment, R.id.car_buttons_fragment, R.id.data_usage_addon, R.id.power_usage_addon, R.id.downloads_addon,
+				R.id.ambience_addon, R.id.audio_effects_fragment}) {
 			a.showFragment(id);
 			shot(name + "-" + a.getContext().getResources().getResourceEntryName(id));
 		}

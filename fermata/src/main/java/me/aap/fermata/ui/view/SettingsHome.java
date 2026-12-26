@@ -122,15 +122,14 @@ public final class SettingsHome extends RecyclerView {
 			if ((h.icon == null) || (position < 1) || (position > es.size())) return;
 			SettingsNav.Entry e = es.get(position - 1);
 			h.title.setText(e.title);
-			boolean words = SettingsLook.descriptions() && (e.subtitle != null) && (e.subtitle.length() > 0);
-			h.sub.setText(e.subtitle);
-			h.sub.setVisibility(words ? VISIBLE : GONE);
+			SettingsSummary.show(h.sub, a, e);
 			SettingsLook.badge(h.icon, e.icon, e.colour, true);
 			// The same picture again, large and faint, running off the corner.
 			h.shade.setImageResource(e.icon);
 			h.shade.setImageTintList(ColorStateList.valueOf(e.colour));
 			GradientDrawable fill = colors.tile(20, false);
 			h.itemView.setBackground(colors.pressable(fill));
+			Expressive.press(h.itemView);
 			h.itemView.setOnClickListener(v -> SettingsSplit.click(a, e));
 		}
 	}
@@ -175,9 +174,11 @@ public final class SettingsHome extends RecyclerView {
 		tp.topMargin = colors.dp(12);
 		col.addView(title, tp);
 		TextView sub = words(12.5f, colors.textSecondary, false);
-		sub.setMaxLines(3);
+		sub.setMaxLines(2);
 		sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
-		col.addView(sub);
+		LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
+		bp.topMargin = colors.dp(2);
+		col.addView(sub, bp);
 		box.addView(col, new android.widget.FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
 		GridLayoutManager.LayoutParams lp = new GridLayoutManager.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
 		int m = colors.dp(5);

@@ -136,6 +136,7 @@ final class YoutubeEqualizerView extends android.widget.ScrollView implements Pr
 		});
 
 		SwitchCompat eqSwitch = findViewById(me.aap.fermata.R.id.equalizer_switch);
+		style(eqSwitch);
 		eqSwitch.setChecked(addon.eqEnabled());
 		eqSwitch.setOnCheckedChangeListener((b, checked) -> {
 			addon.setEqEnabled(checked);
@@ -282,6 +283,7 @@ final class YoutubeEqualizerView extends android.widget.ScrollView implements Pr
 		parent.addView(ch);
 
 		SwitchCompat sw = ch.findViewById(me.aap.fermata.R.id.eq_channel_switch);
+		style(sw);
 		TextView value = ch.findViewById(me.aap.fermata.R.id.eq_channel_value);
 		TextView label = ch.findViewById(me.aap.fermata.R.id.eq_channel_label);
 		StepSeekBar sb = ch.findViewById(me.aap.fermata.R.id.eq_channel_seek);
@@ -435,5 +437,9 @@ final class YoutubeEqualizerView extends android.widget.ScrollView implements Pr
 
 		public void onStopTrackingTouch(SeekBar seekBar) {
 		}
+	}
+
+	private void style(SwitchCompat sw) {
+		me.aap.fermata.ui.view.SwitchStyle.apply(sw, me.aap.fermata.ui.view.EffectsUi.palette(getContext()));
 	}
 }

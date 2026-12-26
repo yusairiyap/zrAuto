@@ -1,12 +1,21 @@
 package me.aap.fermata.ui.view;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.ColorFilter;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PixelFormat;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.util.TypedValue;
+import android.view.View;
 
 import androidx.annotation.AttrRes;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.widget.SwitchCompat;
 import androidx.core.graphics.ColorUtils;
 
@@ -49,25 +58,17 @@ public final class SwitchStyle {
 		int onThumb = (ColorUtils.calculateContrast(white, onTrack) >= 1.8) ? white : dark;
 		// Off, one look for every switch: a dimmed track and a solid gray thumb, both the theme's own dim
 		// text colour (translucent over whatever the switch sits on, so no background is assumed).
-		int offTrack = ColorUtils.setAlphaComponent(textSecondary, 0x50);
 		int offThumb = ColorUtils.setAlphaComponent(textSecondary, 0xFF);
 
-		int w = Math.round(46 * d);
-		int h = Math.round(26 * d);
+		int w = Math.round(52 * d);
+		int h = Math.round(32 * d);
 		StateListDrawable track = new StateListDrawable();
 		track.addState(new int[]{android.R.attr.state_checked}, pill(onTrack, 0, 0, w, h, d));
-		track.addState(new int[]{}, pill(offTrack, 0, 0, w, h, d));
-
-		// A disc a little smaller than the track is tall, so it sits inside it with an even gap.
-		int gap = Math.round(5 * d);
-		int disc = h - 2 * gap;
-		StateListDrawable thumb = new StateListDrawable();
-		thumb.addState(new int[]{android.R.attr.state_checked},
-				new InsetDrawable(disc(onThumb, disc), gap));
-		thumb.addState(new int[]{}, new InsetDrawable(disc(offThumb, disc), gap));
+		// Off: hardly filled, with an outline.
+		track.addState(new int[]{}, pill(ColorUtils.setAlphaComponent(textSecondary, 0x24), ColorUtils.setAlphaComponent(textSecondary, 0x99), 2, w, h, d));
 
 		s.setTrackDrawable(track);
-		s.setThumbDrawable(thumb);
+		s.setThumbDrawable(new Thumb(h, onThumb, offThumb, onTrack));
 		s.setSwitchMinWidth(w);
 		s.setThumbTintList(null);
 		s.setTrackTintList(null);
@@ -106,12 +107,121 @@ public final class SwitchStyle {
 		return g;
 	}
 
-	private static GradientDrawable disc(int color, int size) {
-		GradientDrawable g = new GradientDrawable();
-		g.setShape(GradientDrawable.OVAL);
-		g.setColor(color);
-		g.setSize(size, size);
-		return g;
+	/** The knob: small while off, grown and with a tick in it while on, larger still while held. */
+	private static final class Thumb extends Drawable {
+		private final int size;
+		private final int on;
+		private final int off;
+		private final int tick;
+		private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final Path path = new Path();
+		private int alpha = 255;
+		/** 0 off .. 1 on, and the disc's diameter as a part of the track's height; NaN before the first state. */
+		private float checked = Float.NaN;
+		private float disc;
+		private float toChecked;
+		private float toDisc;
+		@Nullable
+		private ValueAnimator anim;
+
+		Thumb(int size, int on, int off, int tick) {
+			this.size = size;
+			this.on = on;
+			this.off = off;
+			this.tick = tick;
+		}
+
+		@Override
+		public int getIntrinsicWidth() {
+			return size;
+		}
+
+		@Override
+		public int getIntrinsicHeight() {
+			return size;
+		}
+
+		@Override
+		public boolean isStateful() {
+			return true;
+		}
+
+		@Override
+		protected boolean onStateChange(@NonNull int[] state) {
+			boolean c = false;
+			boolean p = false;
+			for (int i : state) {
+				if (i == android.R.attr.state_checked) c = true;
+				else if (i == android.R.attr.state_pressed) p = true;
+			}
+			float tc = c ? 1f : 0f;
+			float td = p ? 0.875f : c ? 0.75f : 0.5f;
+			if (!Float.isNaN(checked) && (tc == toChecked) && (td == toDisc)) return false;
+			boolean first = Float.isNaN(checked);
+			toChecked = tc;
+			toDisc = td;
+			if (anim != null) anim.cancel();
+			if (first || !(getCallback() instanceof View v) || !v.isShown()) {
+				checked = tc;
+				disc = td;
+				invalidateSelf();
+				return true;
+			}
+			float fc = checked;
+			float fd = disc;
+			anim = ValueAnimator.ofFloat(0f, 1f);
+			anim.setDuration(260);
+			anim.setInterpolator(Expressive.SPRING);
+			anim.addUpdateListener(a -> {
+				float f = (float) a.getAnimatedValue();
+				checked = Math.max(0f, Math.min(1f, fc + (tc - fc) * f));
+				disc = Math.min(0.92f, fd + (td - fd) * f);
+				invalidateSelf();
+			});
+			anim.start();
+			return true;
+		}
+
+		@Override
+		public void draw(@NonNull Canvas c) {
+			if (Float.isNaN(checked)) return;
+			float cx = getBounds().exactCenterX();
+			float cy = getBounds().exactCenterY();
+			paint.setStyle(Paint.Style.FILL);
+			paint.setColor(ColorUtils.blendARGB(off, on, checked));
+			paint.setAlpha(alpha);
+			c.drawCircle(cx, cy, disc * size / 2f, paint);
+			if (checked < 0.5f) return;
+			float u = size / 32f;
+			paint.setStyle(Paint.Style.STROKE);
+			paint.setStrokeWidth(2f * u);
+			paint.setStrokeCap(Paint.Cap.ROUND);
+			paint.setStrokeJoin(Paint.Join.ROUND);
+			paint.setColor(ArtAccent.map(tick));
+			paint.setAlpha(Math.round(alpha * (checked - 0.5f) * 2f));
+			path.rewind();
+			path.moveTo(cx - 4.6f * u, cy + 0.4f * u);
+			path.lineTo(cx - 1.4f * u, cy + 3.6f * u);
+			path.lineTo(cx + 4.8f * u, cy - 3.2f * u);
+			c.drawPath(path, paint);
+		}
+
+		@Override
+		public void setAlpha(int alpha) {
+			this.alpha = alpha;
+			invalidateSelf();
+		}
+
+		@Override
+		public void setColorFilter(@Nullable ColorFilter cf) {
+			paint.setColorFilter(cf);
+			invalidateSelf();
+		}
+
+		@Override
+		public int getOpacity() {
+			return PixelFormat.TRANSLUCENT;
+		}
 	}
 
 	private static int color(Context ctx, @AttrRes int attr) {

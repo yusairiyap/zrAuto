@@ -30,6 +30,8 @@ import me.aap.fermata.ui.view.PowerLiveGraphView;
  * time left. A wide card swaps the ring for the live graph and the figures beside it.
  */
 final class PowerWidget extends HomeWidgetView {
+	/** The part of the ring's height that is empty at its bottom. */
+	private static final float OPENING = 0.12f;
 	private static final int STRIP = 0;
 	private static final int GAUGE = 1;
 	private static final int GRAPH = 2;
@@ -244,7 +246,8 @@ final class PowerWidget extends HomeWidgetView {
 		switch (m) {
 			case STRIP -> {
 				flatValue(true);
-				stats.setSingleLine(false);
+				stats.setSingleLine(true);
+				status.setSingleLine(true);
 				body.setOrientation(LinearLayout.HORIZONTAL);
 				body.setGravity(Gravity.CENTER_VERTICAL);
 				valueRow.setGravity(Gravity.BOTTOM);
@@ -358,16 +361,23 @@ final class PowerWidget extends HomeWidgetView {
 	private void sizeGauge() {
 		if (heightPx() == 0) return;
 		// What sits under the meter is the status and one line of figures; the meter gets all the rest.
-		int availH = heightPx() - px(28) - (headerOn ? px(34) : 0) - px(40);
+		int availH = heightPx() - px(28) - (headerOn ? px(34 + 10) : 0) - px(36);
+		// The ring is open at the bottom: the status moves up into it, and the ring is larger by as much.
+		availH = Math.round(availH / (1f - OPENING));
 		int availW = widthPx() - px(20);
 		int side = Math.max(px(72), Math.min(availH, availW));
 		// The number follows the ring, so it always fits inside it.
-		value.setTextSize(Math.max(14f, Math.min(26f, side / px(1f) * 0.2f)));
+		value.setTextSize(Math.max(14f, Math.min(30f, side / px(1f) * 0.21f)));
 		LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) gaugeBox.getLayoutParams();
 		if ((lp != null) && ((lp.width != side) || (lp.height != side))) {
 			lp.width = side;
 			lp.height = side;
 			gaugeBox.setLayoutParams(lp);
+		}
+		int up = -Math.round(side * OPENING);
+		if ((mode == GAUGE) && (status.getLayoutParams() instanceof LinearLayout.LayoutParams sl) && (sl.topMargin != up)) {
+			sl.topMargin = up;
+			status.setLayoutParams(sl);
 		}
 	}
 
@@ -441,6 +451,18 @@ final class PowerWidget extends HomeWidgetView {
 			// One line under the ring: what does not fit in the card's width is left out, the temperature first.
 			float room = widthPx() - px(28);
 			for (String c : new String[]{sb, join(battery, left, null), join(battery, null, null), join(null, left, null)}) {
+				sb = c;
+				if (stats.getPaint().measureText(c) <= room) break;
+			}
+		} else if ((mode == STRIP) && (widthPx() > 0)) {
+			// Beside the number: the state and the battery, or in a narrow card the battery alone.
+			float room = widthPx() - px(28 + 12) - value.getPaint().measureText(value.getText().toString()) - px(4) -
+					unit.getPaint().measureText(unit.getText().toString());
+			String small = join(battery, null, null);
+			float least = status.getPaint().measureText(status.getText().toString()) + px(12) + stats.getPaint().measureText(small);
+			if (least > room) status.setText("");
+			else room -= least - stats.getPaint().measureText(small);
+			for (String c : new String[]{sb, join(battery, left, null), small, ""}) {
 				sb = c;
 				if (stats.getPaint().measureText(c) <= room) break;
 			}

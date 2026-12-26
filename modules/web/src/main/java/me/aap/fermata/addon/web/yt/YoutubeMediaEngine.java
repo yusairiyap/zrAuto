@@ -2088,6 +2088,10 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 		return false;
 	}
 
+	static boolean isPlaceholderId(String id) {
+		return CURRENT_ID.equals(id) || NEXT_ID.equals(id) || PREV_ID.equals(id) || END_ID.equals(id);
+	}
+
 	static boolean isYoutubeItem(MediaLib.Item i) {
 		return (i instanceof YoutubeItem);
 	}

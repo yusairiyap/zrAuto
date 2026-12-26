@@ -213,6 +213,19 @@ Moved verbatim out of CLAUDE.md so it is only read when a task touches this area
 - **Reaching under Android Auto's floating bar** is not possible for our window (its display ends at the bar, see `media-screen-and-radio.md`).
   `HOST window shape` (`MainCarActivity#logWindowShape`) says what Android Auto really gives us.
 
+### Expressive shapes and controls (second round, over the glass)
+
+- `Expressive`: the play button's shape (round square while playing), springs on press, joined rows (large outer corners, small inner ones). New buttons and
+  rows take it from there, not their own numbers. `ExpressiveSlider`: thick track, upright handle, a wave on the played part; every slider uses it.
+  `SwitchStyle`: the switch with a tick.
+- **The control panel is one line** on a phone (`ControlPanelView`, `LINE_*`): it scales itself to the width, and a row with no room (`isTight`) drops
+  rewind, fast forward and the total. `MainActivityPrefs#shortScreen` makes the bars smaller on a low screen (car, phone held sideways);
+  `MainActivityDelegate#fitBars` follows a change of height.
+- **What is on, under each settings heading**: `SettingsSummary` (one line per category). A new category needs its line there.
+- On a screen under 480dp wide the tool bar's Search is only its icon (`SettingsSearchChip`).
+- **Looking at every size**: `SHOTS=<dir> tools/gw app-tests --tests "*ExpressiveShotsTest.<normal|glass|small|tablet|wide|car>"`, one at a time (the start is once
+  per process).
+
 ## Settings descriptions: one short line
 
 A setting's description (`*_sub`, and the `*_hint` on top of a page) says what it does in one short, plain line, about 70 characters, two sentences at

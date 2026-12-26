@@ -435,6 +435,7 @@ public class DataUsageFragment extends MainActivityFragment implements Preferenc
 		int accent = me.aap.fermata.ui.view.EffectsUi.accent(palette);
 		sessionSeek.setProgressTintList(ColorStateList.valueOf(accent));
 		sessionSeek.setThumbTintList(ColorStateList.valueOf(accent));
+		me.aap.fermata.ui.view.ExpressiveSlider.apply(sessionSeek);
 		sessionSeek.setMax((DataSessionLimit.MAX_MB - DataSessionLimit.MIN_MB) / DataSessionLimit.STEP_MB);
 		PreferenceStore ps = DataUsageTracker.prefs();
 		sessionSwitch.setChecked(DataSessionLimit.isEnabled());

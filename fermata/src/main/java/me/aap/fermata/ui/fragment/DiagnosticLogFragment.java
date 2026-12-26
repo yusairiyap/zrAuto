@@ -1216,8 +1216,7 @@ public class DiagnosticLogFragment extends MainActivityFragment {
 
 	private void section(LinearLayout parent, @StringRes int title) {
 		TextView t = text(getString(title), 13, accent, true);
-		t.setAllCaps(true);
-		t.setLetterSpacing(0.08f);
+		me.aap.fermata.ui.view.Expressive.heading(t);
 		t.setPadding(dp(4), dp(20), 0, dp(6));
 		parent.addView(t);
 	}

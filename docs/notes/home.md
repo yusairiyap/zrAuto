@@ -504,6 +504,12 @@ what each widget shows is set on the widget (edit mode > its gear).
 - **Data usage has a Show option** like Power: Automatic (ring, and the legend beside it when wide), Pie chart (ring only) or Breakdown
   (a line per kind with its share as a bar and the total on top; the bars go when the card is under 150dp of room).
 
+### What gives way when a widget is small
+
+- Decided by the room in dp, not by cells: a cell is a different size on each screen. The header's arrow goes under 196dp (`HomeWidgetView`), Ambience's timer
+  chip under 230dp, Fuel's strip shows only the trip under 190dp, Data usage's legend loses its names, then its figures. A short wide media card drops shuffle and
+  repeat for larger controls. Power usage's dial takes the whole card, with 10dp more kept free when it has a header.
+
 ### Adding a widget (the easy path)
 
 1. Write `ui/home/widget/FooWidget extends HomeWidgetView` (constructor `(HomeHost, HomeWidgetType)`). Build views in
