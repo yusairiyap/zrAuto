@@ -61,14 +61,6 @@ abstract class SongStore {
 		return songs = l;
 	}
 
-	/** What is stored was replaced from outside (a backup was restored). */
-	final void reread() {
-		synchronized (this) {
-			songs = null;
-		}
-		changed();
-	}
-
 	final void save(List<Song> l) {
 		synchronized (this) {
 			songs = new ArrayList<>(l);

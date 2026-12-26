@@ -1,8 +1,6 @@
 package me.aap.fermata.ui.fragment;
 
 import static android.os.Build.VERSION.SDK_INT;
-import static android.os.Build.VERSION_CODES.N;
-import static java.nio.charset.StandardCharsets.UTF_8;
 import static me.aap.fermata.media.pref.MediaPrefs.MEDIA_ENG_EXO;
 import static me.aap.fermata.media.pref.MediaPrefs.MEDIA_ENG_MP;
 import static me.aap.fermata.media.pref.MediaPrefs.MEDIA_ENG_VLC;
@@ -18,7 +16,6 @@ import static me.aap.fermata.ui.activity.MainActivityPrefs.VOICE_CONTROl_FB;
 import static me.aap.utils.ui.UiUtils.ID_NULL;
 import static me.aap.utils.ui.UiUtils.showAlert;
 
-import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -32,15 +29,11 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.core.content.FileProvider;
-import androidx.documentfile.provider.DocumentFile;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
 import java.io.OutputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -49,7 +42,6 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
-import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
 import me.aap.fermata.BuildConfig;
@@ -88,14 +80,12 @@ import me.aap.utils.misc.ChangeableCondition;
 import me.aap.fermata.backup.BackupManager;
 import me.aap.fermata.ui.view.TopToast;
 import me.aap.utils.pref.PrefCondition;
-import me.aap.utils.pref.PrefUtils;
 import me.aap.utils.pref.PreferenceSet;
 import me.aap.utils.pref.BasicPreferenceStore;
 import me.aap.utils.pref.PreferenceStore;
 import me.aap.utils.pref.PreferenceStore.Pref;
 import me.aap.utils.pref.PreferenceView;
 import me.aap.utils.pref.PreferenceViewAdapter;
-import me.aap.fermata.ui.home.HomeModel;
 import me.aap.fermata.ui.view.EffectsUi;
 import me.aap.fermata.ui.view.SettingsHome;
 import me.aap.fermata.ui.view.SettingsJump;
@@ -1857,8 +1847,9 @@ public class SettingsFragment extends MainActivityFragment
 		// each time, not once when the settings were set up.
 		ps.addButton(o -> {
 			o.title = R.string.auto_backup_folder;
-			o.csubtitle = ctx.getString(R.string.auto_backup_folder_sub,
-					BackupManager.getDestinationName(ctx));
+			o.csubtitle = store.getStringPref(BackupManager.AUTO_BACKUP_DIR).isEmpty() ?
+					ctx.getString(R.string.backup_folder_inside) :
+					ctx.getString(R.string.auto_backup_folder_sub, BackupManager.getDestinationName(ctx));
 			o.onClick = () -> chooseBackupFolder(a, store);
 		});
 		ps.addButton(o -> {
@@ -1928,17 +1919,7 @@ public class SettingsFragment extends MainActivityFragment
 	}
 
 	private void backupNow(MainActivityDelegate a) {
-		Context ctx = a.getContext();
-		// Off the main thread: the folder may be a cloud provider's.
-		new Thread(() -> {
-			String name = BackupManager.runBackup(ctx);
-			App.get().getHandler().post(() -> {
-				if (name != null) TopToast.show(R.drawable.save, R.string.auto_backup_done, name);
-				else UiUtils.showAlert(ctx, R.string.auto_backup_failed);
-				refreshBackupPage();
-			});
-			BackupManager.schedule(ctx);
-		}, "backup-now").start();
+		me.aap.fermata.backup.BackupFlow.backup(a, this::refreshBackupPage);
 	}
 
 	private void chooseBackupFolder(MainActivityDelegate a, PreferenceStore store) {
@@ -1975,8 +1956,8 @@ public class SettingsFragment extends MainActivityFragment
 	}
 
 	/**
-	 * Restores a backup: the zip is picked with the system's file picker (Google Drive works), its
-	 * preferences replace the app's, and the app restarts. Also used by the welcome and setup wizard.
+	 * Restores a backup: the zip is picked with the system's file picker (Google Drive works), then
+	 * what of it to restore, and the app restarts. Also used by the welcome and setup wizard.
 	 */
 	public static void importPrefs(MainActivityDelegate a) {
 		importPrefs(a, null);
@@ -1998,21 +1979,8 @@ public class SettingsFragment extends MainActivityFragment
 							return;
 						}
 
-						if (d == null) return;
-						Uri uri = d.getData();
-						if (uri == null) return;
-
-						try {
-							DocumentFile f = DocumentFile.fromSingleUri(ctx, uri);
-							if (f == null) return;
-
-							try (InputStream is = ctx.getContentResolver().openInputStream(f.getUri())) {
-								importStream(a, is, onRestored);
-							}
-						} catch (Exception ex) {
-							Log.e(ex, "Failed to import preferences");
-							UiUtils.showAlert(ctx, ctx.getString(R.string.import_prefs_failed, ex));
-						}
+						if ((d == null) || (d.getData() == null)) return;
+						me.aap.fermata.backup.BackupFlow.restore(a, d.getData(), onRestored);
 					});
 		} else {
 			if (!(a.showFragment(me.aap.utils.R.id.file_picker) instanceof FilePickerFragment pick))
@@ -2024,47 +1992,9 @@ public class SettingsFragment extends MainActivityFragment
 				a.showFragment(R.id.settings_fragment);
 				if (res == null) return;
 				File f = res.getLocalFile();
-				if (f == null) return;
-				try (InputStream is = new FileInputStream(f)) {
-					importStream(a, is, onRestored);
-				} catch (Exception ex) {
-					Context ctx = a.getContext();
-					Log.e(ex, "Failed to import preferences");
-					UiUtils.showAlert(ctx, ctx.getString(R.string.import_prefs_failed, ex));
-				}
+				if (f != null) me.aap.fermata.backup.BackupFlow.restore(a, Uri.fromFile(f), onRestored);
 			});
 		}
-	}
-
-	private static void importStream(MainActivityDelegate a, InputStream is, @Nullable Runnable onRestored)
-			throws IOException {
-		Context ctx = a.getContext();
-
-		// Home keeps its own copy of the layout and writes it when the screen goes away, which would put the old
-		// layout back over the restored one while the app closes.
-		HomeModel.freeze(true);
-		try (ZipInputStream zis = (SDK_INT >= N) ? new ZipInputStream(is, UTF_8) :
-				new ZipInputStream(is)) {
-			PrefUtils.importSharedPrefs(ctx, zis);
-			for (me.aap.fermata.addon.FermataAddon ad : me.aap.fermata.addon.AddonManager.get().getAddons()) {
-				if (ad instanceof me.aap.fermata.addon.VideoTitleCache c) c.storedVideosReplaced();
-			}
-			me.aap.fermata.discover.Discover.restored();
-		} catch (IOException | RuntimeException ex) {
-			HomeModel.freeze(false);
-			throw ex;
-		}
-
-		if (onRestored != null) {
-			onRestored.run();
-			return;
-		}
-
-		UiUtils.showInfo(ctx, ctx.getString(R.string.import_prefs_ok)).thenRun(() -> {
-			App.get().getHandler().postDelayed(() -> System.exit(0), 1000);
-			if (ctx instanceof Activity) ((Activity) ctx).finishAffinity();
-			else System.exit(0);
-		});
 	}
 
 	private void openLog(MainActivityDelegate a) {

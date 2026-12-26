@@ -853,14 +853,6 @@ public class YoutubeAddon extends WebBrowserAddon
 		}
 	}
 
-	@Override
-	public void storedVideosReplaced() {
-		synchronized (videosLock) {
-			titles = null;
-			videoInfo = null;
-		}
-	}
-
 	@NonNull
 	String getVideoTitle(String videoId) {
 		String title = titles().get(videoId);

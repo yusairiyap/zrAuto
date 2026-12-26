@@ -2968,6 +2968,8 @@ public class MainActivityDelegate extends ActivityDelegate
 		if (isVideoMode()) {
 			DiagnosticLog.log(LogCat.BACK, "back in fullscreen video", "commentsOpen=" + me.aap.fermata.ui.view.YoutubeCommentsView.isOpen());
 		}
+		// Over the welcome wizard too.
+		if (me.aap.fermata.ui.view.BackupPartsCard.dismissOpen()) return;
 		if (me.aap.fermata.ui.welcome.WelcomeWizard.onBack()) return;
 		if (me.aap.fermata.ui.home.HomeModal.dismissOpen()) return;
 		if (me.aap.fermata.ui.view.ShareSheet.dismissOpen()) return;

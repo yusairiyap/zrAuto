@@ -1081,16 +1081,9 @@ public final class WelcomeWizard {
 	}
 
 	private void backupNow() {
-		Context ctx = a.getContext();
-		TopToast.show(R.drawable.save, R.string.wz_backing_up);
-		new Thread(() -> {
-			String name = BackupManager.runBackup(ctx);
-			App.get().getHandler().post(() -> {
-				if (name != null) TopToast.show(R.drawable.save, R.string.auto_backup_done, name);
-				else TopToast.show(R.drawable.save, R.string.auto_backup_failed);
-			});
-			BackupManager.schedule(ctx);
-		}, "backup-now").start();
+		me.aap.fermata.backup.BackupFlow.backup(a, () -> {
+			if (backupFolder != null) backupFolder.setText(BackupManager.getDestinationName(pc));
+		});
 	}
 
 	// ---------------------------------------------------------------------------------------------

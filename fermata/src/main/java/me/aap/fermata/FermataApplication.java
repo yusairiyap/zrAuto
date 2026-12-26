@@ -71,6 +71,8 @@ public class FermataApplication extends NetSplitCompatApp {
 
 	@Override
 	protected void attachBaseContext(Context ctx) {
+		// Before anything stored is read: it would be written back over what was restored.
+		me.aap.fermata.backup.BackupArchive.applyPending(ctx);
 		var sp = ctx.getSharedPreferences("fermata", MODE_PRIVATE);
 		// A start with nothing stored (a fresh install, or the app's data cleared on an older install) is remembered until the
 		// welcome wizard has been through, so a restart half way still shows it.

@@ -1,8 +1,6 @@
 package me.aap.fermata.backup;
 
 import static android.os.Build.VERSION.SDK_INT;
-import static android.os.Build.VERSION_CODES.N;
-import static java.nio.charset.StandardCharsets.UTF_8;
 
 import android.app.AlarmManager;
 import android.app.PendingIntent;
@@ -14,7 +12,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.documentfile.provider.DocumentFile;
 
+import java.io.BufferedOutputStream;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.text.SimpleDateFormat;
@@ -24,14 +24,13 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.zip.ZipOutputStream;
 
 import me.aap.fermata.FermataApplication;
 import me.aap.fermata.util.DiagnosticLog;
 import me.aap.fermata.util.LogCat;
 import me.aap.utils.log.Log;
-import me.aap.utils.pref.PrefUtils;
 import me.aap.utils.pref.PreferenceStore;
 import me.aap.utils.pref.PreferenceStore.Pref;
 import me.aap.utils.function.BooleanSupplier;
@@ -40,8 +39,8 @@ import me.aap.utils.function.LongSupplier;
 import me.aap.utils.function.Supplier;
 
 /**
- * Writes the app's preferences (settings, folders, playlists...) into a zip, by hand from Settings
- * &gt; Backup and restore, or on a schedule: one alarm at a time, set for the user's interval and
+ * Makes backups ({@link BackupArchive}): of the parts asked for, by hand from Settings &gt; Backup
+ * and restore, or of all but the big files on a schedule: one alarm at a time, set for the user's interval and
  * hour, fired into {@link BackupReceiver}, which backs up and sets the next one. The zip goes to a
  * folder the user picked (any Storage Access Framework provider that allows a folder) or, without
  * one, to the app's own folder. Old automatic backups beyond the number to keep are deleted.
@@ -66,6 +65,7 @@ public final class BackupManager {
 	public static final int[] KEEP_COUNT = {3, 5, 10, 20};
 	static final String ACTION_RUN = "me.aap.fermata.backup.RUN";
 	private static final String PREFIX = "zrAuto_auto_";
+	private static final String MANUAL_PREFIX = "zrAuto_backup_";
 	private static final String SUFFIX = ".zip";
 	private static final int REQ_CODE = 7301;
 	private static final String TAG = "BACKUP";
@@ -76,6 +76,10 @@ public final class BackupManager {
 
 	/** Called once from the application; keeps the alarm in step with the settings. */
 	public static void init(Context ctx) {
+		String restored = BackupArchive.takeApplied();
+		if (restored != null) DiagnosticLog.log(LogCat.BACKUP, "restored at start", "parts=" + restored);
+		Throwable failed = BackupArchive.takeApplyError();
+		if (failed != null) DiagnosticLog.e(LogCat.BACKUP, "restore at start failed", failed);
 		PreferenceStore ps = FermataApplication.get().getPreferenceStore();
 		ps.addBroadcastListener((s, prefs) -> {
 			if (prefs.contains(AUTO_BACKUP) || prefs.contains(AUTO_BACKUP_INTERVAL) ||
@@ -145,41 +149,6 @@ public final class BackupManager {
 		return new SimpleDateFormat("MM-dd HH:mm:ss", Locale.ROOT).format(new Date(t));
 	}
 
-	/**
-	 * Whether a preferences file goes into a backup: all of them, except the thumbnail cache index
-	 * and the Spotify login (a refresh token has no business sitting in a zip in the cloud; signing
-	 * in again after a restore is the price).
-	 */
-	public static boolean includeFile(File f) {
-		String n = f.getName();
-		return !n.equals("image-cache.xml") && !n.equals("spotify_auth.xml");
-	}
-
-	/** Writes every preferences file into {@code os} as a zip. False if there's nothing to write. */
-	public static boolean writeBackup(Context ctx, OutputStream os) throws IOException {
-		File prefsDir = PrefUtils.getSharedPrefsFile(ctx, "fermata").getParentFile();
-		File[] files = (prefsDir == null) ? null : prefsDir.listFiles(BackupManager::includeFile);
-		if ((files == null) || (files.length == 0)) return false;
-
-		List<String> names = new ArrayList<>(files.length);
-		for (File pf : files) {
-			String n = pf.getName();
-			if (n.endsWith(".xml")) names.add(n.substring(0, n.length() - 4));
-		}
-
-		// Not closing the stream the caller gave: finish() writes the zip's end without closing it.
-		ZipOutputStream zos = (SDK_INT >= N) ? new ZipOutputStream(os, UTF_8) : new ZipOutputStream(os);
-		PrefUtils.exportSharedPrefs(ctx, names, zos);
-		zos.finish();
-		zos.flush();
-		return true;
-	}
-
-	/** The file name of a manual backup made now, without the extension. */
-	public static String manualName() {
-		return "zrAuto_prefs_" + new SimpleDateFormat("ddMMyy", Locale.getDefault()).format(new Date());
-	}
-
 	/** The folder automatic backups go to, for display: the picked one, else the app's own. */
 	@NonNull
 	public static String getDestinationName(Context ctx) {
@@ -210,48 +179,23 @@ public final class BackupManager {
 	}
 
 	/**
-	 * Backs up now to the automatic backup destination.
+	 * The automatic backup, now: everything but downloads and files, to the backup destination, where only the last few of
+	 * its kind are kept.
 	 *
 	 * @return the name of the file written, or null if it failed
 	 */
 	@Nullable
 	public static String runBackup(Context ctx) {
 		PreferenceStore ps = FermataApplication.get().getPreferenceStore();
-		String name = PREFIX + new SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(new Date()) +
-				SUFFIX;
+		String name = PREFIX + fileStamp() + SUFFIX;
 		int keep = KEEP_COUNT[clampIdx(ps.getIntPref(AUTO_BACKUP_KEEP), KEEP_COUNT.length)];
 
 		try {
-			String dir = ps.getStringPref(AUTO_BACKUP_DIR);
-			DocumentFile tree = dir.isEmpty() ? null : DocumentFile.fromTreeUri(ctx, Uri.parse(dir));
-
-			if ((tree != null) && tree.canWrite()) {
-				DocumentFile f = tree.createFile("application/zip", name);
-				if (f == null) throw new IOException("Failed to create " + name);
-				try (OutputStream os = ctx.getContentResolver().openOutputStream(f.getUri())) {
-					if ((os == null) || !writeBackup(ctx, os)) {
-						f.delete();
-						return null;
-					}
-				}
-				prune(tree, keep);
-			} else {
-				if (!dir.isEmpty()) {
-					DiagnosticLog.log(LogCat.BACKUP, "picked folder not writable, using the app's own folder", "dir=" + dir);
-				}
-				File d = localDir(ctx);
-				if (d == null) return null;
-				File f = new File(d, name);
-				try (OutputStream os = new java.io.FileOutputStream(f)) {
-					if (!writeBackup(ctx, os)) {
-						//noinspection ResultOfMethodCallIgnored
-						f.delete();
-						return null;
-					}
-				}
-				prune(d, keep);
-			}
-
+			if (!write(ctx, name, BackupPart.small(), null)) return null;
+			DocumentFile tree = pickedFolder(ctx);
+			File local = (tree == null) ? localDir(ctx) : null;
+			if (tree != null) prune(tree, keep);
+			else if (local != null) prune(local, keep);
 			ps.applyLongPref(AUTO_BACKUP_LAST, System.currentTimeMillis());
 			DiagnosticLog.log(LogCat.BACKUP, "saved", "file=" + name, "keep=" + keep);
 			return name;
@@ -259,6 +203,76 @@ public final class BackupManager {
 			Log.e(ex, "Automatic backup failed");
 			DiagnosticLog.w(LogCat.BACKUP, "failed", ex);
 			return null;
+		}
+	}
+
+	/**
+	 * A backup of the parts asked for, to the same destination; never deleted by the app. Blocks.
+	 *
+	 * @return the name of the file written, or null if there was nothing to write
+	 */
+	@Nullable
+	public static String runBackup(Context ctx, Set<BackupPart> parts, BackupArchive.Progress progress) throws IOException {
+		String name = MANUAL_PREFIX + fileStamp() + SUFFIX;
+		if (!write(ctx, name, parts, progress)) return null;
+		// Of a few parts only, it does not stand in for the next automatic one.
+		if (parts.containsAll(BackupPart.small())) {
+			FermataApplication.get().getPreferenceStore().applyLongPref(AUTO_BACKUP_LAST, System.currentTimeMillis());
+		}
+		DiagnosticLog.log(LogCat.BACKUP, "saved", "file=" + name, "parts=" + BackupArchive.names(parts));
+		return name;
+	}
+
+	private static String fileStamp() {
+		return new SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(new Date());
+	}
+
+	/** The folder the user picked for backups; null if there is none, or the app may no longer write to it. */
+	@Nullable
+	public static DocumentFile pickedFolder(Context ctx) {
+		String dir = FermataApplication.get().getPreferenceStore().getStringPref(AUTO_BACKUP_DIR);
+		if (dir.isEmpty()) return null;
+		DocumentFile tree = DocumentFile.fromTreeUri(ctx, Uri.parse(dir));
+		if ((tree != null) && tree.canWrite()) return tree;
+		DiagnosticLog.w(LogCat.BACKUP, "picked folder not writable, using the app's own folder", "dir=" + dir);
+		return null;
+	}
+
+	/** Writes the file, or leaves none: half a backup is worse than none. */
+	private static boolean write(Context ctx, String name, Set<BackupPart> parts, @Nullable BackupArchive.Progress progress)
+			throws IOException {
+		DocumentFile tree = pickedFolder(ctx);
+		DocumentFile doc = null;
+		File file = null;
+		boolean ok = false;
+
+		if (tree != null) {
+			doc = tree.createFile("application/zip", name);
+			if (doc == null) throw new IOException("Failed to create " + name);
+		} else {
+			File d = localDir(ctx);
+			if (d == null) throw new IOException("No folder to back up to");
+			file = new File(d, name);
+		}
+
+		try {
+			try (OutputStream os = (doc != null) ? ctx.getContentResolver().openOutputStream(doc.getUri()) :
+					new FileOutputStream(file)) {
+				if (os == null) throw new IOException("Failed to open " + name);
+				OutputStream buf = new BufferedOutputStream(os, 1 << 16);
+				ok = BackupArchive.write(ctx, parts, buf, progress);
+				buf.flush();
+			} catch (IOException | RuntimeException ex) {
+				ok = false;
+				throw ex;
+			}
+			return ok;
+		} finally {
+			if (!ok) {
+				if (doc != null) doc.delete();
+				else //noinspection ResultOfMethodCallIgnored
+					file.delete();
+			}
 		}
 	}
 

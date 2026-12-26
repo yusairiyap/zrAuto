@@ -479,6 +479,15 @@ public final class YtDownloads {
 	 */
 	public boolean importFile(String videoId, @Nullable String title, @Nullable String artist,
 														long durationMs, int height, File file) {
+		return importFile(videoId, title, artist, durationMs, height, height, file);
+	}
+
+	/**
+	 * The same, of a backup, which also knows what was asked for ({@code height}) and what it then
+	 * was ({@code gotHeight}).
+	 */
+	public boolean importFile(String videoId, @Nullable String title, @Nullable String artist,
+														long durationMs, int height, int gotHeight, File file) {
 		synchronized (lock) {
 			ensureLoadedLocked();
 			Entry old = entries.get(videoId);
@@ -499,7 +508,7 @@ public final class YtDownloads {
 			e.title = title;
 			e.artist = artist;
 			e.durationMs = durationMs;
-			e.gotHeight = height;
+			e.gotHeight = gotHeight;
 			String outName = videoId + (e.video ? ".mp4" : ".m4a");
 
 			try {
@@ -805,6 +814,12 @@ public final class YtDownloads {
 
 	private File thumbFile(String videoId) {
 		return new File(dir(), videoId + ".jpg");
+	}
+
+	/** Where the video's saved thumbnail is, or would be. */
+	@NonNull
+	public File getThumbnailFile(@NonNull String videoId) {
+		return thumbFile(videoId);
 	}
 
 	/**

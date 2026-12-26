@@ -47,13 +47,6 @@ public final class Discover implements MediaSessionCallback.Listener {
 		handler.removeCallbacksAndMessages(null);
 	}
 
-	/** A backup was restored: what is held of it in memory is read again. */
-	public static void restored() {
-		PlayHistory.get().reread();
-		NewReleases.get().reread();
-		RadioPlayer.get().reread();
-	}
-
 	/** Plays {@code songs} (videos, and songs of the library) as music, from {@code idx}. */
 	public static void playSongs(MediaSessionCallback cb, List<Song> songs, int idx, @NonNull String name) {
 		String id = songs.get(idx).id;

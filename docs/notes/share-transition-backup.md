@@ -10,13 +10,30 @@ backup switch, interval, hour and count. A PreferenceSet row's Opts is built aga
 supplier runs each time), so a dynamic subtitle must be set inside the row's builder, never on a captured
 Opts; `SettingsFragment#refreshBackupPage` just redraws the page. A missed alarm is caught up: the
 planned time is kept in `AUTO_BACKUP_DUE` and `BackupManager.init` backs up at app start when it has
-passed; everything is traced in the Diagnostic log under BACKUP. The zip has every shared-prefs file except
-`image-cache` and `spotify_auth` (`BackupManager#includeFile`; no login tokens in a cloud zip). `backup/BackupManager` writes the zip and keeps ONE inexact alarm set for the chosen interval and hour,
+passed; everything is traced in the Diagnostic log under BACKUP. `backup/BackupManager` writes the zip and keeps ONE inexact alarm set for the chosen interval and hour,
 fired into `backup/BackupReceiver` (which backs up, then sets the next alarm; a boot receiver re-sets it,
 and `FermataApplication` does at start and on any change of the `AUTO_BACKUP*` prefs). The destination is a
 folder picked with `ACTION_OPEN_DOCUMENT_TREE` (persistable permission), else the app's own
 `getExternalFilesDir/backups`; `zrAuto_auto_*.zip` beyond the "keep" count are pruned. Google Drive's
 provider doesn't offer a folder to pick, so Drive is manual only.
+
+**Parts.** A backup is made of `backup/BackupPart`s (Settings, Home, Library, History, Usage records, Fuel log, Downloads, Other
+files). `BackupPart#ofPref(file, key)` and `#ofFile(path)` say which part each stored thing belongs to, or none: caches, the Spotify
+login and what belongs to one install (`INSTALL_KEYS`: the picked folder, the wizard's state, the traffic counter's base). **A new
+shared-prefs file, or a new file in `files/`, that should not count as Settings has to be added there**, or it is not backed up as it
+should be (files are left out unless named). `BackupFlow` is the UI for both ways (settings and wizard): `ui/view/BackupPartsCard`
+(a switch per part, all on), then a `ModalProgressPopup` with Cancel. The automatic backup takes `BackupPart.small()` (all but
+Downloads and Other files). Ones made by hand are `zrAuto_backup_*.zip` and never pruned.
+
+**The zip** (`backup/BackupArchive`) is streamed, `manifest.json` first (parts, sizes, app id), so the restore card needs only its
+first bytes; sound and video are stored without compression. A zip without a manifest is one from before there were parts and still
+restores.
+
+**Restoring** puts Downloads and Other files in place at once. All the rest is laid down in `files/restore` and applied by
+`applyPending`, the first thing `FermataApplication#attachBaseContext` does: the running app holds preferences, Home's layout and the
+usage records in memory and would write them back over what was restored. A restored part replaces what is there; a part the backup has
+nothing of stays. The app's own paths hold its id, which differs between the test builds and the release, so it is rewritten in every
+preference. If anything fails while reading, nothing is applied. Tests: `BackupTest`, `BackupCardTest` (`tools/gw app-tests`).
 
 ## Spotify Liked Songs, duplicate popup, Share (Wi-Fi)
 

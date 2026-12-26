@@ -178,7 +178,7 @@ public class StartTest extends ScreenTest {
 		assertEquals("Song number 7 of the list 5 (Official Video)", songs.get(7).getName());
 		assertEquals(SONGS, (int) get(pl.countItems()));
 
-		// The titles are held in memory: a new one is stored with the others, and a restored backup is not written over.
+		// The titles are held in memory: a new one is stored with the others.
 		VideoTitleCache cache = null;
 		for (FermataAddon ad : AddonManager.get().getAddons()) if (ad instanceof VideoTitleCache c) cache = c;
 		SharedPreferences web = app.getSharedPreferences("web", 0);
@@ -190,10 +190,6 @@ public class StartTest extends ScreenTest {
 		assertEquals("Someone", cache.getCachedVideoInfo("new1").artist);
 		assertEquals("Album", cache.getCachedVideoInfo("new1").album);
 		assertEquals(1000, cache.getCachedVideoInfo("new1").durationMs);
-		web.edit().putStringSet("YT_VIDEO_TITLES", set(List.of("old1", "Restored"))).commit();
-		cache.storedVideosReplaced();
-		cache.cacheVideoTitles(Map.of("new2", "Newer"));
-		assertEquals(set(List.of("old1", "Restored", "new2", "Newer")), web.getStringSet("YT_VIDEO_TITLES", Set.of()));
 
 		pl = null;
 		songs = null;
