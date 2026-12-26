@@ -35,10 +35,17 @@ public final class YoutubeMusic {
 		public final List<Video> videos;
 		@Nullable
 		public final String more;
+		/** The moods and kinds of music the song's radio can be tuned to, in English: they tell what kind the song is. */
+		public final List<String> tags;
 
 		public Station(List<Video> videos, @Nullable String more) {
+			this(videos, more, List.of());
+		}
+
+		public Station(List<Video> videos, @Nullable String more, List<String> tags) {
 			this.videos = videos;
 			this.more = more;
+			this.tags = tags;
 		}
 	}
 
@@ -69,6 +76,22 @@ public final class YoutubeMusic {
 			Station s = stationIn(YoutubeSearch.innerTube("next", body));
 			if (!s.videos.isEmpty() || (failed == null)) return s;
 			throw failed;
+		} catch (JSONException ex) {
+			throw new IOException("Unexpected YouTube response", ex);
+		}
+	}
+
+	/**
+	 * The radio of {@code videoId} tuned to a mood or a genre, as the buttons over YouTube Music's queue do: songs that go with
+	 * that song and are of the mood. {@code code} is the short name in the ids of those buttons' lists ("mX": chill, "gFX": rock).
+	 * Without the song itself; empty when YouTube Music knows none.
+	 */
+	public static Station tuned(String videoId, String code) throws IOException {
+		try {
+			JSONObject body = new JSONObject();
+			body.put("playlistId", "RDAT" + code + 'v' + videoId);
+			body.put("params", "wAEB");
+			return stationIn(music("next", body));
 		} catch (JSONException ex) {
 			throw new IOException("Unexpected YouTube response", ex);
 		}
@@ -137,7 +160,14 @@ public final class YoutubeMusic {
 		JSONObject c = YoutubeChannel.find(root, "nextRadioContinuationData", 0);
 		if (c == null) c = YoutubeChannel.find(root, "nextContinuationData", 0);
 		String more = (c == null) ? "" : c.optString("continuation");
-		return new Station(out, more.isEmpty() ? null : more);
+		l.clear();
+		findAll(root, "chipCloudChipRenderer", l, 0);
+		List<String> tags = new ArrayList<>(l.size());
+		for (JSONObject chip : l) {
+			String t = YoutubeSearch.text(chip.optJSONObject("text"));
+			if (!t.isEmpty()) tags.add(t);
+		}
+		return new Station(out, more.isEmpty() ? null : more, tags);
 	}
 
 	/** The videos of the shelf called {@code name} of YouTube Music's Explore page. */

@@ -10,13 +10,13 @@ It's free, has no ads, and won't ask you for money.
 
 ## Make it yours
 
-Home is a page of widgets: what's playing, the queue, lyrics, playlists, radio, a sleep timer, fuel, battery and more. Tap the pencil and move them around. Drag one onto another to stack them, pull a corner to resize, throw out what you don't use.
+Home is a page of widgets: what's playing, the queue, lyrics, playlists, radio, your most played songs, a sleep timer, fuel, battery and more. Tap the pencil and move them around. Drag one onto another to stack them, pull a corner to resize, throw out what you don't use.
 
 The car, the tablet and the phone each keep their own layout, so a tidy dashboard doesn't mean a tidy phone. You can also pick the theme and how much glass you want, let the album cover set the colours, and choose which tabs and floating buttons you see.
 
 ## What it does
 
-**Plays YouTube without the hassle.** Watch the video or keep just the sound; switching doesn't stop the song. Start a radio from any track, see what's new from artists you play, or bring over a Spotify playlist.
+**Plays YouTube without the hassle.** Watch the video or keep just the sound; switching doesn't stop the song. Start a radio from any track, or pick a mood or genre and get a station built from what you actually play. See what's new from artists you play, or bring over a Spotify playlist.
 
 **Keeps going when the signal doesn't.** Download songs, videos or whole playlists. If a stream stalls and you have a copy, zrAuto can carry on with that.
 

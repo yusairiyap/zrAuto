@@ -184,8 +184,9 @@ public class PlaylistsFragment extends MediaLibFragment {
 
 		// Long-pressing a playlist offers the import too, next to Rename/Remove.
 		if (handler.getItem() instanceof Playlist pl) {
-			if ((a.getParent() instanceof Playlists) && !a.getListView().isSelectionActive()) addSelect(builder, pl);
 			MediaItemMenuHandler.addSyncMenu(builder, getMainActivity(), pl, this::addImport);
+			// Last, as in the songs' menus.
+			if ((a.getParent() instanceof Playlists) && !a.getListView().isSelectionActive()) addSelect(builder, pl);
 		}
 	}
 

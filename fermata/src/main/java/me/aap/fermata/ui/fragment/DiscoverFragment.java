@@ -69,6 +69,7 @@ public class DiscoverFragment extends ReorderListFragment {
 			e.removePref(DiscoverPrefs.NEW_WIFI_ONLY);
 			e.removePref(DiscoverPrefs.HISTORY);
 			e.removePref(DiscoverPrefs.MOODS_MINE);
+			e.removePref(DiscoverPrefs.KEEP_STATIONS);
 		}
 		for (Runnable r : syncers) r.run();
 	}
@@ -115,8 +116,9 @@ public class DiscoverFragment extends ReorderListFragment {
 			});
 		}
 		if (MusicPlayer.hasYoutube()) {
-			section(box, R.string.radio_moods);
+			section(box, R.string.radio);
 			sw(box, R.string.moods_mine, R.string.moods_mine_sub, DiscoverPrefs.MOODS_MINE, null);
+			sw(box, R.string.radio_keep, R.string.radio_keep_sub, DiscoverPrefs.KEEP_STATIONS, null);
 		}
 		section(box, R.string.recently_played);
 		sw(box, R.string.play_history, R.string.play_history_sub, DiscoverPrefs.HISTORY, null);

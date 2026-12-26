@@ -123,6 +123,7 @@ final class HomeOptionsPanel {
 	}
 
 	private static View switchRow(HomePalette p, HomeWidgetView w, HomeOption o) {
+		if (o.get != null) return switchRow(p, o.label, o.get.getAsBoolean(), o.set::accept);
 		return switchRow(p, o.label, w.optBool(o.key, o.defBool), on -> w.setOpt(o.key, on));
 	}
 

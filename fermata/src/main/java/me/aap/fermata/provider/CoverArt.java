@@ -43,7 +43,7 @@ public final class CoverArt {
 		String orig = FermataContentProvider.getOrigUri(picture.toString());
 		if (orig != null) {
 			// A tile or a cover already.
-			if (orig.startsWith(SCHEME + ':') || orig.startsWith(IconTile.SCHEME + ':')) return picture;
+			if (orig.startsWith(SCHEME + ':') || orig.startsWith(IconTile.SCHEME + ':') || orig.startsWith(StationArt.SCHEME + ':')) return picture;
 			return FermataContentProvider.toImgUri(Uri.parse(SCHEME + ':' + orig));
 		}
 		return FermataContentProvider.toImgUri(Uri.parse(SCHEME + ':' + picture));

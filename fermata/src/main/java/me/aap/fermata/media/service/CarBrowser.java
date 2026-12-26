@@ -57,6 +57,7 @@ import me.aap.fermata.media.lib.MediaLib.PlayableItem;
 import me.aap.fermata.provider.CoverArt;
 import me.aap.fermata.provider.FermataContentProvider;
 import me.aap.fermata.provider.IconTile;
+import me.aap.fermata.provider.StationArt;
 import me.aap.fermata.spotify.SpotifyImportModel.Video;
 import me.aap.fermata.spotify.YoutubeSearch;
 import me.aap.fermata.ui.fragment.NavBarMediator;
@@ -314,7 +315,8 @@ final class CarBrowser {
 					case NEW_RELEASES -> newReleases(l);
 					case RECENT -> l.addAll(songs(RECENT, first(PlayHistory.get().list(), ROW_MAX), str(R.string.recently_played), false));
 					case STATIONS -> stations(l, str(R.string.radio_recent), ROW_MAX);
-					case MOODS -> moods(l, str(R.string.radio_moods), 6);
+					case MOODS -> moods(l, str(R.string.radio_moods), Mood.all(false), 6);
+					case GENRES -> moods(l, str(R.string.radio_genres), RadioPlayer.get().genres(false), 6);
 				}
 			}
 			return l;
@@ -403,7 +405,8 @@ final class CarBrowser {
 				IconTile.uri(R.drawable.new_releases, PURPLE), music, LIST_ITEM));
 		l.add(folder(TRENDING, str(R.string.car_trending), null, IconTile.uri(R.drawable.trending, ORANGE), music, LIST_ITEM));
 		stations(l, str(R.string.radio_recent), 12);
-		moods(l, str(R.string.radio_moods), Mood.values().length);
+		moods(l, str(R.string.radio_moods), Mood.all(false), 20);
+		moods(l, str(R.string.radio_genres), RadioPlayer.get().genres(false), 20);
 		return l;
 	}
 
@@ -415,7 +418,7 @@ final class CarBrowser {
 		Song now = Song.of(Discover.playing(cb));
 		if ((now != null) && (now.videoId() != null)) {
 			to.add(playable(RADIO + RADIO_CURRENT, str(R.string.radio_from_playing), now.shownTitle(),
-					IconTile.uri(R.drawable.radio, GREEN), group, null));
+					StationArt.uri(now), group, null));
 			seen.add(now.id);
 			n++;
 		}
@@ -439,15 +442,17 @@ final class CarBrowser {
 
 	private MediaItem station(Song s, @Nullable String group) {
 		String id = RADIO + Uri.encode(s.id) + '/' + Uri.encode(s.title) + '/' + Uri.encode((s.artist == null) ? "" : s.artist);
-		return playable(id, RadioPlayer.nameOf(ctx(), s), s.shownArtist(), art(s.videoId(), R.drawable.radio, GREEN), group, null);
+		return playable(id, RadioPlayer.nameOf(ctx(), s), s.shownArtist(), StationArt.uri(s), group, null);
 	}
 
-	private void moods(List<MediaItem> to, @Nullable String group, int max) {
+	private void moods(List<MediaItem> to, @Nullable String group, List<Mood> moods, int max) {
 		if (!RadioPlayer.isAvailable()) return;
+		RadioPlayer.get().loadArt(lib);
 		int n = 0;
-		for (Mood m : Mood.values()) {
+		for (Mood m : moods) {
 			if (n++ >= max) return;
-			to.add(playable(RADIO + Uri.encode(RadioPlayer.stationOf(m).id), str(m.title), null, IconTile.uri(m.icon, m.color), group, null));
+			Song s = RadioPlayer.stationOf(m);
+			to.add(playable(RADIO + Uri.encode(s.id), str(m.title), null, StationArt.uri(s), group, null));
 		}
 	}
 

@@ -59,10 +59,32 @@ Built December 2026. The parts that only a car can show are listed at the end: n
 - **Moods** play from YouTube Music's own playlists for the mood (`Mood`'s ids, `YoutubeMusic#playlist`, shuffled; the next one follows when it has played).
   They started from a search before, which finds almost only hour-long mixes: Workout found nothing at all, Road trip the same one song each time. YouTube's
   page of a mood (`FEmusic_moods_and_genres_category`) answers only some of the requests (seen from the cloud session), the playlists all of them, so their
-  ids are kept in the app. "Moods from my artists" (`MOODS_MINE`, Music discovery) is off by default; a search is still the last resort.
+  ids are kept in the app. Since the round below that is only for a user without any listening to go by; a search is still the last resort.
 - A song that takes 10 to 20 s to begin, or a pause of that length after one, in YouTube's page may be YouTube's advert (`page paused during a switch`
   every 10 s, `ad=true` in the `PLAY` line).
 - "Show the queue when playing" also counts for Start radio / Play in a row's menu (`MediaItemMenuHandler#onPlay`), and the New, Radio and Recent widgets have it.
+
+## Moods, genres and the widgets, second round
+
+- **Moods and genres** are one enum, `Mood` (`isGenre`); stations are `mood:<NAME>`, never kept among the user's own. They are made from what the user
+  listens to (`MOODS_MINE`, on by default): `Taste` collects the YouTube songs of the history (plays, the last three weeks double), Favorites, playlists and
+  downloads; `Taste#seeds` draws a few of them, others each time and of different artists; `YoutubeMusic#tuned` gives the radio of each tuned to the mood
+  (`RadioPlayer#own`), and they take turns, songs by the user's own artists first. Going on, it is made anew from other songs.
+- **`RDAT<code>v<videoId>`** is the list behind the buttons over YouTube Music's queue (Chill, Rock...). The codes in `Mood` were read from those buttons on 26
+  December 2026. They work for songs that show no such button too, for most songs; an unknown pair answers with nothing, then the next song is tried.
+  J-pop, Mandopop, classical and reggae have no short code: the plain radio of a song known to be of it, else YouTube Music's playlists.
+- **Which genre a song is of**: the names of those buttons (`Station#tags`, matched by `Mood#isTag`), kept as `kind:<videoId>` and cleared with the history.
+  `loadArt` asks for the songs listened to most, eight at a time. Genres played most come first (`RadioPlayer#genres`), and such songs are drawn 12 times
+  likelier for that mood or genre; ones known for something else hardly (Chill from a metal song is no chill). Malay and Indonesian songs often have no
+  buttons: they still seed everything, they only say nothing about the order.
+- A search for "artist + mood" was tried first and was poor (covers, reversed versions). `RadioPlayer#isSong` leaves out mixes, clips and the like.
+- **Covers**: `provider/StationArt` (`station:` addresses, for the app and the car): four album arts under the mood's colour and icon, a song's station its own
+  art under the radio sign. Drawn once per set of pictures, then a file. The veil is light on purpose (the user asked to see more of the art).
+- **States**: `RadioPlayer#getLoading` / `getPlaying`; `TileGlow` draws the ring that turns while a station loads and the lit edge while it plays. It only
+  animates while loading. New releases: `refresh` tells how many songs are new, for the message.
+- **`KEEP_STATIONS`** (`radio_keep`): whether a song a radio was started from stays among the stations.
+- **Widgets** `new`, `radio`, `recent`, `most` go down to 1x1; one cell high they are a strip (`SongsWidget`). `most` is `PlayHistory#most` with the counts; an old
+  `recent` card set to "most played" becomes one (`HomeModel`).
 
 ## Now playing in the car: the buttons, the length (second round)
 
@@ -82,6 +104,8 @@ Built December 2026. The parts that only a car can show are listed at the end: n
 
 - `tools/gw app-tests --tests "*CarBrowserTest"` asks as Android Auto does and plays what it taps; `DiscoverTest`, `YoutubeMusicTest`.
 - `SHOTS=<dir> tools/gw app-tests --tests "*DiscoverShotsTest.phone"` draws the widgets (needs the covers of `tools/pictures/covers.js`), one test at a time.
+- `LIVE="<videoId>=<artist>,..." tools/gw app-tests --tests "*LiveRadioTest"` asks YouTube for real and prints every mood's and genre's songs (`MOODS=CHILL,ROCK`
+  for some; needs `music.youtube.com`). `TasteTest`, `StationArtTest`. `StartTest` must run alone.
 - **Not covered**: how Android Auto lays the lists out, and the direct stream (YouTube's media servers could not be reached from the cloud session).
 
 Sources: https://developer.android.com/training/cars/media/create-media-browser/content-hierarchy , `.../content-styles` , `.../custom-browse-actions` ,

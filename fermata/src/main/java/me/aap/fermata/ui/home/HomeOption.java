@@ -2,6 +2,8 @@ package me.aap.fermata.ui.home;
 
 import androidx.annotation.Nullable;
 
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.IntFunction;
 
 /**
@@ -23,6 +25,11 @@ public final class HomeOption {
 	public IntFunction<String> format;
 	@Nullable
 	public Runnable action;
+	/** For a switch that is a setting of the app, not of the one widget: where it is read and written. */
+	@Nullable
+	public BooleanSupplier get;
+	@Nullable
+	public Consumer<Boolean> set;
 
 	private HomeOption(Kind kind, String key, CharSequence label) {
 		this.kind = kind;
@@ -33,6 +40,14 @@ public final class HomeOption {
 	public static HomeOption sw(String key, CharSequence label, boolean def) {
 		HomeOption o = new HomeOption(Kind.SWITCH, key, label);
 		o.defBool = def;
+		return o;
+	}
+
+	/** A switch of a setting that the whole app shares. */
+	public static HomeOption shared(CharSequence label, BooleanSupplier get, Consumer<Boolean> set) {
+		HomeOption o = new HomeOption(Kind.SWITCH, "", label);
+		o.get = get;
+		o.set = set;
 		return o;
 	}
 

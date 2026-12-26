@@ -14,6 +14,7 @@
     <string name="radio_now">Now playing</string>
     <string name="radio_recent">Your stations</string>
     <string name="radio_moods">Moods</string>
+    <string name="radio_genres">Genres</string>
     <string name="radio_forget">Remove this station</string>
     <string name="mood_chill">Chill</string>
     <string name="mood_road">Road trip</string>
@@ -25,6 +26,22 @@
     <string name="mood_acoustic">Acoustic</string>
     <string name="mood_throwback">Throwback</string>
     <string name="mood_calm">Calm piano</string>
+    <string name="genre_pop">Pop</string>
+    <string name="genre_rock">Rock</string>
+    <string name="genre_hiphop">Hip-hop</string>
+    <string name="genre_rnb">R&amp;B</string>
+    <string name="genre_electronic">Dance</string>
+    <string name="genre_indie">Indie</string>
+    <string name="genre_kpop">K-pop</string>
+    <string name="genre_jpop">J-pop</string>
+    <string name="genre_mandopop">Mandopop</string>
+    <string name="genre_latin">Latin</string>
+    <string name="genre_jazz">Jazz</string>
+    <string name="genre_classical">Classical</string>
+    <string name="genre_country">Country</string>
+    <string name="genre_metal">Metal</string>
+    <string name="genre_reggae">Reggae</string>
+    <string name="genre_soundtrack">Soundtracks</string>
     <string name="new_releases">New releases for you</string>
     <string name="new_music_videos">New music videos</string>
     <string name="recently_played">Recently played</string>
@@ -47,6 +64,7 @@
     <string name="car_row_recent_sub">The songs you played last</string>
     <string name="car_row_stations_sub">Radio stations you started, and ones to try</string>
     <string name="car_row_moods_sub">Ready-made radio for a mood</string>
+    <string name="car_row_genres_sub">Radio of a genre, the ones you play most first</string>
     <string name="car_media">Android Auto media screen</string>
     <string name="car_media_sub">The tabs and rows it shows in the car</string>
     <string name="car_buttons">Now playing buttons</string>
@@ -81,15 +99,17 @@
     <string name="car_media_tab_recent">Recents tab</string>
     <string name="car_media_tab_recent_sub">What you played, by day</string>
     <string name="car_media_tab_browse">Browse tab</string>
-    <string name="car_media_tab_browse_sub">New releases, trending, stations and moods</string>
+    <string name="car_media_tab_browse_sub">New releases, trending, stations, moods and genres</string>
     <string name="car_media_classic">Simple folder list</string>
     <string name="car_media_classic_sub">The old screen. Reconnect Android Auto to see it</string>
     <string name="car_media_rows">Rows on its Home tab</string>
     <string name="car_media_hint">Drag to reorder. Switch off the ones you don\'t want.</string>
     <string name="car_media_reset">Reset to defaults</string>
     <string name="car_media_reset_question">Put its tabs and rows back to how they were at first?</string>
-    <string name="moods_mine">Moods from my artists</string>
-    <string name="moods_mine_sub">Off: popular songs for the mood</string>
+    <string name="moods_mine">Moods and genres for me</string>
+    <string name="moods_mine_sub">Made from songs you play and save. Off: popular ones</string>
+    <string name="radio_keep">Keep the stations I start</string>
+    <string name="radio_keep_sub">Songs you start a radio from stay on the Radio card</string>
     <string name="new_releases_wifi">Only on Wi-Fi</string>
     <string name="new_releases_wifi_sub">Don\'t use mobile data to look for new songs</string>
     <string name="new_releases_look">Look now</string>
@@ -100,6 +120,6 @@
     <string name="play_history_sub">On this phone only. Never in Private Mode</string>
     <string name="play_history_clear">Clear play history</string>
     <string name="play_history_clear_sub">Forgets the songs you played</string>
-    <string name="play_history_clear_question">Forget all the songs you played? This can\'t be undone.</string>
+    <string name="play_history_clear_question">Forget all the songs you played, and how often? Recently played and Most played start again from nothing. This can\'t be undone.</string>
     <string name="play_history_cleared">Play history cleared</string>
 </resources>

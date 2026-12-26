@@ -53,7 +53,7 @@ public final class IconTile {
 		return bm;
 	}
 
-	private static void draw(Context ctx, Canvas c, int icon, int from, int to) {
+	static void draw(Context ctx, Canvas c, int icon, int from, int to) {
 		Drawable d = AppCompatResources.getDrawable(ctx, icon);
 		if (d == null) return;
 		d = d.mutate();

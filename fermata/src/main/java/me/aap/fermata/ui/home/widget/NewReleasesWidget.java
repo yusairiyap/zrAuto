@@ -1,6 +1,10 @@
 package me.aap.fermata.ui.home.widget;
 
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import android.text.format.DateUtils;
+import android.view.View;
+import android.view.animation.LinearInterpolator;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 
@@ -14,12 +18,16 @@ import me.aap.fermata.discover.Trending;
 import me.aap.fermata.ui.home.HomeHost;
 import me.aap.fermata.ui.home.HomeOption;
 import me.aap.fermata.ui.home.HomeWidgetType;
+import me.aap.fermata.ui.view.TopToast;
 import me.aap.fermata.util.NetworkState;
+import me.aap.utils.async.FutureSupplier;
 
 /** The latest songs of the artists the user plays, or what is trending: a tap plays it with the others behind it. */
 final class NewReleasesWidget extends SongsWidget {
 	private static final int TRENDING = 1;
 	private boolean loadingTrending;
+	private ImageView refresh;
+	private ObjectAnimator turning;
 
 	NewReleasesWidget(HomeHost host, HomeWidgetType type) {
 		super(host, type);
@@ -31,7 +39,8 @@ final class NewReleasesWidget extends SongsWidget {
 
 	@Override
 	protected void addHeaderExtras(LinearLayout head) {
-		ImageView refresh = iconButton(R.drawable.refresh, 30, ROLE_SECONDARY, R.string.home_refresh, () -> load(true));
+		refresh = iconButton(R.drawable.refresh, 30, ROLE_SECONDARY, R.string.home_refresh, () -> load(true));
+		trackSoft(refresh, 15);
 		head.addView(refresh);
 	}
 
@@ -86,17 +95,61 @@ final class NewReleasesWidget extends SongsWidget {
 		load(false);
 	}
 
+	/** The refresh button turns for as long as it is being looked for, and then comes to rest. */
+	@Override
+	protected void onWaiting(boolean on) {
+		if (refresh == null) return;
+		if (turning != null) turning.cancel();
+		turning = null;
+		if (on) {
+			turning = ObjectAnimator.ofFloat(refresh, View.ROTATION, 0f, 360f);
+			turning.setDuration(900);
+			turning.setRepeatCount(ValueAnimator.INFINITE);
+			turning.setInterpolator(new LinearInterpolator());
+			turning.start();
+		} else {
+			float at = refresh.getRotation() % 360f;
+			refresh.setRotation(at);
+			refresh.animate().rotation((at == 0f) ? 0f : 360f).setDuration(Math.round((360f - at) * 1.6f)).start();
+		}
+	}
+
+	@Override
+	protected void onInactive() {
+		super.onInactive();
+		// Nothing turns out of sight; it goes on when the card is back and still looking.
+		if (turning != null) turning.pause();
+	}
+
+	@Override
+	protected void onActive() {
+		super.onActive();
+		if (turning != null) turning.resume();
+	}
+
 	private void load(boolean force) {
+		if (force && !NetworkState.isOnline()) {
+			TopToast.show(R.drawable.network_off, R.string.no_network_now);
+			return;
+		}
 		if (!isTrending()) {
-			NewReleases.get().refresh(act().getLib(), force);
+			FutureSupplier<Integer> f = NewReleases.get().refresh(act().getLib(), force);
+			if (force && (f != null)) f.main().onCompletion((n, err) -> {
+				if (err != null) TopToast.show(R.drawable.network_weak, R.string.home_new_failed);
+				else if (n == 0) TopToast.show(R.drawable.new_releases, R.string.home_new_found_none);
+				else TopToast.show(R.drawable.new_releases, ctx.getResources().getQuantityString(R.plurals.home_new_found, n, n));
+			});
 			return;
 		}
 		if (loadingTrending || !NetworkState.isOnline()) return;
 		loadingTrending = true;
 		render();
-		Trending.load().onCompletion((l, err) -> {
+		Trending.load(force).onCompletion((l, err) -> {
 			loadingTrending = false;
 			render();
+			if (!force) return;
+			if ((err != null) || l.isEmpty()) TopToast.show(R.drawable.network_weak, R.string.home_new_failed);
+			else TopToast.show(R.drawable.trending, R.string.home_trending_done);
 		});
 	}
 }

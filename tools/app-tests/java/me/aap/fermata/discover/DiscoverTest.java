@@ -63,6 +63,58 @@ public class DiscoverTest {
 	}
 
 	@Test
+	public void aStationIsKeptOnceAndInItsPlace() {
+		List<Song> l = new ArrayList<>();
+		l.add(RadioPlayer.stationOf(Mood.CHILL));
+		l = RadioPlayer.withStation(l, new Song("a", "A", null, 0, 0), 1);
+		// The moods are always there: one kept by an earlier version goes.
+		assertEquals("[A]", l.toString());
+		l = RadioPlayer.withStation(l, new Song("b", "B", null, 0, 0), 2);
+		assertEquals("[B, A]", l.toString());
+		l = RadioPlayer.withStation(l, new Song("a", "A", null, 0, 0), 3);
+		assertEquals("[B, A]", l.toString());
+		assertEquals(3, l.get(1).time);
+		for (int i = 0; i < 30; i++) l = RadioPlayer.withStation(l, new Song("s" + i, "S" + i, null, 0, 0), i);
+		assertEquals(20, l.size());
+		assertEquals("s29", l.get(0).id);
+	}
+
+	@Test
+	public void aMoodHasTheUsersArtistsAmongTheOthers() {
+		List<String> mine = List.of("Dato' Sudirman", "Dakku");
+		assertTrue(RadioPlayer.isBy(v("1", "Pelangi Petang", "Dato' Sudirman - Topic"), mine));
+		assertTrue(RadioPlayer.isBy(v("2", "Dakku - Something", "Some Label"), mine));
+		assertTrue(RadioPlayer.isBy(v("3", "Song", "DakkuVEVO"), mine));
+		assertEquals(false, RadioPlayer.isBy(v("4", "Best of Dakkuma", "Dakkuma"), mine));
+		assertEquals(false, RadioPlayer.isBy(v("5", "Song", null), mine));
+
+		List<Video> own = List.of(v("a", "A", "x"), v("b", "B", "x"));
+		List<Video> like = List.of(v("a", "A", "x"), v("1", "1", "y"), v("2", "2", "y"), v("1", "1", "y"), v("3", "3", "y"), v("4", "4", "y"), v("5", "5", "y"));
+		assertEquals("a 1 2 b 3 4 5", ids(RadioPlayer.mixed(own, like)));
+		assertEquals("a b", ids(RadioPlayer.mixed(own, List.of())));
+	}
+
+	@Test
+	public void moodStationsTakeTurnsAndKeepToSongs() {
+		assertEquals("a c b d", ids(RadioPlayer.inTurns(List.of(List.of(v("a", "A", "x"), v("b", "B", "x")), List.of(v("c", "C", "x"), v("a", "A", "x"), v("d", "D", "x"))))));
+		assertEquals(0, RadioPlayer.inTurns(List.of()).size());
+		assertTrue(RadioPlayer.isSong(v("1", "Sephia", "Sheila On 7")));
+		assertEquals(false, RadioPlayer.isSong(v("2", "Kangen (Reverse Version)", "x")));
+		assertEquals(false, RadioPlayer.isSong(v("3", "XG & AIKI Dance perform practice ver.", "x")));
+		assertEquals(false, RadioPlayer.isSong(new Video("4", "Best of 2000s", "x", null, 3600_000)));
+	}
+
+	@Test
+	public void whatIsPlayedOftenOutlastsWhatWasPlayedOnce() {
+		List<Song> l = new ArrayList<>();
+		for (int k = 0; k < 3; k++) l = PlayHistory.withPlayed(l, new Song("mine", "Mine", null, 0, 0), k);
+		for (int i = 0; i < 350; i++) l = PlayHistory.withPlayed(l, new Song("s" + i, "S" + i, null, 0, 0), i);
+		assertEquals(300, l.size());
+		assertEquals("mine", l.get(299).id);
+		assertEquals(3, l.get(299).plays);
+	}
+
+	@Test
 	public void newReleasesAreRecentSongsOnce() {
 		long now = 100 * DAY;
 		List<YoutubeChannel.Release> feed = new ArrayList<>();

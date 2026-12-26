@@ -13,7 +13,7 @@ import android.view.animation.LinearInterpolator;
 
 /**
  * Grey rows with a light sweeping over them, standing in for a list while it loads: a picture
- * square and two lines of text per row, as many rows as fit. It only animates while it is on screen.
+ * square and two lines of text per row, as many rows as fit; or covers side by side ({@link #setCovers}). It only animates while it is on screen.
  */
 public final class HomeSkeleton extends View {
 	private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -27,6 +27,10 @@ public final class HomeSkeleton extends View {
 	private int thumbH = 40;
 	private boolean thumbs = true;
 	private int cols = 1;
+	/** The side of a cover, 0 for rows; the room between two of them, and whether each has its two lines under it. */
+	private int cover;
+	private int coverGap;
+	private boolean coverNames;
 	private float phase;
 	private ValueAnimator anim;
 
@@ -50,6 +54,14 @@ public final class HomeSkeleton extends View {
 		this.thumbH = thumbH;
 		this.thumbs = thumbW > 0;
 		this.cols = Math.max(1, cols);
+		invalidate();
+	}
+
+	/** Covers of {@code size} pixels, as many as fit, instead of rows. */
+	public void setCovers(int size, int gap, boolean names) {
+		cover = size;
+		coverGap = gap;
+		coverNames = names;
 		invalidate();
 	}
 
@@ -90,7 +102,28 @@ public final class HomeSkeleton extends View {
 		paint.setShader(null);
 	}
 
+	private void covers(Canvas c) {
+		float tall = cover + (coverNames ? 32 * dp : 0f);
+		int rows = Math.max(1, (int) ((getHeight() + coverGap) / (tall + coverGap)));
+		for (int r = 0; r < rows; r++) {
+			float y = r * (tall + coverGap);
+			for (float x = 0; x < getWidth(); x += cover + coverGap) {
+				rect.set(x, y, x + cover, y + cover);
+				c.drawRoundRect(rect, 12 * dp, 12 * dp, paint);
+				if (!coverNames) continue;
+				rect.set(x, y + cover + 6 * dp, x + cover * 0.78f, y + cover + 16 * dp);
+				c.drawRoundRect(rect, 5 * dp, 5 * dp, paint);
+				rect.set(x, y + cover + 21 * dp, x + cover * 0.5f, y + cover + 30 * dp);
+				c.drawRoundRect(rect, 5 * dp, 5 * dp, paint);
+			}
+		}
+	}
+
 	private void shapes(Canvas c) {
+		if (cover > 0) {
+			covers(c);
+			return;
+		}
 		float row = rowDp * dp;
 		int rows = Math.max(1, (int) (getHeight() / row));
 		float gutter = 10 * dp;

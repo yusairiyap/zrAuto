@@ -26,8 +26,13 @@ public final class Trending {
 
 	/** Completes on the main thread. */
 	public static FutureSupplier<List<Song>> load() {
+		return load(false);
+	}
+
+	/** {@code force}: asked for anew, however fresh the list is. */
+	public static FutureSupplier<List<Song>> load(boolean force) {
 		synchronized (Trending.class) {
-			if (!songs.isEmpty() && ((SystemClock.elapsedRealtime() - at) < FRESH_MS)) return Completed.completed(cached());
+			if (!force && !songs.isEmpty() && ((SystemClock.elapsedRealtime() - at) < FRESH_MS)) return Completed.completed(cached());
 		}
 		return App.get().getExecutor().submitTask(() -> {
 			List<Song> l = new ArrayList<>();

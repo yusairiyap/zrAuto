@@ -172,6 +172,8 @@ public final class HomeModel {
 				String type = io.getString("type");
 				if (HomeWidgets.find(type) == null) continue; // A widget this build doesn't have.
 				JSONObject opts = io.optJSONObject("o");
+				// Recently played had an option for it before Most played was a widget of its own.
+				if (type.equals("recent") && (opts != null) && (opts.remove("order") instanceof Integer order) && (order == 1)) type = "most";
 				c.items.add(new Item(io.getString("id"), type, (opts != null) ? opts : new JSONObject()));
 			}
 			if (c.items.isEmpty()) continue;

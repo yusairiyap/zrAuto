@@ -29,6 +29,8 @@ import me.aap.fermata.util.DiagnosticLog;
 import me.aap.fermata.util.LogCat;
 import me.aap.fermata.util.NetworkState;
 import me.aap.utils.app.App;
+import me.aap.utils.async.Completed;
+import me.aap.utils.async.FutureSupplier;
 
 /**
  * "Start radio": a song followed by songs that go with it, for as long as one listens. As music they are the Music queue, which
@@ -40,6 +42,13 @@ public final class RadioPlayer extends SongStore {
 	public static final String MOOD = "mood:";
 	private static final String KEY_ACTIVE = "active";
 	private static final String KEY_MORE = "more";
+	/** The station the Music queue is, as a song is kept. */
+	private static final String KEY_STATION = "station";
+	/** In front of a mood's name: the videos whose pictures are on its cover. */
+	private static final String KEY_ART = "art:";
+	/** In front of a video's id: the genres it is of and the moods it suits, as far as YouTube Music told. */
+	private static final String KEY_KIND = "kind:";
+	private static final int ART = 4;
 	private static final int MAX_RECENT = 20;
 	private static final int FEW_LEFT = 5;
 	private static final int KEEP_PLAYED = 60;
@@ -47,6 +56,15 @@ public final class RadioPlayer extends SongStore {
 	private final Random random = new Random();
 	private int generation;
 	private boolean loadingMore;
+	private boolean loadingArt;
+	private long artTriedAt;
+	private long artPause = 10 * 60_000L;
+	/** What the user listens to, as it was found last. */
+	@Nullable
+	private volatile Taste taste;
+	/** The id of the station whose songs are being looked for. */
+	@Nullable
+	private String loading;
 	/** The station that fills Up next while its videos are watched. */
 	@Nullable
 	private VideoRadio watched;
@@ -57,6 +75,7 @@ public final class RadioPlayer extends SongStore {
 		String more;
 		String last;
 		boolean loading;
+		Song station;
 	}
 
 	private RadioPlayer() {
@@ -85,6 +104,172 @@ public final class RadioPlayer extends SongStore {
 
 	public static Song stationOf(Mood m) {
 		return new Song(MOOD + m.name(), m.name(), null, 0, 0);
+	}
+
+	/** The id of the station being started, whose songs are not there yet. The listeners are told when it changes. */
+	@Nullable
+	public String getLoading() {
+		return loading;
+	}
+
+	private void setLoading(@Nullable String id) {
+		if (java.util.Objects.equals(loading, id)) return;
+		loading = id;
+		changed();
+	}
+
+	/** The station that plays now, as music or watched; null when it is something else that does. */
+	@Nullable
+	public Song getPlaying(MediaSessionCallback cb) {
+		if (MusicPlayer.isWatchingYoutube(cb)) return (watched == null) ? null : watched.station;
+		if ((MusicPlayer.getCurrentTrack(cb) == null) || !prefs().getBoolean(KEY_ACTIVE, false)) return null;
+		String s = prefs().getString(KEY_STATION, null);
+		if (s == null) return null;
+		try {
+			return Song.fromJson(new org.json.JSONObject(s));
+		} catch (org.json.JSONException ex) {
+			return null;
+		}
+	}
+
+	// ---- Covers of the moods ----
+
+	/** The videos whose pictures make up {@code m}'s cover: of the songs it played last, or would play; none if not known yet. */
+	public List<String> artOf(Mood m) {
+		String s = prefs().getString(KEY_ART + m.name(), "");
+		return s.isEmpty() ? List.of() : List.of(s.split(","));
+	}
+
+	private void setArt(Mood m, List<Video> videos) {
+		StringBuilder b = new StringBuilder();
+		int n = 0;
+		for (Video v : videos) {
+			if (n++ == ART) break;
+			b.append((b.length() == 0) ? "" : ",").append(v.videoId);
+		}
+		if (n >= ART) prefs().edit().putString(KEY_ART + m.name(), b.toString()).apply();
+	}
+
+	/**
+	 * Has the moods and genres that were never played get their covers, once, and learns which genres the songs listened to most
+	 * are of, a few at a time; while nothing is starting to play. On the main thread.
+	 */
+	public void loadArt(MediaLib lib) {
+		if (loadingArt || !isAvailable() || !NetworkState.isOnline()) return;
+		long now = android.os.SystemClock.elapsedRealtime();
+		if ((artTriedAt != 0) && ((now - artTriedAt) < artPause)) return;
+		loadingArt = true;
+		artTriedAt = now;
+		tasteOf(lib).then(t -> App.get().getExecutor().submitTask(() -> {
+			int failed = 0;
+			int asked = 0;
+			for (Taste.Liked s : t.songs.subList(0, Math.min(KINDS_OF, t.songs.size()))) {
+				if ((failed >= 3) || (asked >= 8)) break;
+				if (prefs().contains(KEY_KIND + s.videoId)) continue;
+				asked++;
+				calmly();
+				try {
+					setKinds(s.videoId, YoutubeMusic.radio(s.videoId).tags);
+				} catch (IOException ex) {
+					failed++;
+				}
+			}
+			if (asked > 0) changed();
+			int covers = 0;
+			for (Mood m : Mood.values()) {
+				if (failed >= 3) break;
+				if (!artOf(m).isEmpty()) continue;
+				covers++;
+				calmly();
+				try {
+					List<Video> videos = own(m, t, 1);
+					if (videos.size() < ART) videos = YoutubeMusic.playlist(m.playlists().get(0)).videos;
+					// Played meanwhile: that says more.
+					if (artOf(m).isEmpty()) setArt(m, videos);
+					changed();
+				} catch (IOException ex) {
+					failed++;
+				}
+			}
+			DiagnosticLog.log(LogCat.MUSIC, "mood covers", "asked=" + covers, "songsLookedAt=" + asked, "failed=" + failed);
+			return (failed == 0) && (asked < 8);
+		})).main().onCompletion((done, err) -> {
+			loadingArt = false;
+			// Nothing left to ask for but the genres of what is played from now on.
+			artPause = ((done != null) && done) ? (3 * 60 * 60_000L) : (10 * 60_000L);
+			if (err != null) DiagnosticLog.w(LogCat.MUSIC, "mood covers failed", err);
+		});
+	}
+
+	/** One request after the other with some time between them, not dozens at once: YouTube turns those away. Not on the main thread. */
+	private static void calmly() {
+		android.os.SystemClock.sleep(1500);
+		me.aap.fermata.util.PlaybackCalm.awaitSteady(20_000);
+	}
+
+	// ---- What the user listens to ----
+
+	private static final int KINDS_OF = 40;
+
+	/** Nothing when the user wants the popular songs. */
+	private FutureSupplier<Taste> tasteOf(MediaLib lib) {
+		if (!DiscoverPrefs.is(DiscoverPrefs.MOODS_MINE)) return Completed.completed(Taste.NONE);
+		return Taste.of(lib).map(t -> taste = t);
+	}
+
+	/** Without the library to ask: as it was found last, or what the play history tells. */
+	private Taste lastTaste() {
+		if (!DiscoverPrefs.is(DiscoverPrefs.MOODS_MINE)) return Taste.NONE;
+		Taste t = taste;
+		return (t != null) ? t : Taste.ofHistory();
+	}
+
+	private void setKinds(String videoId, List<String> tags) {
+		StringBuilder b = new StringBuilder();
+		for (Mood m : Mood.values()) {
+			for (String t : tags) {
+				if (!m.isTag(t)) continue;
+				b.append((b.length() == 0) ? "" : ",").append(m.name());
+				break;
+			}
+		}
+		prefs().edit().putString(KEY_KIND + videoId, b.toString()).apply();
+	}
+
+	/** The play history was cleared: what was learnt from it goes too. */
+	void forgetTaste() {
+		taste = null;
+		SharedPreferences.Editor e = prefs().edit();
+		for (String k : prefs().getAll().keySet()) if (k.startsWith(KEY_KIND)) e.remove(k);
+		e.apply();
+	}
+
+	private boolean isKind(String videoId, Mood m) {
+		return (',' + prefs().getString(KEY_KIND + videoId, "") + ',').contains(',' + m.name() + ',');
+	}
+
+	/** How good a song is to start {@code m} from: known to suit it, unknown, or known for something else (metal for Chill). */
+	private double suits(String videoId, Mood m) {
+		return isKind(videoId, m) ? 12 : prefs().getString(KEY_KIND + videoId, "").isEmpty() ? 1 : 0.2;
+	}
+
+	/** The genres, the ones of the songs played most first; {@code known}: only those. */
+	public List<Mood> genres(boolean known) {
+		List<Mood> all = Mood.all(true);
+		if (!DiscoverPrefs.is(DiscoverPrefs.MOODS_MINE)) return known ? List.of() : all;
+		int[] score = new int[Mood.values().length];
+		for (Song s : PlayHistory.get().list()) {
+			String id = s.videoId();
+			String kinds = (id == null) ? "" : prefs().getString(KEY_KIND + id, "");
+			if (kinds.isEmpty()) continue;
+			for (String k : kinds.split(",")) {
+				Mood m = Mood.find(k);
+				if ((m != null) && m.isGenre()) score[m.ordinal()] += 1 + Math.min(10, s.plays);
+			}
+		}
+		if (known) all.removeIf(m -> score[m.ordinal()] == 0);
+		all.sort((a, b) -> Integer.compare(score[b.ordinal()], score[a.ordinal()]));
+		return all;
 	}
 
 	public void forget(String id) {
@@ -120,6 +305,7 @@ public final class RadioPlayer extends SongStore {
 		Video song = station.video();
 		if ((mood == null) && (song == null)) return false;
 		int gen = ++generation;
+		setLoading(station.id);
 		MediaLib lib = cb.getMediaLib();
 		String name = nameOf(lib.getContext(), station);
 		DiagnosticLog.log(LogCat.MUSIC, "radio: start", "station=" + station.id, "name=" + name);
@@ -132,29 +318,43 @@ public final class RadioPlayer extends SongStore {
 			alone = true;
 		}
 		boolean queued = alone;
-		String artist = ((mood != null) && DiscoverPrefs.is(DiscoverPrefs.MOODS_MINE)) ? someArtist() : null;
 		if (!alone && !watching) cb.showLookingUp();
-		App.get().getExecutor().submitTask(() -> {
-			if (mood != null) return moodStation(mood, artist);
-			return new Loaded(song, YoutubeMusic.radio(song.videoId));
-		}).main().onCompletion((l, err) -> {
+		FutureSupplier<Taste> liked = (mood == null) ? Completed.completed(Taste.NONE) : tasteOf(lib);
+		liked.then(t -> App.get().getExecutor().submitTask(() -> {
+			if (mood != null) return moodStation(mood, t);
+			YoutubeMusic.Station s = YoutubeMusic.radio(song.videoId);
+			setKinds(song.videoId, s.tags);
+			return new Loaded(song, s);
+		})).main().onCompletion((l, err) -> {
 			if (gen != generation) return;
+			loading = null;
 			if ((l == null) || (l.station.videos.isEmpty())) {
 				if (err != null) DiagnosticLog.w(LogCat.MUSIC, "radio: failed", err, "station=" + station.id);
+				changed();
 				TopToast.show(R.drawable.network_weak, R.string.radio_failed);
 				cb.lookUpFailed(lib.getContext().getString(R.string.radio_failed));
 				return;
 			}
 			List<Video> videos = fromSeed(l.seed, l.station.videos);
 			DiagnosticLog.log(LogCat.MUSIC, "radio: loaded", "songs=" + videos.size(), "watching=" + watching, "more=" + (l.station.more != null));
-			remember(station);
-			if (watching && watch(cb, videos, l.station.more)) return;
+			if (mood != null) setArt(mood, videos);
+			else if (DiscoverPrefs.is(DiscoverPrefs.KEEP_STATIONS)) remember(station);
+			if (watching && watch(cb, videos, l.station.more, station)) {
+				changed();
+				return;
+			}
 			if (queued) append(lib, videos.subList(1, videos.size()), name);
 			else play(cb, videos, name);
 			SharedPreferences.Editor e = prefs().edit();
 			if (l.station.more == null) e.remove(KEY_MORE);
 			else e.putString(KEY_MORE, l.station.more);
+			try {
+				e.putString(KEY_STATION, station.toJson().toString());
+			} catch (org.json.JSONException ex) {
+				e.remove(KEY_STATION);
+			}
 			e.apply();
+			changed();
 		});
 		return true;
 	}
@@ -163,6 +363,7 @@ public final class RadioPlayer extends SongStore {
 	public void startFound(MediaSessionCallback cb, String query) {
 		if (!isAvailable() || !NetworkState.isOnline()) return;
 		int gen = ++generation;
+		setLoading(null);
 		cb.showLookingUp();
 		App.get().getExecutor().submitTask(() -> YoutubeSearch.search(query, 5)).main().onCompletion((l, err) -> {
 			if (gen != generation) return;
@@ -180,15 +381,24 @@ public final class RadioPlayer extends SongStore {
 		return l;
 	}
 
-	/** Songs for a mood: by one of the user's own artists where that was asked for, else what YouTube Music picks for it. */
-	private Loaded moodStation(Mood m, @Nullable String artist) throws IOException {
-		if (artist != null) {
-			List<Video> l = new ArrayList<>();
-			songs(artist + ' ' + m.query, l);
-			if (!l.isEmpty()) return fromSearch(l);
+	/** Songs for a mood or genre: made from what the user listens to ({@link #own}), or without any what YouTube Music picks. */
+	private Loaded moodStation(Mood m, Taste t) throws IOException {
+		List<Video> own = own(m, t, STATIONS);
+		YoutubeMusic.Station s = null;
+		// None, or too few to listen to: what is popular for the mood, with the user's own artists first.
+		// To focus, songs one knows are not enough: there is some without words among them.
+		if ((own.size() < MIN_OWN) || (m == Mood.FOCUS)) s = moodSongs(m);
+		if (!own.isEmpty() || (s != null)) {
+			List<Video> l = new ArrayList<>(own);
+			if (s != null) l = mixed(l, s.videos);
+			List<Video> theirs = new ArrayList<>();
+			for (Video v : l) if ((theirs.size() < OWN_SONGS) && isBy(v, t.artists)) theirs.add(v);
+			l = mixed(theirs, l);
+			DiagnosticLog.log(LogCat.MUSIC, "radio: mood made", "mood=" + m.name(), "own=" + own.size(), "byOwnArtists=" + theirs.size(),
+					"songs=" + l.size(), "liked=" + t.songs.size());
+			// Going on, it is made anew, from other songs of the user.
+			return new Loaded(l.get(0), new YoutubeMusic.Station(l, (s != null) ? s.more : (MOOD + m.name())));
 		}
-		YoutubeMusic.Station s = moodSongs(m);
-		if (s != null) return new Loaded(s.videos.get(0), s);
 		// The playlists are gone, then: a song that a search finds, and its radio.
 		List<Video> l = new ArrayList<>();
 		for (String more : new String[]{"", " official video"}) {
@@ -196,6 +406,68 @@ public final class RadioPlayer extends SongStore {
 		}
 		if (l.isEmpty()) throw new IOException("Nothing found for " + m.query);
 		return fromSearch(l);
+	}
+
+	private static final int STATIONS = 3;
+	private static final int MIN_OWN = 15;
+
+	/**
+	 * Songs of the mood that go with what the user listens to: the radios of {@code stations} of their songs, others each time,
+	 * tuned to the mood, taking turns. For a genre YouTube Music can't tune to, the plain radios of the ones known to be of it.
+	 */
+	private List<Video> own(Mood m, Taste t, int stations) {
+		if (t.isEmpty()) return new ArrayList<>();
+		boolean tune = m.codes.length != 0;
+		if (!tune && !m.isGenre()) return new ArrayList<>();
+		List<List<Video>> found = new ArrayList<>(stations);
+		long start = android.os.SystemClock.elapsedRealtime();
+		int failed = 0;
+		for (Taste.Liked s : t.seeds(l -> suits(l.videoId, m), random, stations * 2 + 1)) {
+			// One to wait for is enough where the connection is slow, and nobody waits long for none.
+			long took = android.os.SystemClock.elapsedRealtime() - start;
+			if ((found.size() == stations) || (failed == 2) || (took > (found.isEmpty() ? 6000 : 2500))) break;
+			if (!tune && !isKind(s.videoId, m)) continue;
+			// Known for something else: only for want of a better one.
+			if (!found.isEmpty() && (suits(s.videoId, m) < 1)) continue;
+			try {
+				List<Video> l = tune ? YoutubeMusic.tuned(s.videoId, m.codes[random.nextInt(m.codes.length)]).videos : YoutubeMusic.radio(s.videoId).videos;
+				l = new ArrayList<>(l);
+				l.removeIf(v -> !isSong(v));
+				if (l.size() < 5) continue;
+				java.util.Collections.shuffle(l, random);
+				found.add(l);
+			} catch (IOException ex) {
+				failed++;
+				DiagnosticLog.w(LogCat.MUSIC, "radio: own mood failed", ex, "mood=" + m.name());
+			}
+		}
+		return inTurns(found);
+	}
+
+	/** Not a mix of an hour, a clip of a few seconds, or something about a song. */
+	static boolean isSong(Video v) {
+		return ((v.durationMs <= 0) || ((v.durationMs >= 75_000) && (v.durationMs <= 9 * 60_000))) &&
+				!NewReleases.NOT_A_SONG.matcher(v.title).find() && !NOT_THE_SONG.matcher(v.title).find();
+	}
+
+	private static final java.util.regex.Pattern NOT_THE_SONG = java.util.regex.Pattern.compile(
+			"\\b(reversed?|backwards?|8d audio|ringtone|dance (practice|perform\\w*)|cover by|tik ?tok|mashup|nightcore|sped up|slowed)\\b",
+			java.util.regex.Pattern.CASE_INSENSITIVE);
+
+	/** The first of each, then the second of each, and so on; each song once. */
+	static List<Video> inTurns(List<List<Video>> lists) {
+		List<Video> all = new ArrayList<>();
+		Set<String> seen = new HashSet<>();
+		boolean more = true;
+		for (int i = 0; more; i++) {
+			more = false;
+			for (List<Video> l : lists) {
+				if (i >= l.size()) continue;
+				more = true;
+				if (seen.add(l.get(i).videoId)) all.add(l.get(i));
+			}
+		}
+		return all;
 	}
 
 	/** One of the first found, another one each time. */
@@ -227,18 +499,36 @@ public final class RadioPlayer extends SongStore {
 		}
 	}
 
-	/** One of the artists played most, another one each time; null with nothing played yet. */
-	@Nullable
-	private String someArtist() {
-		java.util.Map<String, Integer> plays = new java.util.HashMap<>();
-		for (Song s : PlayHistory.get().list()) {
-			String a = s.shownArtist();
-			if ((a != null) && !a.isEmpty()) plays.merge(a, Math.max(1, s.plays), Integer::sum);
+	private static final int OWN_SONGS = 6;
+
+	/** Whether {@code v} is by one of {@code artists}, as far as its channel and title tell. */
+	static boolean isBy(Video v, List<String> artists) {
+		String ch = MusicTrackItem.cleanArtist(v.channel);
+		String c = (ch == null) ? "" : ch.toLowerCase(java.util.Locale.ROOT);
+		String t = ' ' + v.title.toLowerCase(java.util.Locale.ROOT) + ' ';
+		for (String a : artists) {
+			String n = a.trim().toLowerCase(java.util.Locale.ROOT);
+			if (n.length() < 2) continue;
+			if (c.equals(n) || c.startsWith(n + ',') || c.startsWith(n + " &") || c.equals(n + "vevo") || c.equals(n.replace(" ", "") + "vevo") ||
+					c.equals(n + " official") || t.startsWith(' ' + n + " - ")) return true;
 		}
-		List<String> l = new ArrayList<>(plays.keySet());
-		if (l.isEmpty()) return null;
-		l.sort((a, b) -> Integer.compare(plays.get(b), plays.get(a)));
-		return l.get(random.nextInt(Math.min(10, l.size())));
+		return false;
+	}
+
+	/** {@code own} among {@code others}: one, then two of the others, and so on; each song once. */
+	static List<Video> mixed(List<Video> own, List<Video> others) {
+		List<Video> l = new ArrayList<>(own.size() + others.size());
+		Set<String> seen = new HashSet<>();
+		for (Video v : own) seen.add(v.videoId);
+		List<Video> rest = new ArrayList<>();
+		for (Video v : others) if (seen.add(v.videoId)) rest.add(v);
+		int r = 0;
+		for (Video v : own) {
+			l.add(v);
+			for (int i = 0; (i < 2) && (r < rest.size()); i++) l.add(rest.get(r++));
+		}
+		l.addAll(rest.subList(r, rest.size()));
+		return l;
 	}
 
 	/** The station's songs with the one it is made from first, once. */
@@ -271,22 +561,37 @@ public final class RadioPlayer extends SongStore {
 	}
 
 	private void remember(Song s) {
+		save(withStation(list(), s, System.currentTimeMillis()));
+	}
+
+	/** A new one comes first; one started again stays where it is, or the covers would change places under the finger. */
+	static List<Song> withStation(List<Song> old, Song s, long now) {
+		Song n = new Song(s.id, s.title, s.artist, now, 1);
 		List<Song> l = new ArrayList<>();
-		l.add(new Song(s.id, s.title, s.artist, System.currentTimeMillis(), 1));
-		for (Song o : list()) {
-			if (!o.id.equals(s.id) && (l.size() < MAX_RECENT)) l.add(o);
+		boolean had = false;
+		for (Song o : old) {
+			// The moods are always there: earlier versions kept them here too.
+			if (moodOf(o) != null) continue;
+			boolean same = o.id.equals(s.id);
+			had |= same;
+			l.add(same ? n : o);
 		}
-		save(l);
+		if (!had) l.add(0, n);
+		return (l.size() > MAX_RECENT) ? new ArrayList<>(l.subList(0, MAX_RECENT)) : l;
 	}
 
 	// ---- Going on ----
 
 	/** The Music queue was filled anew (or emptied): it only goes on as a radio if that is what it was filled with. */
 	public void queueReplaced(boolean radio) {
-		if (!radio) generation++;
+		if (!radio) {
+			generation++;
+			setLoading(null);
+		}
 		SharedPreferences p = prefs();
 		if (!radio && !p.getBoolean(KEY_ACTIVE, false)) return;
-		p.edit().putBoolean(KEY_ACTIVE, radio).remove(KEY_MORE).apply();
+		p.edit().putBoolean(KEY_ACTIVE, radio).remove(KEY_MORE).remove(KEY_STATION).apply();
+		changed();
 	}
 
 	/** A queue song plays: with only a few left behind it, the station's next ones are fetched. */
@@ -322,11 +627,11 @@ public final class RadioPlayer extends SongStore {
 	}
 
 	/** The next songs of a station that are not in {@code have}; when it has run dry, the radio of its last song. */
-	private static YoutubeMusic.Station more(@Nullable String token, String last, Set<String> have) throws IOException {
+	private YoutubeMusic.Station more(@Nullable String token, String last, Set<String> have) throws IOException {
 		Mood mood = ((token != null) && token.startsWith(MOOD)) ? Mood.find(token.substring(MOOD.length())) : null;
 		if (mood != null) {
-			YoutubeMusic.Station s = moodSongs(mood);
-			List<Video> l = (s == null) ? List.of() : fresh(s.videos, have);
+			YoutubeMusic.Station s = moodStation(mood, lastTaste()).station;
+			List<Video> l = fresh(s.videos, have);
 			if (l.size() >= FEW_LEFT) return new YoutubeMusic.Station(l, s.more);
 		} else if (token != null) {
 			try {
@@ -361,11 +666,12 @@ public final class RadioPlayer extends SongStore {
 
 	// ---- Watched ----
 
-	private boolean watch(MediaSessionCallback cb, List<Video> videos, @Nullable String more) {
+	private boolean watch(MediaSessionCallback cb, List<Video> videos, @Nullable String more, Song station) {
 		int n = MusicPlayer.watchRadio(cb, videos);
 		if (n < 0) return false;
 		VideoRadio r = new VideoRadio();
 		r.more = more;
+		r.station = station;
 		r.last = videos.get(videos.size() - 1).videoId;
 		// Only as many as Up next takes; the rest of this part may come with a later one.
 		for (int i = 0; i <= Math.min(n, videos.size() - 1); i++) r.seen.add(videos.get(i).videoId);
@@ -375,7 +681,9 @@ public final class RadioPlayer extends SongStore {
 
 	/** Up next was changed by hand (emptied, or filled with something else): it is no radio any more. */
 	public void upNextReplaced() {
+		if (watched == null) return;
 		watched = null;
+		changed();
 	}
 
 	/** A video was taken from Up next, {@code left} are still in it. */

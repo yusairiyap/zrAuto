@@ -30,6 +30,18 @@ public class DiscoverShotsTest extends Pictures {
 		ReflectionHelpers.callInstanceMethod(PlayHistory.get(), "save", p);
 		ReflectionHelpers.callInstanceMethod(NewReleases.get(), "save", p);
 		ReflectionHelpers.callInstanceMethod(RadioPlayer.get(), "save", ClassParameter.from(List.class, l.subList(3, 6)));
+		// The covers of the moods' songs.
+		var e = me.aap.utils.app.App.get().getSharedPreferences("radio_stations", 0).edit();
+		int n = 0;
+		for (var m : me.aap.fermata.discover.Mood.values()) {
+			StringBuilder b = new StringBuilder();
+			for (int k = 0; k < 4; k++) b.append((k == 0) ? "" : ",").append(songs.get((n * 3 + k * 2 + k / 2) % songs.size()).getId().replaceAll(".*:", ""));
+			e.putString("art:" + m.name(), b.toString());
+			n++;
+		}
+		// The genres some of what was played is of.
+		for (int i = 0; i < 6; i++) e.putString("kind:" + l.get(i).videoId(), (i % 3 == 0) ? "KPOP,PARTY" : "ROCK");
+		e.apply();
 	}
 
 	@Test
@@ -49,6 +61,40 @@ public class DiscoverShotsTest extends Pictures {
 		picture("discover-page");
 	}
 
+	/** Every small size: one cell high in three widths, and one cell. */
+	@Test
+	@Config(qualifiers = "w411dp-h891dp-night-xhdpi")
+	public void small() throws Exception {
+		start(MainActivity.class, "radio 3 1", "new 1 1", "new 4 1", "recent 2 1", "most 2 1", "most 1 1", "radio 1 2", "recent 2 2", "most 4 2", "most 4 2 \"look\":1");
+		fill();
+		a.showFragment(R.id.home_fragment);
+		picture("discover-small");
+	}
+
+	/** A mood being started, then playing; New releases looked for again. */
+	@Test
+	@Config(qualifiers = "w411dp-h891dp-night-xhdpi")
+	public void states() throws Exception {
+		start(MainActivity.class, "radio 4 2", "radio 3 1", "recent 4 2", "new 4 2");
+		fill();
+		a.showFragment(R.id.home_fragment);
+		run(3000);
+		ReflectionHelpers.setField(RadioPlayer.get(), "loading", "mood:CHILL");
+		ReflectionHelpers.setField(NewReleases.get(), "loading", true);
+		ReflectionHelpers.callInstanceMethod(RadioPlayer.get(), "changed");
+		ReflectionHelpers.callInstanceMethod(NewReleases.get(), "changed");
+		run(900);
+		draw("discover-loading");
+		ReflectionHelpers.setField(RadioPlayer.get(), "loading", null);
+		ReflectionHelpers.setField(NewReleases.get(), "loading", false);
+		me.aap.utils.app.App.get().getSharedPreferences("radio_stations", 0).edit().putBoolean("active", true)
+				.putString("station", "{\"i\":\"mood:CHILL\",\"t\":\"CHILL\"}").apply();
+		ReflectionHelpers.callInstanceMethod(RadioPlayer.get(), "changed");
+		ReflectionHelpers.callInstanceMethod(NewReleases.get(), "changed");
+		run(2500);
+		draw("discover-playing");
+	}
+
 	@Test
 	@Config(qualifiers = "w1067dp-h600dp-land-night-xhdpi")
 	public void wide() throws Exception {
@@ -56,6 +102,16 @@ public class DiscoverShotsTest extends Pictures {
 		fill();
 		a.showFragment(R.id.home_fragment);
 		picture("discover-wide");
+	}
+
+	/** All the moods and genres. */
+	@Test
+	@Config(qualifiers = "w411dp-h1200dp-night-xhdpi")
+	public void genres() throws Exception {
+		start(MainActivity.class, "radio 4 6");
+		fill();
+		a.showFragment(R.id.home_fragment);
+		picture("discover-genres");
 	}
 
 	@Test

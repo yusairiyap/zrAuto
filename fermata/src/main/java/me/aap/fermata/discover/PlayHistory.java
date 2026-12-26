@@ -38,10 +38,21 @@ public final class PlayHistory extends SongStore {
 			if (artist == null) artist = o.artist;
 		}
 		l.add(new Song(s.id, s.title, artist, now, plays));
-		for (Song o : old) {
-			if (l.size() >= MAX) break;
-			if (!o.id.equals(s.id)) l.add(o);
+		for (Song o : old) if (!o.id.equals(s.id)) l.add(o);
+		// The oldest goes, one played only once before any the user came back to: those are the most played.
+		while (l.size() > MAX) {
+			int i = l.size() - 1;
+			while ((i > MAX / 2) && (l.get(i).plays > 1)) i--;
+			l.remove((i > MAX / 2) ? i : (l.size() - 1));
 		}
+		return l;
+	}
+
+	/** The songs played more than once, most first. */
+	public List<Song> most() {
+		List<Song> l = list();
+		l.removeIf(s -> s.plays < 2);
+		l.sort((a, b) -> Integer.compare(b.plays, a.plays));
 		return l;
 	}
 
@@ -51,6 +62,7 @@ public final class PlayHistory extends SongStore {
 	}
 
 	public void clear() {
+		RadioPlayer.get().forgetTaste();
 		save(new ArrayList<>());
 	}
 }

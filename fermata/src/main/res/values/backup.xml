@@ -15,7 +15,7 @@
     <string name="backup_part_fuel_sub">Refuels and the current trip</string>
     <string name="backup_part_downloads">Downloads</string>
     <string name="backup_part_downloads_sub">YouTube songs and videos</string>
-    <string name="backup_part_files">Other files</string>
+    <string name="backup_part_files">Shared files</string>
     <string name="backup_part_files_sub">Received with Share, and dictionaries</string>
     <plurals name="backup_part_size">
         <item quantity="one">%1$d file · %2$s</item>

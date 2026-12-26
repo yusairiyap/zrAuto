@@ -1,7 +1,5 @@
 package me.aap.fermata.discover;
 
-import static me.aap.utils.async.Completed.completedVoid;
-
 import android.content.Context;
 import android.net.ConnectivityManager;
 
@@ -19,15 +17,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-import me.aap.fermata.addon.AddonManager;
-import me.aap.fermata.addon.FermataAddon;
-import me.aap.fermata.addon.VideoTitleCache;
 import me.aap.fermata.addon.music.MusicPlayer;
 import me.aap.fermata.addon.music.MusicTrackItem;
 import me.aap.fermata.media.lib.MediaLib;
-import me.aap.fermata.media.lib.MediaLib.BrowsableItem;
-import me.aap.fermata.media.lib.MediaLib.Item;
-import me.aap.fermata.media.lib.MediaLib.PlayableItem;
 import me.aap.fermata.spotify.SpotifyImportModel.Video;
 import me.aap.fermata.spotify.YoutubeChannel;
 import me.aap.fermata.spotify.YoutubeMusic;
@@ -35,10 +27,9 @@ import me.aap.fermata.util.DiagnosticLog;
 import me.aap.fermata.util.LogCat;
 import me.aap.fermata.util.NetworkState;
 import me.aap.fermata.util.PlaybackCalm;
-import me.aap.fermata.ytdl.YtDownloads;
 import me.aap.utils.app.App;
-import me.aap.utils.async.Async;
 import me.aap.utils.async.FutureSupplier;
+import me.aap.utils.async.Promise;
 
 /**
  * "New releases for you": what the channels the user listens to most (from the play history, Favorites, the playlists and the
@@ -55,7 +46,7 @@ public final class NewReleases extends SongStore {
 	private static final int MAX_ARTISTS = 25;
 	private static final int PER_ARTIST = 2;
 	private static final int MAX = 40;
-	private static final Pattern NOT_A_SONG = Pattern.compile(
+	static final Pattern NOT_A_SONG = Pattern.compile(
 			"\\b(live (at|from|in|on|session)|reaction|teaser|trailer|interview|behind the scenes|making of|podcast|episode|" +
 					"vlog|tutorial|unboxing|review|shorts|livestream|full album|karaoke)\\b|#shorts",
 			Pattern.CASE_INSENSITIVE);
@@ -94,23 +85,26 @@ public final class NewReleases extends SongStore {
 
 	/**
 	 * Looks for new releases if it is time to, on a connection that allows it; {@code force}: the user asked. Called on the
-	 * main thread; the listeners are told when it starts and when it is done.
+	 * main thread; the listeners are told when it starts and when it is done. How many songs were not in the list before,
+	 * told on the main thread; null if there was no looking.
 	 */
-	public void refresh(MediaLib lib, boolean force) {
-		if (loading || !MusicPlayer.hasYoutube() || !NetworkState.isOnline()) return;
+	@Nullable
+	public FutureSupplier<Integer> refresh(MediaLib lib, boolean force) {
+		if (loading || !MusicPlayer.hasYoutube() || !NetworkState.isOnline()) return null;
 		if (!force) {
 			long now = System.currentTimeMillis();
 			long age = now - prefs().getLong(KEY_TIME, 0);
-			if ((age >= 0) && (age < FRESH_MS)) return;
-			if ((now - triedAt) < RETRY_MS) return;
+			if ((age >= 0) && (age < FRESH_MS)) return null;
+			if ((now - triedAt) < RETRY_MS) return null;
 			// The first list is worth its few hundred KB anywhere; after that it waits for Wi-Fi.
-			if (!isEmpty() && DiscoverPrefs.is(DiscoverPrefs.NEW_WIFI_ONLY) && isMetered(lib.getContext())) return;
+			if (!isEmpty() && DiscoverPrefs.is(DiscoverPrefs.NEW_WIFI_ONLY) && isMetered(lib.getContext())) return null;
 		}
 		loading = true;
 		triedAt = System.currentTimeMillis();
 		changed();
+		Promise<Integer> done = new Promise<>();
 		Map<String, Artist> artists = new HashMap<>();
-		collect(lib, artists).onCompletion((v, err) -> App.get().getExecutor().submitTask(() -> {
+		Taste.collect(lib, (id, artist, score) -> add(artists, id, artist, score)).onCompletion((v, err) -> App.get().getExecutor().submitTask(() -> {
 			// Never while a song is starting: its page needs the connection and the CPU.
 			if (!force) PlaybackCalm.awaitSteady(20_000);
 			return load(best(artists), force);
@@ -118,7 +112,10 @@ public final class NewReleases extends SongStore {
 			loading = false;
 			if (ex != null) DiagnosticLog.w(LogCat.YT, "new releases failed", ex);
 			changed();
+			if (ex != null) done.completeExceptionally(ex);
+			else done.complete(found);
 		}));
+		return done;
 	}
 
 	private static boolean isMetered(Context ctx) {
@@ -127,37 +124,6 @@ public final class NewReleases extends SongStore {
 	}
 
 	// ---- Whose ----
-
-	private static FutureSupplier<Void> collect(MediaLib lib, Map<String, Artist> artists) {
-		for (Song s : PlayHistory.get().list()) add(artists, s.videoId(), s.artist, Math.min(6, s.plays));
-		for (YtDownloads.Entry e : YtDownloads.get().getDownloaded()) add(artists, e.videoId, e.artist, 1);
-		// A failed read of one of them leaves the others to go by.
-		return addAll(artists, lib.getFavorites(), 2)
-				.then(v -> lib.getPlaylists().getUnsortedChildren())
-				.then(l -> Async.forEach(i -> (i instanceof BrowsableItem b) ? addAll(artists, b, 1) : completedVoid(), new ArrayList<>(l)))
-				.map(v -> (Void) null).ifFail(err -> null);
-	}
-
-	private static FutureSupplier<Void> addAll(Map<String, Artist> artists, BrowsableItem list, int score) {
-		return list.getUnsortedChildren().map(l -> {
-			for (Item i : l) {
-				if (!(i instanceof PlayableItem p)) continue;
-				String id = YtDownloads.videoIdOf(p);
-				if (id == null) continue;
-				VideoTitleCache.VideoInfo vi = cached(id);
-				if (vi != null) add(artists, id, vi.artist, score);
-			}
-			return (Void) null;
-		}).ifFail(err -> null);
-	}
-
-	@Nullable
-	private static VideoTitleCache.VideoInfo cached(String videoId) {
-		for (FermataAddon a : AddonManager.get().getAddons()) {
-			if (a instanceof VideoTitleCache c) return c.getCachedVideoInfo(videoId);
-		}
-		return null;
-	}
 
 	static void add(Map<String, Artist> artists, @Nullable String videoId, @Nullable String artist, int score) {
 		String name = MusicTrackItem.cleanArtist(artist);
@@ -173,7 +139,7 @@ public final class NewReleases extends SongStore {
 
 	// ---- What ----
 
-	private Void load(List<Artist> artists, boolean force) throws IOException {
+	private int load(List<Artist> artists, boolean force) throws IOException {
 		long now = System.currentTimeMillis();
 		List<YoutubeChannel.Release> found = new ArrayList<>();
 		int failed = 0;
@@ -203,10 +169,14 @@ public final class NewReleases extends SongStore {
 		}
 		if (songs.size() > MAX) songs = new ArrayList<>(songs.subList(0, MAX));
 		DiagnosticLog.log(LogCat.YT, "new releases", "artists=" + artists.size(), "found=" + songs.size(), "failed=" + failed, "general=" + general);
-		if (songs.isEmpty()) return null;
+		if (songs.isEmpty()) return 0;
+		Set<String> had = new HashSet<>();
+		for (Song s : list()) had.add(s.id);
+		int fresh = 0;
+		for (Song s : songs) if (!had.contains(s.id)) fresh++;
 		prefs().edit().putLong(KEY_TIME, now).putBoolean(KEY_GENERAL, general).apply();
 		save(songs);
-		return null;
+		return fresh;
 	}
 
 	/** The artist's channel id: remembered, since it takes a request of its own and never changes. */
