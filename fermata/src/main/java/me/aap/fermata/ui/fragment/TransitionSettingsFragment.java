@@ -66,6 +66,12 @@ public class TransitionSettingsFragment extends ReorderListFragment implements T
 	private TransitionView preview;
 	private boolean playing;
 
+	/** The category this page belongs to: marked in the list beside it, and its colour is the icons' here. */
+	@Override
+	public int settingsEntryTitle() {
+		return R.string.settings_group_playback;
+	}
+
 	@Override
 	public int getFragmentId() {
 		return R.id.transition_settings_fragment;
@@ -125,6 +131,12 @@ public class TransitionSettingsFragment extends ReorderListFragment implements T
 	@Override
 	protected int resetQuestion() {
 		return R.string.tr_reset_question;
+	}
+
+	/** How the rows are moved is worth saying. */
+	@Override
+	protected boolean showsHint() {
+		return true;
 	}
 
 	@Override

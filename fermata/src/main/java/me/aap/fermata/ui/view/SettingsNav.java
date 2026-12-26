@@ -28,8 +28,10 @@ public final class SettingsNav {
 		public final int setId;
 		@Nullable
 		public final Runnable action;
+		/** What its icon is drawn in. */
+		public final int colour;
 
-		public Entry(@NonNull String key, @NonNull CharSequence title, @Nullable CharSequence subtitle, int icon, int setId,
+		public Entry(@NonNull String key, @NonNull CharSequence title, @Nullable CharSequence subtitle, int icon, int colour, int setId,
 								 @Nullable Runnable action) {
 			this.key = key;
 			this.title = title;
@@ -37,6 +39,7 @@ public final class SettingsNav {
 			this.icon = icon;
 			this.setId = setId;
 			this.action = action;
+			this.colour = colour;
 		}
 	}
 

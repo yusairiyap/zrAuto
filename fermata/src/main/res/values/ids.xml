@@ -83,6 +83,8 @@
     <item name="menu_at_finger" type="id" />
     <item name="menu_place_listener" type="id" />
     <item name="settings_row_tag" type="id" />
+    <item name="settings_title_tag" type="id" />
+    <item name="settings_colour_tag" type="id" />
     <item name="ambience_addon" type="id" />
     <item name="ambience_toolbar_chip" type="id" />
     <item name="sleep_addon" type="id" />

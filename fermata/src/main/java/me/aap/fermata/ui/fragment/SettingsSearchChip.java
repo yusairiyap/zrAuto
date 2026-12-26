@@ -30,6 +30,20 @@ final class SettingsSearchChip {
 			t.setOnClickListener(v -> me.aap.fermata.ui.activity.MainActivityDelegate.get(ctx)
 					.showFragment(R.id.search_settings_fragment));
 			addView(tb, chip, R.id.settings_search_chip);
+			show(chip, f);
+		}
+
+		@Override
+		public void onActivityEvent(ToolBarView tb, me.aap.utils.ui.activity.ActivityDelegate a, long e) {
+			ToolBarView.Mediator.BackTitle.super.onActivityEvent(tb, a, e);
+			View chip = tb.findViewById(R.id.settings_search_chip);
+			if (chip != null) show(chip, tb.getActiveFragment());
+		}
+
+		/** Not on the main screen, which starts with a search box. */
+		private void show(View chip, ActivityFragment f) {
+			int v = ((f instanceof SettingsFragment s) && s.isHomeShown()) ? View.GONE : View.VISIBLE;
+			if (chip.getVisibility() != v) chip.setVisibility(v);
 		}
 	};
 }

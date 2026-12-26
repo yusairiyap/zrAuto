@@ -22,7 +22,7 @@
     <string name="module_name_web" translatable="false">Web</string>
     <string name="module_name_tv" translatable="false">TV</string>
 
-    <string name="addons">Addons</string>
+    <string name="addons">Add-ons</string>
     <string name="addon_name_tv">TV</string>
     <string name="addon_name_web_browser">Web browser</string>
     <string name="addon_name_youtube_bubbles">YouTube suggestions</string>
@@ -47,7 +47,7 @@
 
     <string name="interface_prefs">Interface</string>
     <string name="interface_prefs_aa">Android Auto</string>
-    <string name="network_settings">Network and offline</string>
+    <string name="network_settings">Network</string>
     <string name="network_settings_sub">Offline mode, stalled streams and mobile data</string>
     <string name="network_settings_hint">What to do when the connection is slow or gone</string>
     <string name="network_settings_reset">Reset network settings</string>
@@ -71,10 +71,10 @@
     <string name="settings_search">Search settings</string>
     <string name="settings_search_sub">Find a setting by its name</string>
     <string name="settings_search_results">Settings matching \'%1$s\'</string>
-    <string name="settings_search_hint">Type a setting\'s name</string>
+    <string name="settings_search_hint">Try \"dark mode\" or \"steering wheel\"</string>
     <string name="settings_search_clear">Clear</string>
-    <string name="settings_search_none">Nothing found</string>
-    <string name="layout_settings">Layout and navigation</string>
+    <string name="settings_search_none">Nothing found. Try another word.</string>
+    <string name="layout_settings">Layout</string>
     <string name="layout_settings_sub">Bars, sizes, navigation, floating buttons and lists</string>
     <string name="layout_settings_hint">The phone and car screen are set separately. Pick one above.</string>
     <string name="layout_settings_reset">Reset layout settings</string>
@@ -122,24 +122,46 @@
     <string name="addon_sub_ambience">Rain, fire, ocean and other calming sounds that mix under your music</string>
     <string name="addon_sub_sleep">Track your night\'s sleep and see a score for it</string>
     <string name="settings_car_only">CAR SCREEN ONLY</string>
+    <string name="settings_group_car">Android Auto</string>
+    <string name="settings_group_car_sub">Media screen, Home and layout on the car screen</string>
+    <string name="car_home">Home on the car screen</string>
+    <string name="car_home_sub">Its widgets, background and top bar</string>
+    <string name="car_layout">Layout on the car screen</string>
+    <string name="car_layout_sub">Bars, sizes and buttons, apart from the phone\'s</string>
+    <string name="settings_descriptions">Always show descriptions</string>
+    <string name="settings_descriptions_sub">Off: tap the (i) of a setting, or hold it, to read about it</string>
+    <string name="settings_about_this">About this setting</string>
+    <string name="settings_search_turn_on">Turn this on first to use %1$s</string>
+    <string name="settings_search_not_now">%1$s is not available with the settings as they are</string>
+    <string name="settings_search_try">Try</string>
+    <string name="settings_search_recent">Recently opened</string>
+    <string-array name="settings_search_ideas">
+        <item>dark mode</item>
+        <item>text size</item>
+        <item>steering wheel</item>
+        <item>blur</item>
+        <item>offline</item>
+        <item>lyrics</item>
+        <item>backup</item>
+    </string-array>
     <string name="settings_group_playback">Playback</string>
     <string name="settings_group_playback_sub">Taps and what plays next, controls and the player</string>
-    <string name="settings_group_subtitles">Subtitles, captions and lyrics</string>
+    <string name="settings_group_subtitles">Lyrics and subtitles</string>
     <string name="settings_group_subtitles_sub">Subtitles, auto subtitles, captions and lyrics</string>
     <string name="settings_group_controls">Controls</string>
-    <string name="settings_group_controls_sub">Key bindings, steering wheel and voice</string>
-    <string name="settings_group_controls_car_sub">Key bindings and the steering wheel</string>
+    <string name="settings_group_controls_sub">Buttons and voice</string>
+    <string name="settings_group_controls_car_sub">Buttons and the steering wheel</string>
     <string name="settings_group_library">Library and downloads</string>
     <string name="settings_group_library_sub">Spotify import, Share and storage</string>
     <string name="settings_group_backup">Backup and about</string>
     <string name="settings_group_backup_sub">Backup, updates, welcome guide and logs</string>
     <string name="appearance_prefs">Appearance</string>
     <string name="appearance_prefs_sub">Theme, UI style and language</string>
-    <string name="playback_settings">Playback settings</string>
-    <string name="playback_control">Playback control</string>
+    <string name="playback_settings">What plays next</string>
+    <string name="playback_control">Skip and seek</string>
     <string name="engine_prefs">Media engine</string>
 
-    <string name="theme">Application theme</string>
+    <string name="theme">Theme</string>
     <string name="theme_sub">Current theme: %1$s</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
@@ -172,7 +194,7 @@
     <string name="subtitles_size">Subtitles text size</string>
 
     <string name="key_bindings">Key bindings</string>
-    <string name="key_tester">Configure Key with Simulator</string>
+    <string name="key_tester">Key simulator</string>
     <string name="key_tester_sub">Press a key to see what it does and change it</string>
     <string name="key_bind_transport">Use bindings for Android Auto controls</string>
     <string name="key_bind_transport_sub">For cars whose steering wheel buttons ignore your key bindings. Also changes Android Auto\'s own buttons</string>
@@ -277,9 +299,9 @@
 
     <string name="play_next_on_completion">Auto play next</string>
 
-    <string name="rw_ff_click">RW/FF - click</string>
-    <string name="rw_ff_long_click">RW/FF - long click</string>
-    <string name="prev_next_long_click">Prev/Next - long click</string>
+    <string name="rw_ff_click">Rewind/forward: tap</string>
+    <string name="rw_ff_long_click">Rewind/forward: hold</string>
+    <string name="prev_next_long_click">Previous/next: hold</string>
     <string name="play_pause_stop">Stop on Play/Pause long click</string>
 
     <string name="time">Time</string>
@@ -364,7 +386,7 @@
     <string name="apply_to">Apply to</string>
 
     <string name="video">Video</string>
-    <string name="video_settings">Video settings</string>
+    <string name="video_settings">Video</string>
     <string name="video_scaling">Video scaling</string>
     <string name="quality">Quality</string>
     <string name="scale">Scale</string>

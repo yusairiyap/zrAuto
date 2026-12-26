@@ -6,7 +6,6 @@ import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.content.res.ColorStateList;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
@@ -340,12 +339,11 @@ public final class SettingsSplit {
 			LinearLayout row = new LinearLayout(ctx);
 			row.setOrientation(LinearLayout.HORIZONTAL);
 			row.setGravity(Gravity.CENTER_VERTICAL);
-			row.setPadding(colors.dp(14), colors.dp(11), colors.dp(12), colors.dp(11));
+			row.setPadding(colors.dp(12), colors.dp(9), colors.dp(12), colors.dp(9));
 			row.setClickable(true);
 			row.setFocusable(true);
 			ImageView icon = new ImageView(ctx);
-			icon.setImageTintList(ColorStateList.valueOf(colors.accent));
-			row.addView(icon, new LinearLayout.LayoutParams(colors.dp(22), colors.dp(22)));
+			row.addView(icon, new LinearLayout.LayoutParams(colors.dp(SettingsLook.BADGE), colors.dp(SettingsLook.BADGE)));
 			LinearLayout texts = new LinearLayout(ctx);
 			texts.setOrientation(LinearLayout.VERTICAL);
 			texts.setPadding(colors.dp(14), 0, 0, 0);
@@ -377,10 +375,10 @@ public final class SettingsSplit {
 			SettingsNav.Entry e = es.get(position);
 			h.title.setText(e.title);
 			h.sub.setText(e.subtitle);
-			h.sub.setVisibility((e.subtitle == null) || (e.subtitle.length() == 0) ? View.GONE : View.VISIBLE);
+			h.sub.setVisibility((e.subtitle == null) || (e.subtitle.length() == 0) || !SettingsLook.descriptions() ? View.GONE : View.VISIBLE);
 			if (e.icon != 0) {
 				h.icon.setVisibility(View.VISIBLE);
-				h.icon.setImageResource(e.icon);
+				SettingsLook.badge(h.icon, e.icon, e.colour, false);
 			} else {
 				h.icon.setVisibility(View.INVISIBLE);
 			}
@@ -415,7 +413,8 @@ public final class SettingsSplit {
 		return 0xFF000000 | (r << 16) | (g << 8) | b;
 	}
 
-	private static void click(MainActivityDelegate a, SettingsNav.Entry e) {
+	/** Opens a category, or the page of its own it stands for. */
+	static void click(MainActivityDelegate a, SettingsNav.Entry e) {
 		SettingsNav.select(e.key);
 		if (e.setId != 0) {
 			if (a.getActiveFragment() instanceof SettingsFragment s) s.showCategory(e.setId);

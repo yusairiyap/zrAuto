@@ -97,6 +97,46 @@ public final class SettingsStyle {
 		}
 	}
 
+	private static void dress(PreferenceView v, PreferenceView.Opts o, Colors c, ImageView icon, TextView title, TextView sub, int colour) {
+		// From the row this view showed before.
+		v.setOnLongClickListener(null);
+		v.setLongClickable(false);
+		int ic = SettingsLook.icon(v.getContext(), o.title, o.icon);
+		int side = c.dp(SettingsLook.BADGE);
+		int gap = (ic != 0) ? c.dp(14) : 0;
+		if (ic != 0) {
+			icon.setVisibility(android.view.View.VISIBLE);
+			icon.getLayoutParams().width = side;
+			icon.getLayoutParams().height = side;
+			SettingsLook.badge(icon, ic, colour, false);
+		}
+		var tl = (androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) title.getLayoutParams();
+		var sl = (androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) sub.getLayoutParams();
+		tl.setMarginStart(gap);
+		sl.setMarginStart(gap);
+		// The value a list setting stands at, or words made for this moment, are not a description: they always show.
+		boolean value = (o.csubtitle != null) || ((o instanceof PreferenceView.ListOpts l) && l.formatSubtitle);
+		if (!value && (sub.getVisibility() == android.view.View.VISIBLE)) {
+			android.view.View info = SettingsLook.info(sub, v, c.textSecondary);
+			if (info != null) {
+				// Between the texts and the switch.
+				info.setId(R.id.settings_row_tag);
+				var ip = new androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(c.dp(40), c.dp(36));
+				ip.endToStart = me.aap.utils.R.id.pref_value;
+				ip.topToTop = title.getId();
+				ip.bottomToBottom = title.getId();
+				v.addView(info, ip);
+				tl.endToStart = info.getId();
+				sl.endToStart = info.getId();
+			}
+		}
+		// One line of text in the middle of the row, not at its top.
+		if (sub.getVisibility() != android.view.View.VISIBLE) {
+			int pad = c.dp(6);
+			title.setPadding(0, pad, 0, pad);
+		}
+	}
+
 	/** Restyles one row of a PreferenceSet page; set as {@link PreferenceView#setRowStyler}. */
 	public static void apply(PreferenceView v, PreferenceView.Opts o) {
 		Colors c = new Colors(v.getContext());
@@ -125,7 +165,10 @@ public final class SettingsStyle {
 		}
 
 		ImageView icon = v.getIconView();
-		if (icon.getVisibility() == android.view.View.VISIBLE) icon.setImageTintList(ColorStateList.valueOf(c.accent));
+		// A settings page: the icon of the table in its category's colour, the description behind an (i). A popup with a few of
+		// these rows (audio effects, sort) stays as compact as it was.
+		if (v.getTag(R.id.settings_colour_tag) instanceof Integer colour) dress(v, o, c, icon, title, sub, colour);
+		else if (icon.getVisibility() == android.view.View.VISIBLE) icon.setImageTintList(ColorStateList.valueOf(c.accent));
 
 		android.view.View value = v.findViewById(me.aap.utils.R.id.pref_value);
 		if (value instanceof ImageView chevron) {

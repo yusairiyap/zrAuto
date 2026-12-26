@@ -96,7 +96,12 @@ import me.aap.utils.pref.PreferenceStore.Pref;
 import me.aap.utils.pref.PreferenceView;
 import me.aap.utils.pref.PreferenceViewAdapter;
 import me.aap.fermata.ui.home.HomeModel;
+import me.aap.fermata.ui.view.EffectsUi;
+import me.aap.fermata.ui.view.SettingsHome;
+import me.aap.fermata.ui.view.SettingsJump;
+import me.aap.fermata.ui.view.SettingsLook;
 import me.aap.fermata.ui.view.SettingsNav;
+import me.aap.fermata.ui.view.SettingsSearch;
 import me.aap.fermata.ui.view.SettingsSplit;
 import me.aap.utils.ui.UiUtils;
 import me.aap.utils.ui.fragment.FilePickerFragment;
@@ -168,6 +173,89 @@ public class SettingsFragment extends MainActivityFragment
 		if (p != null) ad.setPreferenceSet(p);
 	}
 
+	/** The main screen: the search box and the grid of categories (not on a wide window, which lists them beside the page). */
+	@Nullable
+	private SettingsHome home;
+	@Nullable
+	private RecyclerView listView;
+
+	/** The grid is showing: it has a search box of its own, so the title bar needs no Search chip. */
+	boolean isHomeShown() {
+		return (home != null) && (home.getVisibility() == View.VISIBLE);
+	}
+
+	/** The root is the grid, every other page the list. */
+	private void showHomeOrList(PreferenceSet set) {
+		if ((home == null) || (listView == null)) return;
+		boolean root = !twoPane && (set == rootSet);
+		if (root && (home.getVisibility() != View.VISIBLE)) {
+			home.setAlpha(0f);
+			home.animate().alpha(1f).setDuration(200).start();
+		}
+		home.setVisibility(root ? View.VISIBLE : View.GONE);
+		listView.setVisibility(root ? View.GONE : View.VISIBLE);
+	}
+
+	/** The on/off row that {@code c} waits for, -1 when there is none on the page (or it is on and something else is missing). */
+	private static int switchOf(List<? extends me.aap.utils.function.Supplier<? extends PreferenceView.Opts>> rows, ChangeableCondition c) {
+		if (!(c instanceof PrefCondition<?> pc)) return -1;
+		for (int i = 0; i < rows.size(); i++) {
+			try {
+				if ((rows.get(i).get() instanceof PreferenceView.BooleanOpts b) && (b.pref == pc.getPref())) return i;
+			} catch (RuntimeException ex) {
+				// Not that one.
+			}
+		}
+		return -1;
+	}
+
+	/** A page is being opened from elsewhere (not by a tap in this one). */
+	private boolean fromInput;
+
+	/** What a page's icons are drawn in: its category's colour. */
+	private int colourOf(PreferenceSet set) {
+		PreferenceSet cat = categoryOf(set);
+		int c = (cat == null) ? 0 : SettingsLook.colour(cat.get().title);
+		return (c != 0) ? c : EffectsUi.accent(buildContext);
+	}
+
+	/** A setting picked in the search: its row is scrolled to and lit up. */
+	private void showPicked() {
+		RecyclerView rv = listView;
+		if (rv != null) rv.postDelayed(() -> showPicked(SettingsJump.take()), 80);
+	}
+
+	private void showPicked(@Nullable SettingsJump.Target t) {
+		RecyclerView rv = listView;
+		PreferenceViewAdapter ad = adapter;
+		if ((t == null) || (rv == null) || (ad == null)) return;
+		var rows = ad.getPreferenceSet().display();
+		for (int i = 0; i < rows.size(); i++) {
+			PreferenceView.Opts o;
+			try {
+				o = rows.get(i).get();
+			} catch (RuntimeException ex) {
+				continue;
+			}
+			if (!t.is(o.title, o.ctitle)) continue;
+			int at = i;
+			if ((o.visibility != null) && !o.visibility.get()) {
+				// Not on the page as things are: the switch that brings it is shown instead, else only said.
+				at = switchOf(rows, o.visibility);
+				CharSequence name = (o.ctitle != null) ? o.ctitle : getString(o.title);
+				TopToast.show(R.drawable.set_info, getString((at < 0) ? R.string.settings_search_not_now : R.string.settings_search_turn_on, name));
+				if (at < 0) return;
+			}
+			final int row = at;
+			if (rv.getLayoutManager() instanceof LinearLayoutManager lm) lm.scrollToPositionWithOffset(row, rv.getHeight() / 5);
+			rv.postDelayed(() -> {
+				RecyclerView.ViewHolder h = rv.findViewHolderForAdapterPosition(row);
+				if (h != null) SettingsJump.flash(h.itemView);
+			}, 160);
+			return;
+		}
+	}
+
 	@Override
 	public boolean isSettingsPage() {
 		return true;
@@ -208,6 +296,15 @@ public class SettingsFragment extends MainActivityFragment
 	}
 
 	private void applyPendingInput() {
+		fromInput = true;
+		try {
+			openInput();
+		} finally {
+			fromInput = false;
+		}
+	}
+
+	private void openInput() {
 		if ((pendingInput == SHOW_DIM_SETTINGS) && (dimSettingsSet != null)) {
 			adapter.setPreferenceSet(dimSettingsSet);
 		} else if (pendingInput == SHOW_PRIVATE_MODE_SETTINGS) {
@@ -258,7 +355,9 @@ public class SettingsFragment extends MainActivityFragment
 													 @Nullable Bundle savedInstanceState) {
 		// The window's width, so split screen follows.
 		twoPane = SettingsSplit.isWide(MainActivityDelegate.get(requireContext()));
-		return inflater.inflate(me.aap.utils.R.layout.pref_list_view, container, false);
+		android.widget.FrameLayout root = new android.widget.FrameLayout(requireContext());
+		root.addView(inflater.inflate(me.aap.utils.R.layout.pref_list_view, root, false));
+		return root;
 	}
 
 	@Override
@@ -274,11 +373,18 @@ public class SettingsFragment extends MainActivityFragment
 			a.addBroadcastListener(this);
 			a.getPrefs().addBroadcastListener(this);
 
-			RecyclerView listView = view.findViewById(me.aap.utils.R.id.prefs_list_view);
-			listView.setHasFixedSize(true);
-			listView.setLayoutManager(new LinearLayoutManager(getContext()));
-			listView.setAdapter(adapter);
-			a.insetScrollableContent(listView);
+			RecyclerView rv = listView = view.findViewById(me.aap.utils.R.id.prefs_list_view);
+			rv.setHasFixedSize(true);
+			rv.setLayoutManager(new LinearLayoutManager(getContext()));
+			rv.setAdapter(adapter);
+			a.insetScrollableContent(rv);
+			if (!twoPane) {
+				home = new SettingsHome(requireContext(), a);
+				((ViewGroup) view).addView(home, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+						ViewGroup.LayoutParams.MATCH_PARENT));
+				a.insetScrollableContent(home);
+			}
+			showHomeOrList(adapter.getPreferenceSet());
 
 			if (twoPane && (rootSet != null)) {
 				// The categories are the list beside the page; the page starts on the one shown last, else the first.
@@ -300,6 +406,7 @@ public class SettingsFragment extends MainActivityFragment
 				if (p != null) adapter.setPreferenceSet(p);
 			}
 
+			SettingsJump.pageShown(getFragmentId());
 			applyPendingInput();
 		});
 	}
@@ -307,6 +414,8 @@ public class SettingsFragment extends MainActivityFragment
 	@Override
 	public void onDestroyView() {
 		lastRoot = null;
+		home = null;
+		listView = null;
 		MainActivityDelegate.getActivityDelegate(requireContext()).onSuccess(this::cleanUp);
 		super.onDestroyView();
 	}
@@ -347,10 +456,13 @@ public class SettingsFragment extends MainActivityFragment
 				CharSequence title = (opts.ctitle != null) ? opts.ctitle : ((opts.title != ID_NULL) ? ctx.getString(opts.title) : null);
 				if (title == null) continue;
 				CharSequence sub = (opts.csubtitle != null) ? opts.csubtitle : ((opts.subtitle != ID_NULL) ? ctx.getString(opts.subtitle) : null);
+				int icon = SettingsLook.icon(ctx, opts.title, opts.icon);
+				int colour = SettingsLook.colour(opts.title);
+				if (colour == 0) colour = EffectsUi.accent(ctx);
 				if (o instanceof PreferenceSet s) {
-					out.add(new SettingsNav.Entry(SettingsNav.categoryKey(s.getId()), title, sub, opts.icon, s.getId(), null));
+					out.add(new SettingsNav.Entry(SettingsNav.categoryKey(s.getId()), title, sub, icon, colour, s.getId(), null));
 				} else if ((opts instanceof PreferenceView.ButtonOpts b) && (b.onClick != null)) {
-					out.add(new SettingsNav.Entry("btn:" + title, title, sub, opts.icon, 0, b.onClick));
+					out.add(new SettingsNav.Entry("btn:" + title, title, sub, icon, colour, 0, b.onClick));
 				}
 			} catch (RuntimeException ex) {
 				Log.e(ex, "A settings entry could not be listed");
@@ -390,7 +502,14 @@ public class SettingsFragment extends MainActivityFragment
 	public void onHiddenChanged(boolean hidden) {
 		super.onHiddenChanged(hidden);
 		// Left for another screen: Back from that key page goes up as usual next time.
-		if (hidden) returnToKeyTesterFrom = null;
+		if (hidden) {
+			returnToKeyTesterFrom = null;
+			SettingsJump.pageHidden(getFragmentId());
+		} else {
+			SettingsJump.pageShown(getFragmentId());
+			// The descriptions switch, or a value another page shows too, may have changed.
+			if (home != null) home.refresh();
+		}
 	}
 
 	@Override
@@ -404,6 +523,7 @@ public class SettingsFragment extends MainActivityFragment
 	@Override
 	public boolean onBackPressed() {
 		if (adapter == null) return false;
+		if (SettingsJump.back(getActivityDelegate(), getFragmentId())) return true;
 		if ((returnToKeyTesterFrom != null) && (adapter.getPreferenceSet() == returnToKeyTesterFrom)) {
 			returnToKeyTesterFrom = null;
 			getActivityDelegate().showFragment(R.id.key_tester_fragment);
@@ -577,6 +697,14 @@ public class SettingsFragment extends MainActivityFragment
 			o.stringValues = CollectionUtils.mapToArray(MainActivityPrefs.Lang.getValues(),
 					v -> v.locale.getDisplayName(), String[]::new);
 		});
+		sub1.addBooleanPref(o -> {
+			o.store = a.getPrefs();
+			o.pref = MainActivityPrefs.SETTINGS_DESCRIPTIONS;
+			o.title = R.string.settings_descriptions;
+			o.subtitle = R.string.settings_descriptions_sub;
+		});
+
+		if (BuildConfig.AUTO) addCarCategory(a, set);
 
 		set.addButton(o -> {
 			o.title = R.string.network_settings;
@@ -602,13 +730,8 @@ public class SettingsFragment extends MainActivityFragment
 			o.title = R.string.key_bind_transport;
 			o.subtitle = R.string.key_bind_transport_sub;
 		});
-		// Its own page: the switch, and what the keys do with it on.
-		sub1.addButton(o -> {
-			o.title = R.string.key_car_mode;
-			o.icon = R.drawable.car;
-			o.subtitle = R.string.key_car_mode_sub;
-			o.onClick = () -> a.showFragment(R.id.car_mode_fragment);
-		});
+		// Car mode is under Android Auto, unless this build has none.
+		if (!BuildConfig.AUTO) addCarMode(a, sub1);
 		// Right above the keys themselves.
 		sub1.addButton(o -> {
 			o.title = R.string.key_tester;
@@ -627,8 +750,11 @@ public class SettingsFragment extends MainActivityFragment
 
 		for (var k : Key.getAll()) {
 			sub2 = sub1.subSet(o -> {
-				o.ctitle = k.name();
-				o.icon = R.drawable.keyboard;
+				o.ctitle = k.title();
+				o.icon = k.icon();
+				// What it does now.
+				String does = a.getContext().getString(Action.get(Key.getPrefs().getIntPref(k.getActionPref())).getName());
+				if (!does.equalsIgnoreCase(k.title())) o.csubtitle = does;
 			});
 			keySettingsSets.put(k.name(), sub2);
 			sub2.addListPref(o -> {
@@ -1185,10 +1311,18 @@ public class SettingsFragment extends MainActivityFragment
 		});
 
 		addDiagnostics(a, set);
+		// What New releases and Recently played keep, for Home as much as for Android Auto.
+		set.addButton(o -> {
+			o.title = R.string.discover;
+			o.subtitle = R.string.discover_sub;
+			o.icon = R.drawable.new_releases;
+			o.onClick = () -> a.showFragment(R.id.discover_fragment);
+		});
 
-		// The eleven categories (moves only, same prefs): entries are found by title wherever they were built.
+		// The categories (moves only, same prefs): entries are found by title wherever they were built.
 		groupRoot(set, R.string.settings_group_playback, R.string.settings_group_playback_sub,
-				R.string.tr_settings, R.string.playback_settings, R.string.playback_control, R.string.engine_prefs);
+				R.string.playback_settings, R.string.playback_control, R.string.tr_settings, R.string.discover,
+				R.string.engine_prefs);
 		groupRoot(set, R.string.settings_group_subtitles, R.string.settings_group_subtitles_sub,
 				R.string.subtitles, R.string.captions, R.string.lyrics);
 		// The car has no voice control, so its Controls subtitle leaves it out.
@@ -1208,7 +1342,7 @@ public class SettingsFragment extends MainActivityFragment
 		groupRoot(set, R.string.settings_group_backup, R.string.settings_group_backup_sub,
 				R.string.backup_restore, R.string.storage_prefs, R.string.other, R.string.diagnostics);
 		orderRoot(set, R.string.home, R.string.appearance_prefs, R.string.layout_settings,
-				R.string.settings_group_playback, R.string.video_settings, R.string.settings_group_subtitles,
+				R.string.settings_group_car, R.string.settings_group_playback, R.string.video_settings, R.string.settings_group_subtitles,
 				R.string.settings_group_controls, R.string.network_settings, R.string.private_mode_prefs,
 				R.string.addons, R.string.settings_group_backup);
 
@@ -1217,16 +1351,71 @@ public class SettingsFragment extends MainActivityFragment
 		publishNav(set, a.getContext());
 		return new PreferenceViewAdapter(set) {
 			@Override
+			public void onBindViewHolder(@NonNull PrefViewHolder holder, int position) {
+				// Tells the styler that this is a settings page, and in which colour (SettingsStyle).
+				holder.itemView.setTag(R.id.settings_colour_tag, colourOf(getPreferenceSet()));
+				super.onBindViewHolder(holder, position);
+			}
+
+			@Override
 			public void setPreferenceSet(PreferenceSet set) {
 				super.setPreferenceSet(set);
+				// Moved on from what the search opened: Back goes up from here on.
+				if (!fromInput) SettingsJump.pageHidden(getFragmentId());
+				showHomeOrList(set);
 				pageShown(set);
+				showPicked();
 				a.fireBroadcastEvent(FRAGMENT_CONTENT_CHANGED);
 			}
 		};
 	}
 
-	/** One match of a search: where it is and what to do when it is picked. */
-	public record Hit(CharSequence path, CharSequence title, @Nullable CharSequence sub, int icon, Runnable open) {
+	/** The Android Auto category: everything about the car's screen, whichever page it lives on. */
+	private static void addCarCategory(MainActivityDelegate a, PreferenceSet set) {
+		PreferenceSet car = set.subSet(o -> {
+			o.title = R.string.settings_group_car;
+			o.subtitle = R.string.settings_group_car_sub;
+			o.icon = R.drawable.car;
+		});
+		car.addButton(o -> {
+			o.title = R.string.car_media;
+			o.subtitle = R.string.car_media_sub;
+			o.onClick = () -> a.showFragment(R.id.car_media_fragment);
+		});
+		car.addButton(o -> {
+			o.title = R.string.car_home;
+			o.subtitle = R.string.car_home_sub;
+			o.onClick = () -> a.showFragment(R.id.home_settings_fragment, HomeSettingsFragment.AA);
+		});
+		car.addButton(o -> {
+			o.title = R.string.car_layout;
+			o.subtitle = R.string.car_layout_sub;
+			o.onClick = () -> a.showFragment(R.id.layout_settings_fragment, true);
+		});
+		addCarMode(a, car);
+	}
+
+	/** Its own page: the switch, and what the keys do with it on. */
+	private static void addCarMode(MainActivityDelegate a, PreferenceSet set) {
+		set.addButton(o -> {
+			o.title = R.string.key_car_mode;
+			o.icon = R.drawable.car;
+			o.subtitle = R.string.key_car_mode_sub;
+			o.onClick = () -> a.showFragment(R.id.car_mode_fragment);
+		});
+	}
+
+	/**
+	 * One match of a search: where it is and what to do when it is picked. {@code id} is its title's resource (0 for a made-up
+	 * one), {@code toggle} its on/off setting, to flip right there in the results.
+	 */
+	public record Hit(CharSequence path, CharSequence title, @Nullable CharSequence sub, int icon, int id, int colour,
+										@Nullable PreferenceView.BooleanOpts toggle, Runnable open) {
+		/** What it is remembered by: the same whatever the language, one per page. */
+		public String key(Context ctx) {
+			String n = SettingsLook.name(ctx, id);
+			return (n.isEmpty() ? title.toString() : n) + '@' + icon;
+		}
 	}
 
 	/** The last tree built (Settings itself or a throwaway one), what the search page looks through. */
@@ -1253,42 +1442,39 @@ public class SettingsFragment extends MainActivityFragment
 		return r;
 	}
 
-	/** One line of the search: what is shown and the lower-case text it is looked for in. */
-	public record Indexed(Hit hit, String hay) {
-	}
-
 	/**
-	 * Every setting of every page (the old list pages through their tree, the code-built ones from a table), read once with its
-	 * text made lower case: a search is then only a look through this list, whatever is typed.
+	 * Every setting of every page (the list pages through their tree, the code-built ones from a table), read once: a search is
+	 * then only a look through this list, whatever is typed.
 	 */
-	public static List<Indexed> buildSearchIndex(MainActivityDelegate a) {
+	public static List<SettingsSearch.Entry<Hit>> buildSearchIndex(MainActivityDelegate a) {
 		List<Hit> all = new java.util.ArrayList<>();
 		PreferenceSet root = searchRoot(a);
-		if (root != null) collectHits(a, root, "", all, 0);
+		if (root != null) collectHits(a, root, "", all, 0, 0);
 		SettingsNative.addAll(a, all);
-		List<Indexed> out = new java.util.ArrayList<>(all.size());
+		// The English titles too, for an app in another language: what a guide or a friend calls it.
+		Context ctx = a.getContext();
+		Context english = null;
+		if (!"en".equals(ctx.getResources().getConfiguration().getLocales().get(0).getLanguage())) {
+			android.content.res.Configuration c = new android.content.res.Configuration(ctx.getResources().getConfiguration());
+			c.setLocale(Locale.ENGLISH);
+			english = ctx.createConfigurationContext(c);
+		}
+		List<SettingsSearch.Entry<Hit>> out = new java.util.ArrayList<>(all.size());
 		for (Hit h : all) {
-			String hay = h.title().toString().toLowerCase();
-			if (h.sub() != null) hay = hay + '\n' + h.sub().toString().toLowerCase();
-			out.add(new Indexed(h, hay));
-		}
-		return out;
-	}
-
-	/** The first {@code max} lines of the index that mention {@code needle} (lower case). */
-	public static List<Hit> search(List<Indexed> index, String needle, int max) {
-		List<Hit> out = new java.util.ArrayList<>();
-		if (needle.isEmpty()) return out;
-		for (Indexed i : index) {
-			if (i.hay().contains(needle)) {
-				out.add(i.hit());
-				if (out.size() >= max) break;
+			String also = null;
+			if ((english != null) && (h.id() != 0)) {
+				try {
+					also = english.getString(h.id());
+				} catch (android.content.res.Resources.NotFoundException ignore) {
+					// An add-on's own title: only as it is shown.
+				}
 			}
+			out.add(new SettingsSearch.Entry<>(h, h.title(), also, h.path(), h.sub()));
 		}
 		return out;
 	}
 
-	private static void collectHits(MainActivityDelegate a, PreferenceSet set, String path, List<Hit> out, int parentIcon) {
+	private static void collectHits(MainActivityDelegate a, PreferenceSet set, String path, List<Hit> out, int parentIcon, int colour) {
 		Context ctx = a.getContext();
 		for (var o : set.getPreferences()) {
 			try {
@@ -1299,21 +1485,41 @@ public class SettingsFragment extends MainActivityFragment
 				// A line that is a pattern for the value picked (%1$s ...) says nothing here: left out.
 				if ((sub != null) && (sub.toString().indexOf('%') >= 0)) sub = null;
 				// A row with no picture of its own takes its page's.
-				int icon = ((opts.icon == ID_NULL) || (opts.icon == 0)) ? parentIcon : opts.icon;
+				int icon = SettingsLook.icon(ctx, opts.title, (opts.icon == ID_NULL) ? parentIcon : opts.icon);
+				int col = path.isEmpty() ? SettingsLook.colour(opts.title) : colour;
+				if (col == 0) col = EffectsUi.accent(ctx);
 				String where = path.isEmpty() ? ctx.getString(R.string.settings) : path;
+				int id = (opts.ctitle != null) ? 0 : opts.title;
 				if (o instanceof PreferenceSet child) {
-					out.add(new Hit(where, title, sub, icon, () -> a.showFragment(R.id.settings_fragment, category(child.getId()))));
-					collectHits(a, child, path.isEmpty() ? title.toString() : (path + " > " + title), out, icon);
+					out.add(new Hit(where, title, sub, icon, id, col, null, () -> a.showFragment(R.id.settings_fragment, category(child.getId()))));
+					// A key's own page has the same three rows for every key: finding the key is enough.
+					if ((opts.ctitle != null) && (opts.icon != ID_NULL)) continue;
+					collectHits(a, child, path.isEmpty() ? title.toString() : (path + " > " + title), out, icon, col);
+				} else if ((opts instanceof PreferenceView.ButtonOpts bo) && (bo.onClick != null)) {
+					// One that opens a page opens it; one that does something (clears, backs up) is only shown, not set off.
+					boolean page = LEADS.contains(opts.title);
+					out.add(new Hit(where, title, sub, icon, id, col, null, page ? () -> bo.onClick.run() : () -> {
+						SettingsJump.ask(new SettingsJump.Target(id, title));
+						a.showFragment(R.id.settings_fragment, category(set.getId()));
+					}));
 				} else {
-					Runnable open = (opts instanceof PreferenceView.ButtonOpts bo && bo.onClick != null) ?
-							() -> bo.onClick.run() : () -> a.showFragment(R.id.settings_fragment, category(set.getId()));
-					out.add(new Hit(where, title, sub, icon, open));
+					out.add(new Hit(where, title, sub, icon, id, col, (opts instanceof PreferenceView.BooleanOpts b) ? b : null, () -> {
+						SettingsJump.ask(new SettingsJump.Target(id, title));
+						a.showFragment(R.id.settings_fragment, category(set.getId()));
+					}));
 				}
 			} catch (RuntimeException ex) {
 				Log.e(ex, "A settings entry could not be searched");
 			}
 		}
 	}
+
+	/** The buttons that open a page of settings, rather than do something. */
+	private static final java.util.Set<Integer> LEADS = java.util.Set.of(R.string.home, R.string.theme, R.string.glass_settings,
+			R.string.network_settings, R.string.layout_settings, R.string.key_car_mode, R.string.key_tester, R.string.captions,
+			R.string.lyrics, R.string.private_mode_prefs, R.string.tr_settings, R.string.diagnostics, R.string.discover,
+			R.string.car_media, R.string.car_home, R.string.car_layout, R.string.sleep_settings, R.string.power_settings_tab_saver,
+			R.string.power_settings_tab_usage, R.string.welcome_settings_title);
 
 	/** The entry titled {@code title} below {@code root}, the shallowest first. */
 	@Nullable

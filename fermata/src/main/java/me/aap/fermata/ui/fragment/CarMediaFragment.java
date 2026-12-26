@@ -27,7 +27,7 @@ public class CarMediaFragment extends ReorderListFragment {
 
 	@Override
 	public int settingsEntryTitle() {
-		return R.string.layout_settings;
+		return R.string.settings_group_car;
 	}
 
 	@Override
@@ -99,6 +99,12 @@ public class CarMediaFragment extends ReorderListFragment {
 		return R.string.car_media_reset_question;
 	}
 
+	/** How the rows are moved is worth saying. */
+	@Override
+	protected boolean showsHint() {
+		return true;
+	}
+
 	@Override
 	protected int hintRes() {
 		return R.string.car_media_hint;
@@ -106,7 +112,7 @@ public class CarMediaFragment extends ReorderListFragment {
 
 	@Override
 	protected void goBack() {
-		delegate().showFragment(R.id.layout_settings_fragment, delegate().isCarActivity());
+		delegate().showFragment(R.id.settings_fragment);
 	}
 
 	private void sw(LinearLayout box, int title, int sub, Pref<BooleanSupplier> p, java.util.function.BooleanSupplier enabled) {

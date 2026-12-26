@@ -3,42 +3,54 @@ package me.aap.fermata.ui.fragment;
 import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
 import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 
-import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.text.Editable;
 import android.text.Spannable;
 import android.text.SpannableString;
+import android.text.Spanned;
 import android.text.TextWatcher;
 import android.text.style.ForegroundColorSpan;
-import android.text.style.StyleSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.Nullable;
+import androidx.appcompat.widget.SwitchCompat;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
 import me.aap.fermata.R;
+import me.aap.fermata.ui.activity.MainActivityPrefs;
+import me.aap.fermata.ui.view.SettingsJump;
+import me.aap.fermata.ui.view.SettingsLook;
+import me.aap.fermata.ui.view.SettingsSearch;
+import me.aap.fermata.ui.view.SwitchStyle;
 
 /**
- * Settings &gt; Search: a text box at the top of the page and the matches under it, live as the text is typed. The matching
- * words are lit in the accent and the list fades in on every change; a tap opens the page the setting is on.
+ * Settings &gt; Search: a text box at the top of the page and the matches under it, live as the text is typed (how they are found
+ * and ordered: {@link SettingsSearch}). An on/off setting is flipped right in the results; a tap opens the page the setting is on,
+ * scrolled to it, and Back comes back here. Before anything is typed: a few ideas and the settings opened lately.
  */
 public class SearchSettingsFragment extends ReorderListFragment {
 	private static final int MAX = 25;
+	private static final int RECENT = 6;
 	@Nullable
 	private LinearLayout results;
 	@Nullable
 	private EditText input;
-	private String last = "";
+	/** What the results are of; null before the first. */
 	@Nullable
-	private List<SettingsFragment.Indexed> index;
+	private String last;
+	@Nullable
+	private List<SettingsSearch.Entry<SettingsFragment.Hit>> index;
 	private final Runnable pendingSearch = () -> show(input == null ? "" : input.getText().toString());
 
 	/** No Search chip on the search page itself. */
@@ -174,9 +186,16 @@ public class SearchSettingsFragment extends ReorderListFragment {
 		focusInput();
 		// Read the settings once while the keyboard comes up, so the first letters typed find the list ready.
 		et.postDelayed(() -> {
-			if ((input == et) && (index == null)) index = SettingsFragment.buildSearchIndex(delegate());
+			if (input != et) return;
+			index();
+			show(et.getText().toString());
 		}, 450);
 		return box;
+	}
+
+	private List<SettingsSearch.Entry<SettingsFragment.Hit>> index() {
+		if (index == null) index = SettingsFragment.buildSearchIndex(delegate());
+		return index;
 	}
 
 	private void show(String text) {
@@ -188,64 +207,138 @@ public class SearchSettingsFragment extends ReorderListFragment {
 		box.animate().cancel();
 		box.removeAllViews();
 		if (t.isEmpty()) {
-			box.setAlpha(1f);
-			return;
+			ideas(box);
+		} else {
+			List<SettingsFragment.Hit> hits = SettingsSearch.find(index(), t, MAX);
+			if (hits.isEmpty()) {
+				TextView none = text(R.string.settings_search_none, 14, textSecondary, false);
+				none.setPadding(dp(16), dp(16), dp(16), dp(16));
+				box.addView(none);
+			}
+			List<String> tokens = SettingsSearch.tokens(t);
+			for (SettingsFragment.Hit h : hits) box.addView(row(h, tokens));
 		}
-		if (index == null) index = SettingsFragment.buildSearchIndex(delegate());
-		List<SettingsFragment.Hit> hits = SettingsFragment.search(index, t.toLowerCase(), MAX);
-		if (hits.isEmpty()) {
-			TextView none = text(R.string.settings_search_none, 14, textSecondary, false);
-			none.setPadding(dp(16), dp(16), dp(16), dp(16));
-			box.addView(none);
-		}
-		for (SettingsFragment.Hit h : hits) box.addView(row(h, t));
 		// Fades in again on every change instead of jumping.
 		box.setAlpha(0.2f);
 		box.animate().alpha(1f).setDuration(160).start();
 	}
 
-	private View row(SettingsFragment.Hit h, String needle) {
+	/** With the box empty: words to try, and the settings opened lately. */
+	private void ideas(LinearLayout box) {
+		section(box, R.string.settings_search_try);
+		HorizontalScrollView hs = new HorizontalScrollView(palette);
+		hs.setHorizontalScrollBarEnabled(false);
+		LinearLayout chips = new LinearLayout(palette);
+		for (String idea : getResources().getStringArray(R.array.settings_search_ideas)) {
+			TextView c = text(0, 14, textPrimary, true);
+			c.setText(idea);
+			c.setPadding(dp(16), dp(10), dp(16), dp(10));
+			c.setBackground(pressable(rounded(tileFill, 20)));
+			c.setClickable(true);
+			c.setFocusable(true);
+			c.setOnClickListener(v -> {
+				if (input == null) return;
+				input.setText(idea);
+				input.setSelection(idea.length());
+			});
+			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT);
+			lp.setMarginEnd(dp(8));
+			chips.addView(c, lp);
+		}
+		hs.addView(chips);
+		box.addView(hs);
+
+		List<SettingsFragment.Hit> recent = new ArrayList<>();
+		for (String key : recentKeys()) {
+			for (SettingsSearch.Entry<SettingsFragment.Hit> e : index()) {
+				if (!key.equals(e.item.key(palette))) continue;
+				recent.add(e.item);
+				break;
+			}
+		}
+		if (recent.isEmpty()) return;
+		section(box, R.string.settings_search_recent);
+		for (SettingsFragment.Hit h : recent) box.addView(row(h, Collections.emptyList()));
+	}
+
+	private List<String> recentKeys() {
+		String s = delegate().getPrefs().getStringPref(MainActivityPrefs.SETTINGS_RECENT);
+		return ((s == null) || s.isEmpty()) ? Collections.emptyList() : Arrays.asList(s.split("\n"));
+	}
+
+	private void open(SettingsFragment.Hit h) {
+		List<String> keys = new ArrayList<>(recentKeys());
+		String key = h.key(palette);
+		keys.remove(key);
+		keys.add(0, key);
+		if (keys.size() > RECENT) keys = keys.subList(0, RECENT);
+		delegate().getPrefs().applyStringPref(MainActivityPrefs.SETTINGS_RECENT, String.join("\n", keys));
+		SettingsJump.openedFromSearch();
+		h.open().run();
+	}
+
+	private View row(SettingsFragment.Hit h, List<String> tokens) {
 		LinearLayout row = new LinearLayout(palette);
 		row.setOrientation(LinearLayout.HORIZONTAL);
 		row.setGravity(Gravity.CENTER_VERTICAL);
-		row.setPadding(dp(16), dp(12), dp(12), dp(12));
+		row.setPadding(dp(14), dp(10), dp(12), dp(10));
 		row.setBackground(pressable(rounded(tileFill, 16)));
 		row.setClickable(true);
 		row.setFocusable(true);
 		ImageView iv = new ImageView(palette);
-		if (h.icon() != 0) iv.setImageResource(h.icon());
-		iv.setImageTintList(android.content.res.ColorStateList.valueOf(accent));
-		row.addView(iv, new LinearLayout.LayoutParams(dp(22), dp(22)));
+		SettingsLook.badge(iv, h.icon(), h.colour(), false);
+		row.addView(iv, new LinearLayout.LayoutParams(dp(SettingsLook.BADGE), dp(SettingsLook.BADGE)));
 		LinearLayout labels = new LinearLayout(palette);
 		labels.setOrientation(LinearLayout.VERTICAL);
 		labels.setPadding(dp(14), 0, dp(8), 0);
 		TextView title = text(0, 15, textPrimary, true);
-		title.setText(lit(h.title(), needle));
+		title.setText(lit(h.title(), tokens));
 		labels.addView(title);
-		if (h.sub() != null) {
-			TextView sub = text(0, 12.5f, textSecondary, false);
-			sub.setText(lit(h.sub(), needle));
-			labels.addView(sub);
+		// The description only when it is what the words were found in, or always when descriptions are.
+		CharSequence sub = (h.sub() == null) ? null : lit(h.sub(), tokens);
+		if ((sub != null) && (SettingsLook.descriptions() || (isLit(sub) && !isLit(title.getText())))) {
+			TextView st = text(0, 12.5f, textSecondary, false);
+			st.setText(sub);
+			labels.addView(st);
 		}
-		TextView path = text(0, 11.5f, accent, false);
-		path.setText(h.path());
+		TextView path = text(0, 12, textSecondary, false);
+		path.setText(h.path().toString().replace(" > ", "  ›  "));
 		labels.addView(path);
 		row.addView(labels, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
-		row.setOnClickListener(v -> h.open().run());
+		if (h.toggle() != null) {
+			var o = h.toggle();
+			SwitchCompat sw = new SwitchCompat(palette);
+			SwitchStyle.apply(sw, palette);
+			sw.setChecked(o.store.getBooleanPref(o.pref));
+			sw.setOnCheckedChangeListener((b, on) -> o.store.applyBooleanPref(o.pref, on));
+			row.addView(sw);
+		} else {
+			ImageView chevron = new ImageView(palette);
+			chevron.setImageResource(me.aap.utils.R.drawable.chevron_right);
+			chevron.setImageTintList(android.content.res.ColorStateList.valueOf(textSecondary));
+			row.addView(chevron, new LinearLayout.LayoutParams(dp(24), dp(24)));
+		}
+		row.setOnClickListener(v -> open(h));
 		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
-		lp.topMargin = dp(10);
+		lp.topMargin = dp(8);
 		row.setLayoutParams(lp);
 		return row;
 	}
 
-	/** The text with every place the needle occurs lit in the accent. */
-	private CharSequence lit(CharSequence s, String needle) {
+	private static boolean isLit(CharSequence s) {
+		return (s instanceof Spanned sp) && (sp.getSpans(0, sp.length(), ForegroundColorSpan.class).length != 0);
+	}
+
+	/** The text with the typed words lit in the accent, where a word starts with one. */
+	private CharSequence lit(CharSequence s, List<String> tokens) {
 		SpannableString sp = new SpannableString(s);
 		String low = s.toString().toLowerCase();
-		String n = needle.toLowerCase();
-		for (int i = low.indexOf(n); i >= 0; i = low.indexOf(n, i + n.length())) {
-			sp.setSpan(new ForegroundColorSpan(accent), i, i + n.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-			sp.setSpan(new StyleSpan(Typeface.BOLD), i, i + n.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+		if (low.length() != sp.length()) return sp;
+		for (String n : tokens) {
+			for (int i = low.indexOf(n); i >= 0; i = low.indexOf(n, i + n.length())) {
+				if ((i > 0) && Character.isLetterOrDigit(low.charAt(i - 1)) && (n.length() < 3)) continue;
+				sp.setSpan(new ForegroundColorSpan(accent), i, i + n.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+			}
 		}
 		return sp;
 	}
@@ -307,7 +400,12 @@ public class SearchSettingsFragment extends ReorderListFragment {
 	@Override
 	public void onHiddenChanged(boolean hidden) {
 		super.onHiddenChanged(hidden);
-		if (!hidden) focusInput();
+		if (hidden) return;
+		// Back from a setting: the same words, with the switches and the recent ones as they are now.
+		last = null;
+		index = null;
+		if (input != null) input.post(pendingSearch);
+		focusInput();
 	}
 
 	@Override
@@ -323,7 +421,7 @@ public class SearchSettingsFragment extends ReorderListFragment {
 		index = null;
 		results = null;
 		input = null;
-		last = "";
+		last = null;
 		super.onDestroyView();
 	}
 }

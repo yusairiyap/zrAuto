@@ -210,6 +210,17 @@ public class HomeSettingsFragment extends ReorderListFragment {
 		return t;
 	}
 
+	@Override
+	protected void unhide(View row) {
+		for (View v = row; v != null; v = (v.getParent() instanceof View p) ? p : null) {
+			if ((v == phoneBox) || (v == aaBox)) {
+				aaPart = v == aaBox;
+				showPart();
+				return;
+			}
+		}
+	}
+
 	private void showPart() {
 		if ((phoneBox == null) || (aaBox == null) || (phoneTab == null) || (aaTab == null)) return;
 		phoneBox.setVisibility(aaPart ? View.GONE : View.VISIBLE);
@@ -435,7 +446,7 @@ public class HomeSettingsFragment extends ReorderListFragment {
 		row.setBackground(pressable(rounded(tileFill, 16)));
 		row.setClickable(true);
 		row.setFocusable(true);
-		row.addView(text(title, 15, textPrimary, true), new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
+		head(row, row, title, 0, 0);
 		TextView value = text(0, 14, accent, true);
 		value.setSingleLine(true);
 		value.setEllipsize(android.text.TextUtils.TruncateAt.END);

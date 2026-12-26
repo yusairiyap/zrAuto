@@ -11,6 +11,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import me.aap.fermata.R;
 import me.aap.fermata.ui.activity.MainActivityPrefs;
 import me.aap.utils.function.BooleanSupplier;
 import me.aap.utils.function.IntSupplier;
@@ -146,6 +147,44 @@ public enum Key {
 
 	public int getCode() {
 		return code;
+	}
+
+	/** Its name as people say it: "Fast forward", "Volume up", "M key". */
+	public String title() {
+		return switch (this) {
+			case MEDIA_PLAY_PAUSE -> "Play/pause";
+			case HEADSETHOOK -> "Headset button";
+			case DEL -> "Delete";
+			case VOLUME_MUTE -> "Mute";
+			case VOICE_ASSIST -> "Voice button";
+			case M, P, S, X -> name() + " key";
+			default -> {
+				String n = name().startsWith("MEDIA_") ? name().substring(6) : name();
+				yield n.charAt(0) + n.substring(1).toLowerCase(java.util.Locale.ROOT).replace('_', ' ');
+			}
+		};
+	}
+
+	@androidx.annotation.DrawableRes
+	public int icon() {
+		return switch (this) {
+			case MEDIA_STOP -> R.drawable.stop;
+			case MEDIA_PLAY -> R.drawable.play;
+			case MEDIA_PAUSE -> R.drawable.pause;
+			case MEDIA_PLAY_PAUSE -> R.drawable.play_pause;
+			case MEDIA_PREVIOUS, MEDIA_SKIP_BACKWARD -> R.drawable.prev;
+			case MEDIA_NEXT, MEDIA_SKIP_FORWARD -> R.drawable.next;
+			case MEDIA_REWIND, MEDIA_STEP_BACKWARD -> R.drawable.rw;
+			case MEDIA_FAST_FORWARD, MEDIA_STEP_FORWARD -> R.drawable.ff;
+			case VOLUME_UP, VOLUME_DOWN -> R.drawable.volume_up;
+			case VOLUME_MUTE -> R.drawable.volume_mute;
+			case HEADSETHOOK -> R.drawable.set_headphones;
+			case SEARCH -> R.drawable.search;
+			case VOICE_ASSIST -> R.drawable.record_voice;
+			case BACK, ESCAPE -> me.aap.utils.R.drawable.back;
+			case MENU -> me.aap.utils.R.drawable.menu;
+			default -> R.drawable.keyboard;
+		};
 	}
 
 	public boolean isMedia() {

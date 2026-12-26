@@ -204,6 +204,11 @@ abstract class Pictures extends ScreenTest {
 		run(6000);
 		a.getMediaSessionCallback().onSeekTo(83_000);
 		run(3000);
+		draw(name);
+	}
+
+	/** The screen as it is now. */
+	void draw(String name) throws Exception {
 		Window w = a.getAppActivity().getWindow();
 		Bitmap bm = Bitmap.createBitmap(w.getDecorView().getWidth(), w.getDecorView().getHeight(), Bitmap.Config.ARGB_8888);
 		// More than one: some of what glides moves on with every frame that is drawn.

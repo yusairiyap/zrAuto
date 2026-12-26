@@ -30,6 +30,11 @@ public class PrefCondition<T> implements ChangeableCondition, PreferenceStore.Li
 		return new PrefCondition<>(store, pref, store::getBooleanPref);
 	}
 
+	/** The setting this asks. */
+	public Pref<T> getPref() {
+		return pref;
+	}
+
 	@Override
 	public boolean get() {
 		return predicate.test(pref);

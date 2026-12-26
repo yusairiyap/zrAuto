@@ -37,6 +37,12 @@ public class SleepSettingsFragment extends ReorderListFragment {
 	public static final String FROM_TAB = "tab";
 	private boolean fromTab;
 
+	/** The category this page belongs to: marked in the list beside it, and its colour is the icons' here. */
+	@Override
+	public int settingsEntryTitle() {
+		return R.string.addons;
+	}
+
 	@Override
 	public int getFragmentId() {
 		return R.id.sleep_settings_fragment;

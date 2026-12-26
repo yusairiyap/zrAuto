@@ -97,6 +97,10 @@ public interface MainActivityPrefs
 	// cards look, which way the widgets are laid out and how many fit across.
 	/** The width in dp of the categories list beside a settings page on a wide window (dragged by its divider). */
 	Pref<IntSupplier> SETTINGS_NAV_DP = Pref.i("SETTINGS_NAV_DP", 320);
+	/** Every setting's description always showing, rather than behind its (i). */
+	Pref<BooleanSupplier> SETTINGS_DESCRIPTIONS = Pref.b("SETTINGS_DESCRIPTIONS", false);
+	/** The settings opened from the search lately, newest first, one per line. */
+	Pref<Supplier<String>> SETTINGS_RECENT = Pref.s("SETTINGS_RECENT", "");
 	/** Ids of the playlists pinned to the top of the Playlists widget, newest pin first, one per line. */
 	Pref<Supplier<String>> PINNED_PLAYLISTS = Pref.s("PINNED_PLAYLISTS", "");
 	Pref<Supplier<String>> HOME_LAYOUT = Pref.s("HOME_LAYOUT", (String) null);

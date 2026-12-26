@@ -95,6 +95,12 @@ public class KeyTesterFragment extends MainActivityFragment implements KeyTester
 		return true;
 	}
 
+	/** The category this page belongs to: marked in the list beside it, and its colour is the icons' here. */
+	@Override
+	public int settingsEntryTitle() {
+		return R.string.settings_group_controls;
+	}
+
 	@Override
 	public int getFragmentId() {
 		return R.id.key_tester_fragment;

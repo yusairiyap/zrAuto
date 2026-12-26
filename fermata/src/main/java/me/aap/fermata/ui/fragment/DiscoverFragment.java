@@ -29,7 +29,7 @@ public class DiscoverFragment extends ReorderListFragment {
 
 	@Override
 	public int settingsEntryTitle() {
-		return R.string.layout_settings;
+		return R.string.settings_group_playback;
 	}
 
 	@Override
@@ -89,7 +89,7 @@ public class DiscoverFragment extends ReorderListFragment {
 
 	@Override
 	protected void goBack() {
-		delegate().showFragment(R.id.layout_settings_fragment, delegate().isCarActivity());
+		delegate().showFragment(R.id.settings_fragment);
 	}
 
 	private void sw(LinearLayout box, int title, int sub, Pref<BooleanSupplier> p, java.util.function.BooleanSupplier enabled) {

@@ -174,6 +174,12 @@ public class DiagnosticLogFragment extends MainActivityFragment {
 		return true;
 	}
 
+	/** The category this page belongs to: marked in the list beside it, and its colour is the icons' here. */
+	@Override
+	public int settingsEntryTitle() {
+		return R.string.settings_group_backup;
+	}
+
 	@Override
 	public int getFragmentId() {
 		return R.id.diagnostic_log_fragment;

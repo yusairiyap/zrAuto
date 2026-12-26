@@ -158,7 +158,7 @@ public class CarModeFragment extends MainActivityFragment {
 
 	@Override
 	public boolean onBackPressed() {
-		getActivityDelegate().showFragment(R.id.settings_fragment, SettingsFragment.SHOW_KEY_BINDINGS);
+		getActivityDelegate().showFragment(R.id.settings_fragment);
 		return true;
 	}
 

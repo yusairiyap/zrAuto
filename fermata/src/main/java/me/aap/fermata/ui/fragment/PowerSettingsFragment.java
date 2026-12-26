@@ -56,6 +56,12 @@ public class PowerSettingsFragment extends ReorderListFragment {
 	@Nullable
 	private TextView usageTab;
 
+	/** The category this page belongs to: marked in the list beside it, and its colour is the icons' here. */
+	@Override
+	public int settingsEntryTitle() {
+		return R.string.addons;
+	}
+
 	@Override
 	public int getFragmentId() {
 		return R.id.power_settings_fragment;
@@ -192,6 +198,17 @@ public class PowerSettingsFragment extends ReorderListFragment {
 			showPart();
 		});
 		return t;
+	}
+
+	@Override
+	protected void unhide(View row) {
+		for (View v = row; v != null; v = (v.getParent() instanceof View p) ? p : null) {
+			if ((v == saverBox) || (v == usageBox)) {
+				saverPart = v == saverBox;
+				showPart();
+				return;
+			}
+		}
 	}
 
 	/** Shows the part picked, and lights its pill. */

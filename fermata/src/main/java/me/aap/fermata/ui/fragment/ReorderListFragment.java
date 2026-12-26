@@ -39,6 +39,8 @@ import java.util.List;
 
 import me.aap.fermata.R;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
+import me.aap.fermata.ui.view.SettingsJump;
+import me.aap.fermata.ui.view.SettingsLook;
 import me.aap.fermata.ui.view.EffectsUi;
 import me.aap.fermata.ui.view.SwitchStyle;
 import me.aap.utils.ui.UiUtils;
@@ -134,6 +136,11 @@ public abstract class ReorderListFragment extends MainActivityFragment {
 	/** A line under the page's title, what to do here. */
 	@StringRes
 	protected abstract int hintRes();
+
+	/** Whether that line shows without being asked for (it is left out with descriptions hidden). */
+	protected boolean showsHint() {
+		return false;
+	}
 
 	/** Where Back goes. */
 	protected abstract void goBack();
@@ -276,6 +283,8 @@ public abstract class ReorderListFragment extends MainActivityFragment {
 	@Override
 	public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
 		super.onViewCreated(view, savedInstanceState);
+		SettingsJump.pageShown(getFragmentId());
+		showPicked();
 		MainActivityDelegate a = getActivityDelegate();
 		a.insetScrollableContent((list != null) ? list : (ViewGroup) view);
 		if ((stickyView != null) && (list != null)) {
@@ -305,7 +314,31 @@ public abstract class ReorderListFragment extends MainActivityFragment {
 	public void onHiddenChanged(boolean hidden) {
 		super.onHiddenChanged(hidden);
 		// Something may have changed from elsewhere meanwhile.
-		if (!hidden) reload();
+		if (!hidden) {
+			if (SettingsLook.descriptions() != builtWithDescriptions) rebuildHeader();
+			reload();
+			SettingsJump.pageShown(getFragmentId());
+			showPicked();
+		} else {
+			SettingsJump.pageHidden(getFragmentId());
+		}
+	}
+
+	/** Whether the page was made with every description showing (Appearance's switch may have changed since). */
+	private boolean builtWithDescriptions;
+
+	private void rebuildHeader() {
+		if ((header == null) || (list == null)) return;
+		syncers.clear();
+		header = createHeader();
+		if (stickySpacer != null) {
+			if (stickySpacer.getParent() instanceof ViewGroup g) g.removeView(stickySpacer);
+			((LinearLayout) header).addView(stickySpacer, 0);
+		}
+		// The holder keeps the old one: a new adapter run makes new holders.
+		list.setAdapter(null);
+		list.getRecycledViewPool().clear();
+		list.setAdapter(adapter);
 	}
 
 	@Override
@@ -328,6 +361,7 @@ public abstract class ReorderListFragment extends MainActivityFragment {
 
 	@Override
 	public boolean onBackPressed() {
+		if (SettingsJump.back(delegate(), getFragmentId())) return true;
 		goBack();
 		return true;
 	}
@@ -351,9 +385,13 @@ public abstract class ReorderListFragment extends MainActivityFragment {
 	private View createHeader() {
 		LinearLayout h = new LinearLayout(palette);
 		h.setOrientation(LinearLayout.VERTICAL);
-		TextView intro = text(hintRes(), 14, textSecondary, false);
-		intro.setPadding(dp(4), dp(4), dp(4), dp(4));
-		h.addView(intro);
+		builtWithDescriptions = SettingsLook.descriptions();
+		// Only a list to drag needs a word on how; a page of options speaks for itself.
+		if (builtWithDescriptions || showsHint()) {
+			TextView intro = text(hintRes(), 14, textSecondary, false);
+			intro.setPadding(dp(4), dp(4), dp(4), dp(4));
+			h.addView(intro);
+		}
 		View extra = createExtraHeader();
 		if (extra != null) h.addView(extra, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
 		h.setLayoutParams(new RecyclerView.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
@@ -501,10 +539,10 @@ public abstract class ReorderListFragment extends MainActivityFragment {
 		FrameLayout disc = new FrameLayout(palette);
 		GradientDrawable d = new GradientDrawable();
 		d.setShape(GradientDrawable.OVAL);
-		d.setColor(accent);
+		d.setColor(pageColour());
 		disc.setBackground(d);
 		ImageView icon = new ImageView(palette);
-		icon.setImageTintList(ColorStateList.valueOf(onAccent));
+		icon.setImageTintList(ColorStateList.valueOf((pageColour() == accent) ? onAccent : 0xFFFFFFFF));
 		disc.addView(icon, new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER));
 		LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(36), dp(36));
 		dlp.setMarginStart(dp(2));
@@ -685,11 +723,7 @@ public abstract class ReorderListFragment extends MainActivityFragment {
 		row.setBackground(pressable(rounded(tileFill, 16)));
 		row.setClickable(true);
 		row.setFocusable(true);
-		LinearLayout labels = new LinearLayout(palette);
-		labels.setOrientation(LinearLayout.VERTICAL);
-		labels.addView(text(title, 15, textPrimary, true));
-		if (sub != 0) labels.addView(text(sub, 12.5f, textSecondary, false));
-		row.addView(labels, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
+		View labels = head(row, row, title, sub, 0);
 		SwitchCompat sw = new SwitchCompat(palette);
 		SwitchStyle.apply(sw, palette);
 		row.addView(sw);
@@ -728,7 +762,8 @@ public abstract class ReorderListFragment extends MainActivityFragment {
 		row.setBackground(rounded(tileFill, 16));
 		LinearLayout top = new LinearLayout(palette);
 		top.setOrientation(LinearLayout.HORIZONTAL);
-		top.addView(text(title, 15, textPrimary, true), new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
+		top.setGravity(Gravity.CENTER_VERTICAL);
+		head(top, row, title, 0, 0);
 		TextView value = text(0, 14, textSecondary, true);
 		top.addView(value);
 		row.addView(top);
@@ -830,6 +865,98 @@ public abstract class ReorderListFragment extends MainActivityFragment {
 
 	// ---- Rows shared by the option pages (Power, Home) ----
 
+	/** The colour of the category this page is in: its icons are drawn in it. */
+	protected final int pageColour() {
+		int c = SettingsLook.colour(settingsEntryTitle());
+		return (c != 0) ? c : accent;
+	}
+
+	/**
+	 * What every row starts with: its picture, its title and its description, which stays behind an (i) until asked for (see
+	 * {@link SettingsLook#info}). The search finds the row again by its title ({@link SettingsJump}).
+	 *
+	 * @param line what the picture and the texts go into, side by side
+	 * @param row  the whole row (the same view, or the one {@code line} is the first line of)
+	 * @return the texts
+	 */
+	protected final View head(LinearLayout line, View row, @StringRes int title, @StringRes int sub, @DrawableRes int icon) {
+		row.setTag(R.id.settings_title_tag, title);
+		int colour = pageColour();
+		int ic = SettingsLook.icon(palette, title, icon);
+		if (ic != 0) {
+			ImageView iv = new ImageView(palette);
+			SettingsLook.badge(iv, ic, colour, false);
+			line.addView(iv, new LinearLayout.LayoutParams(dp(SettingsLook.BADGE), dp(SettingsLook.BADGE)));
+		}
+		LinearLayout labels = new LinearLayout(palette);
+		labels.setOrientation(LinearLayout.VERTICAL);
+		labels.setPadding((ic != 0) ? dp(14) : 0, 0, dp(8), 0);
+		labels.addView(text(title, 15, textPrimary, true));
+		line.addView(labels, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
+		if (sub != 0) {
+			TextView st = text(sub, 12.5f, textSecondary, false);
+			labels.addView(st);
+			View info = SettingsLook.info(st, row, textSecondary);
+			if (info != null) line.addView(info);
+		}
+		return labels;
+	}
+
+	// ---- A setting picked in the search ----
+
+	/** The row a search result points at is scrolled to and lit up, once the page is laid out. */
+	private void showPicked() {
+		RecyclerView rv = list;
+		if (rv == null) return;
+		rv.postDelayed(() -> showPicked(rv, SettingsJump.take(), 0), 60);
+	}
+
+	private void showPicked(RecyclerView rv, @Nullable SettingsJump.Target t, int tries) {
+		View h = header;
+		if ((t == null) || (rv != list) || (h == null)) return;
+		if (!h.isLaidOut() || (h.getHeight() == 0) || (h.getParent() != rv)) {
+			if (tries < 12) rv.postDelayed(() -> showPicked(rv, t, tries + 1), 60);
+			return;
+		}
+		View row = findRow(h, t.title(), true);
+		if (row == null) {
+			row = findRow(h, t.title(), false);
+			if (row == null) return;
+			if (tries < 12) {
+				unhide(row);
+				rv.postDelayed(() -> showPicked(rv, t, 12), 60);
+			}
+			return;
+		}
+		android.graphics.Rect r = new android.graphics.Rect();
+		row.getDrawingRect(r);
+		((ViewGroup) h).offsetDescendantRectToMyCoords(row, r);
+		int room = rv.getHeight() - rv.getPaddingTop() - rv.getPaddingBottom();
+		if (rv.getLayoutManager() instanceof LinearLayoutManager lm) {
+			lm.scrollToPositionWithOffset(0, Math.min(0, room / 4 - r.top));
+		}
+		SettingsJump.flash(row);
+	}
+
+	/** The row with this title under {@code v}; {@code shown} leaves out the ones on a part of the page not showing. */
+	@Nullable
+	private static View findRow(View v, int title, boolean shown) {
+		if (shown && (v.getVisibility() != View.VISIBLE)) return null;
+		if (Integer.valueOf(title).equals(v.getTag(R.id.settings_title_tag))) return v;
+		if (v instanceof ViewGroup g) {
+			for (int i = 0, n = g.getChildCount(); i < n; i++) {
+				View f = findRow(g.getChildAt(i), title, shown);
+				if (f != null) return f;
+			}
+		}
+		return null;
+	}
+
+	/** A row picked in the search is on a part of the page that is folded away: opens it. A page with tabs switches to the row's. */
+	protected void unhide(View row) {
+		for (View v = row; (v != null) && (v != header); v = (v.getParent() instanceof View p) ? p : null) v.setVisibility(View.VISIBLE);
+	}
+
 	/** A slider with its title, a line under it and the value on the right, from {@code min} to {@code max}. */
 	protected final void addValueSliderRow(LinearLayout parent, @StringRes int title, @StringRes int sub, int min,
 																 int max, java.util.function.IntSupplier get, java.util.function.IntConsumer set,
@@ -841,11 +968,11 @@ public abstract class ReorderListFragment extends MainActivityFragment {
 		row.setBackground(rounded(tileFill, 16));
 		LinearLayout top = new LinearLayout(palette);
 		top.setOrientation(LinearLayout.HORIZONTAL);
-		top.addView(text(title, 15, textPrimary, true), new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
+		top.setGravity(Gravity.CENTER_VERTICAL);
+		head(top, row, title, sub, 0);
 		TextView value = text(0, 14, textSecondary, true);
 		top.addView(value);
 		row.addView(top);
-		row.addView(text(sub, 12.5f, textSecondary, false));
 		SeekBar bar = newSeekBar();
 		bar.setMax(max - min);
 		bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -894,10 +1021,12 @@ public abstract class ReorderListFragment extends MainActivityFragment {
 		row.setOrientation(LinearLayout.VERTICAL);
 		row.setPadding(dp(16), dp(12), dp(16), dp(14));
 		row.setBackground(rounded(tileFill, 16));
-		row.addView(text(title, 15, textPrimary, true));
-		TextView st = text(sub, 12.5f, textSecondary, false);
-		st.setPadding(0, 0, 0, dp(10));
-		row.addView(st);
+		LinearLayout top = new LinearLayout(palette);
+		top.setOrientation(LinearLayout.HORIZONTAL);
+		top.setGravity(Gravity.CENTER_VERTICAL);
+		top.setPadding(0, 0, 0, dp(10));
+		head(top, row, title, sub, 0);
+		row.addView(top);
 		LinearLayout chips = new LinearLayout(palette);
 		chips.setOrientation(LinearLayout.HORIZONTAL);
 		TextView[] views = new TextView[labels.length];
@@ -948,16 +1077,7 @@ public abstract class ReorderListFragment extends MainActivityFragment {
 		row.setBackground(pressable(rounded(tileFill, 16)));
 		row.setClickable(true);
 		row.setFocusable(true);
-		ImageView iv = new ImageView(palette);
-		iv.setImageResource(icon);
-		iv.setImageTintList(ColorStateList.valueOf(accent));
-		row.addView(iv, new LinearLayout.LayoutParams(dp(22), dp(22)));
-		LinearLayout labels = new LinearLayout(palette);
-		labels.setOrientation(LinearLayout.VERTICAL);
-		labels.setPadding(dp(14), 0, dp(8), 0);
-		labels.addView(text(title, 15, textPrimary, true));
-		labels.addView(text(sub, 12.5f, textSecondary, false));
-		row.addView(labels, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
+		head(row, row, title, sub, icon);
 		ImageView chevron = new ImageView(palette);
 		chevron.setImageResource(me.aap.utils.R.drawable.chevron_right);
 		chevron.setImageTintList(ColorStateList.valueOf(textSecondary));

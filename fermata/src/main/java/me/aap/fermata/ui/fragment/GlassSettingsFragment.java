@@ -24,6 +24,12 @@ import me.aap.fermata.ui.view.GlassStylePreview;
  */
 public class GlassSettingsFragment extends ReorderListFragment {
 
+	/** The category this page belongs to: marked in the list beside it, and its colour is the icons' here. */
+	@Override
+	public int settingsEntryTitle() {
+		return R.string.appearance_prefs;
+	}
+
 	@Override
 	public int getFragmentId() {
 		return R.id.glass_settings_fragment;
