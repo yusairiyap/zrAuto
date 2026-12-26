@@ -18,8 +18,10 @@ import android.net.Uri;
 import androidx.annotation.NonNull;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 
 import me.aap.fermata.addon.VideoTitleCache;
 import me.aap.fermata.BuildConfig;
@@ -32,6 +34,7 @@ import me.aap.fermata.media.lib.MediaLib.Playlist;
 import me.aap.fermata.media.lib.MediaLib.Playlists;
 import me.aap.fermata.media.pref.BrowsableItemPrefs;
 import me.aap.fermata.media.pref.PlaylistPrefs;
+import me.aap.utils.app.App;
 import me.aap.utils.async.Async;
 import me.aap.utils.async.FutureSupplier;
 import me.aap.utils.pref.PreferenceStore;
@@ -75,8 +78,20 @@ class DefaultPlaylist extends ItemContainer<PlayableItem> implements Playlist, P
 
 	@Override
 	protected FutureSupplier<String> buildSubtitle() {
-		return getUnsortedChildren().main().map(l ->
-				getLib().getContext().getResources().getString(R.string.browsable_subtitle, l.size()));
+		return countItems().map(n -> getLib().getContext().getResources().getString(R.string.browsable_subtitle, n));
+	}
+
+	@Override
+	public FutureSupplier<Integer> countItems() {
+		List<Item> l = peekChildren();
+		if (l != null) return completed(l.size());
+		return App.get().execute(() -> getPlaylistItemsPref().length).main();
+	}
+
+	@Override
+	public boolean containsAny(Set<String> origIds) {
+		for (String id : getPlaylistItemsPref()) if (origIds.contains(id)) return true;
+		return false;
 	}
 
 	@NonNull
@@ -175,14 +190,7 @@ class DefaultPlaylist extends ItemContainer<PlayableItem> implements Playlist, P
 	@NonNull
 	@Override
 	public FutureSupplier<Uri> getIconUri() {
-		return getUnsortedChildren().then(children -> {
-			List<PlayableItem> first = new ArrayList<>(4);
-			for (Item i : children) {
-				if (i instanceof PlayableItem pi) {
-					first.add(pi);
-					if (first.size() == 4) break;
-				}
-			}
+		return firstItems().then(first -> {
 			if (first.isEmpty()) return completedNull();
 
 			List<Uri> icons = new ArrayList<>(4);
@@ -190,6 +198,25 @@ class DefaultPlaylist extends ItemContainer<PlayableItem> implements Playlist, P
 				if (u != null) icons.add(u);
 			}), first).then(v -> collage(icons));
 		});
+	}
+
+	/** The first four songs (what the cover is made of), without making all the others. */
+	private FutureSupplier<List<PlayableItem>> firstItems() {
+		List<PlayableItem> first = new ArrayList<>(4);
+		List<Item> made = peekChildren();
+		if (made != null) {
+			for (Item i : made) {
+				if ((first.size() < 4) && (i instanceof PlayableItem pi)) first.add(pi);
+			}
+			return completed(first);
+		}
+		return App.get().execute(() -> {
+			String[] ids = getPlaylistItemsPref();
+			// A few more than four, for the ones that are not found any more.
+			return Async.forEach(id -> (first.size() == 4) ? completedVoid() : getLib().getItem(id).ifFail(err -> null).onSuccess(i -> {
+				if ((first.size() < 4) && (i instanceof PlayableItem pi)) first.add(pi);
+			}), Arrays.asList(ids).subList(0, Math.min(ids.length, 12))).map(v -> first);
+		}).then(f -> f);
 	}
 
 	private FutureSupplier<Uri> collage(List<Uri> icons) {

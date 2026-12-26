@@ -2,6 +2,7 @@ package me.aap.fermata.media.lib;
 
 import static me.aap.utils.async.Async.forEach;
 import static me.aap.utils.async.Completed.completedEmptyList;
+import static me.aap.utils.concurrent.ConcurrentUtils.isMainThread;
 
 import androidx.annotation.CallSuper;
 import androidx.annotation.NonNull;
@@ -15,6 +16,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import me.aap.fermata.media.lib.MediaLib.BrowsableItem;
 import me.aap.fermata.media.lib.MediaLib.Item;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
+import me.aap.utils.app.App;
 import me.aap.utils.async.FutureSupplier;
 import me.aap.utils.collection.CollectionUtils;
 import me.aap.utils.function.Supplier;
@@ -52,7 +54,16 @@ public abstract class ItemContainer<C extends Item> extends BrowsableItemBase {
 		});
 	}
 
+	/**
+	 * The items of the stored ids. Never made on the main thread, whoever asks: a list of a few hundred songs takes long enough
+	 * to be seen as a freeze (Home and the car's screen ask for several lists at once as the app starts).
+	 */
 	FutureSupplier<List<Item>> listChildren(PreferenceStore prefs, Pref<Supplier<String[]>> idsPref) {
+		if (!isMainThread()) return makeChildren(prefs, idsPref);
+		return App.get().execute(() -> makeChildren(prefs, idsPref)).then(f -> f);
+	}
+
+	private FutureSupplier<List<Item>> makeChildren(PreferenceStore prefs, Pref<Supplier<String[]>> idsPref) {
 		String[] ids = prefs.getStringArrayPref(idsPref);
 		if ((ids == null) || (ids.length == 0)) return completedEmptyList();
 		MediaLib lib = getLib();

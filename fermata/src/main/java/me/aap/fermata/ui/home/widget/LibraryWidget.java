@@ -805,6 +805,10 @@ abstract class LibraryWidget extends HomeWidgetView {
 		render();
 	}
 
+	/** While the start is still going: makes, on a worker, what {@link #fetch} will ask for, so the rows are there once it is over. */
+	protected void prepare(MainActivityDelegate a) {
+	}
+
 	/** A read held back until the app's start is over (see HomeHost#isSettled); placeholders show meanwhile. */
 	private boolean awaitingStart;
 
@@ -814,6 +818,7 @@ abstract class LibraryWidget extends HomeWidgetView {
 			awaitingStart = true;
 			loading = true;
 			if (built) updateBusy();
+			prepare(act());
 			host.whenSettled(() -> {
 				awaitingStart = false;
 				loading = false;

@@ -53,10 +53,20 @@ public class FermataApplication extends NetSplitCompatApp {
 		// Wired up here rather than from an Activity: the events worth tracing (media service
 		// lifecycle, an Android Auto display takeover) happen outside, or before, any one Activity.
 		DiagnosticLog.init();
+		readAhead();
 		me.aap.fermata.backup.BackupManager.init(this);
 		me.aap.fermata.util.NetworkState.init(this);
 		// An update received over Wi-Fi and installed since: its file is no longer needed.
 		me.aap.fermata.share.ReceivedAppCleanup.run(this);
+	}
+
+	/** The stored settings and lists the first screen asks for: read from now on, on a worker, so it does not wait for the disk. */
+	private void readAhead() {
+		execute(() -> {
+			for (String name : new String[]{"medialib", "favorites", "music_queue", "web", "image-cache"}) {
+				getSharedPreferences(name, MODE_PRIVATE);
+			}
+		});
 	}
 
 	@Override

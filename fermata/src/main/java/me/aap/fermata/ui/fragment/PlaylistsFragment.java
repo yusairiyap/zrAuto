@@ -178,16 +178,13 @@ public class PlaylistsFragment extends MediaLibFragment {
 				// While selecting, the long-press menu offers the bulk actions too.
 				addSelectionActions(builder);
 			} else {
-				builder.addItem(R.id.playlist_select_item, me.aap.utils.R.drawable.check_box,
-						R.string.select).setHandler(i -> {
-					startSelection(pi);
-					return true;
-				});
+				addSelect(builder, pi);
 			}
 		}
 
 		// Long-pressing a playlist offers the import too, next to Rename/Remove.
 		if (handler.getItem() instanceof Playlist pl) {
+			if ((a.getParent() instanceof Playlists) && !a.getListView().isSelectionActive()) addSelect(builder, pl);
 			MediaItemMenuHandler.addSyncMenu(builder, getMainActivity(), pl, this::addImport);
 		}
 	}
@@ -266,8 +263,15 @@ public class PlaylistsFragment extends MediaLibFragment {
 		return super.navBarMenuItemSelected(item);
 	}
 
-	/** Enters multi-select with {@code first} already selected. */
-	private void startSelection(PlayableItem first) {
+	private void addSelect(OverlayMenu.Builder b, MediaLib.Item item) {
+		b.addItem(R.id.playlist_select_item, me.aap.utils.R.drawable.check_box, R.string.select).setHandler(i -> {
+			startSelection(item);
+			return true;
+		});
+	}
+
+	/** Enters multi-select with {@code first} (a song, or a playlist in the list of them) already selected. */
+	private void startSelection(MediaLib.Item first) {
 		PlaylistsAdapter a = getAdapter();
 		a.getListView().select(true);
 		for (MediaItemWrapper w : a.getList()) {

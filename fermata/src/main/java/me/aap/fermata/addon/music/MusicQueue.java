@@ -19,6 +19,7 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Random;
@@ -645,11 +646,14 @@ public class MusicQueue extends ExtRoot {
 		try {
 			JSONArray a = new JSONArray(json);
 			List<MusicTrackItem> order = new ArrayList<>(a.length());
+			// Taken out as they are found: each track once, and none left at the end.
+			Map<String, MusicTrackItem> left = new HashMap<>(tracks.size() * 2);
+			for (MusicTrackItem t : tracks) left.put(t.getId(), t);
 			for (int i = 0, n = a.length(); i < n; i++) {
-				MusicTrackItem t = findTrack(a.optString(i));
+				MusicTrackItem t = left.remove(a.optString(i));
 				if (t != null) order.add(t);
 			}
-			if ((order.size() == tracks.size()) && order.containsAll(tracks)) shuffleOrder = order;
+			if ((order.size() == tracks.size()) && left.isEmpty()) shuffleOrder = order;
 		} catch (JSONException ex) {
 			Log.e(ex, "Failed to load the music queue's shuffled order");
 		}

@@ -84,7 +84,19 @@ public final class ArtAccent {
 		refresh();
 	}
 
-	/** The switch changed: the colour is looked for (on) or the theme's own colours come back (off). */
+	/** {@code a} is closed: the other screen (the phone's or the car's) is followed, if there is one, and this one is let go of. */
+	public static void release(MainActivityDelegate a) {
+		if (owner != a) return;
+		try {
+			a.getMediaServiceBinder().removeBroadcastListener(playing);
+		} catch (RuntimeException ignore) {
+			// Already destroyed.
+		}
+		owner = null;
+		MainActivityDelegate other = MainActivityDelegate.getUiDelegate();
+		if ((other != null) && (other != a)) init(other);
+	}
+
 	/** Until when views that were recoloured are still looked at after the switch (so each one gets its own colours back). */
 	private static long settleUntil;
 
@@ -102,6 +114,7 @@ public final class ArtAccent {
 		}
 	}
 
+	/** The switch changed: the colour is looked for (on) or the theme's own colours come back (off). */
 	public static void onSwitched() {
 		settleUntil = android.os.SystemClock.uptimeMillis() + 4000;
 		if (!isOn()) {

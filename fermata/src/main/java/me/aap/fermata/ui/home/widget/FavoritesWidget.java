@@ -103,6 +103,11 @@ final class FavoritesWidget extends LibraryWidget {
 	}
 
 	@Override
+	protected void prepare(MainActivityDelegate a) {
+		a.getLib().getFavorites().getChildren();
+	}
+
+	@Override
 	protected void fetch(MainActivityDelegate a, FetchDone done) {
 		a.getLib().getFavorites().getPlayableChildren(false).main().onCompletion((items, err) -> {
 			List<Row> rows = new ArrayList<>();

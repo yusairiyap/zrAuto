@@ -587,10 +587,22 @@ fix for that was a log written to a file a file manager can reach, e.g. via Medi
 ## Start-up quiet, playback calm, search from Home
 
 - **Home's widgets read the library only after the start** (`HomeHost#isSettled` / `whenSettled`, `HomeScreen#settleAfter`): the
-  start counts as over when Home has faded in, 400 ms later and once the main thread is idle (`STATE home settled`); then the waiting
+  start counts as over when Home has faded in, 150 ms later and once the main thread is idle (`STATE home settled`); then the waiting
   widgets read one at a time, 70 ms apart. Until then `LibraryWidget#refresh` only shows its skeleton (`awaitingStart`), and the
   Comments and YouTube suggestions widgets hold their network reads. The rows replace the skeleton with a short fade. Process-wide:
   once settled, Home made again later reads at once. A new widget that reads lists or the network at bind should do the same.
+  While it waits, `LibraryWidget#prepare` has the list made on a worker already, so the rows are there when the wait is over.
+- **Lists are never made on the main thread** (`ItemContainer#listChildren` moves itself to a worker). Making the song items of a playlist reads each one's
+  title and length; Home used to do that for *every* playlist, only to find the one holding the playing song, and each title was a search through the whole
+  stored list of titles, parsed again each time. With 5,000 known videos the JVM test had one main-thread step of 22 s; now about 0.3 s, which is views being made.
+  So: `getChildren()`/`getUnsortedChildren()` may not be done when they return (use `.main().onSuccess`, never `peek()` right after); for a count or "is this
+  song in it" ask `Playlist#countItems`/`containsAny`, which read what is stored and make nothing; `YoutubeAddon` keeps titles and infos in maps
+  (`titles()`, `videoInfo()`), written only by `cacheVideoTitles`/`cacheVideoInfo`, which skip the write when nothing is new.
+- `MetadataRetriever` opens its database on its own queue, `FermataApplication#readAhead` starts reading the preference files the first screen needs.
+- **A closed screen must not stay in memory** (a theme change or the car connecting makes a new one). Three things held it: the default crash handler, `ArtAccent`'s
+  owner and its two listeners in `MainActivityDelegate`. Anything registered in a static goes out in `onActivityDestroy`.
+- `tools/app-tests` `ui/StartTest` starts the app with 20 lists of 250 songs and checks all of this (`START_PROFILE=1` prints where the main thread's time went).
+  Its times are a computer's, only good for comparing. From a phone: `STATE home settled` / `home lists asked for` have `sinceStartMs` and `mainLateMax`.
 - **`util/PlaybackCalm`** (fed by `MediaSessionCallback#setPlaybackState`): steady = the song has played 3 s without a buffering
   or skipping state. Background work that only makes things nicer waits for it on its own thread (`awaitSteady`, never on the main
   thread): the video-frame capture (`BitmapCache#readOrCaptureFrame`, its thread at background priority), captions (the next song's

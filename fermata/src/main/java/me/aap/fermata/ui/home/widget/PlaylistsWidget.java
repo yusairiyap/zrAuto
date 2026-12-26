@@ -19,6 +19,7 @@ import me.aap.fermata.ui.home.HomeOption;
 import me.aap.fermata.ui.home.HomePins;
 import me.aap.fermata.ui.home.HomePlay;
 import me.aap.fermata.ui.home.HomeWidgetType;
+import me.aap.utils.app.App;
 import me.aap.utils.async.FutureSupplier;
 
 /**
@@ -145,9 +146,24 @@ final class PlaylistsWidget extends LibraryWidget {
 	private boolean scanning;
 
 	@Override
+	protected void prepare(MainActivityDelegate a) {
+		read(a);
+	}
+
+	/** The playlists, off the main thread: each one's name waits for its own file to be read. */
+	private static FutureSupplier<List<Playlist>> read(MainActivityDelegate a) {
+		me.aap.fermata.media.lib.MediaLib.Playlists library = a.getLib().getPlaylists();
+		return App.get().execute(() -> {
+			FutureSupplier<List<Playlist>> f = library.getChildren();
+			List<Playlist> made = f.peek();
+			if (made != null) for (Playlist pl : made) pl.getName();
+			return f;
+		}).then(f -> f);
+	}
+
+	@Override
 	protected void fetch(MainActivityDelegate a, FetchDone done) {
-		FutureSupplier<List<Playlist>> f = a.getLib().getPlaylists().getChildren();
-		f.main().onCompletion((all, err) -> {
+		read(a).main().onCompletion((all, err) -> {
 			List<Playlist> lists = (all == null) ? null : pinnedFirst(a, all);
 			if (lists == null) {
 				focusRow = -1;
@@ -155,7 +171,7 @@ final class PlaylistsWidget extends LibraryWidget {
 				return;
 			}
 			// The rows are made and shown at once, with the playlists known to hold the playing song filled; looking through
-			// the playlists for it (hundreds of them can mean reading as many lists) goes on behind, and redraws when it finds
+			// the playlists for it (there can be hundreds) goes on behind, and redraws when it finds
 			// something different. Waiting for it first left the card empty for as long.
 			List<Row> rows = new ArrayList<>();
 			int n = Math.min(lists.size(), 100);
@@ -168,8 +184,8 @@ final class PlaylistsWidget extends LibraryWidget {
 						() -> {
 							HomePlay.list(a, pl);
 							queueOnPlay();
-						}, set -> pl.getUnsortedChildren().main().onSuccess(c -> {
-					if (c != null) set.accept(ctx.getString(R.string.home_tracks, c.size()));
+						}, set -> pl.countItems().main().onSuccess(c -> {
+					if (c != null) set.accept(ctx.getString(R.string.home_tracks, c));
 				}), now));
 			}
 			focusRow = first;
@@ -236,7 +252,7 @@ final class PlaylistsWidget extends LibraryWidget {
 		songIndex.clear();
 	}
 
-	/** Looks through the playlists, one after the other, for those holding the playing song, unless that is known already. */
+	/** Looks through the playlists, on a worker, for those holding the playing song, unless that is known already. */
 	private void scanHolders(MainActivityDelegate a, List<Playlist> lists) {
 		Set<String> ids = playingIds(a);
 		List<String> sorted = new ArrayList<>(ids);
@@ -252,39 +268,22 @@ final class PlaylistsWidget extends LibraryWidget {
 			return;
 		}
 		scanning = true;
-		holders(lists, 0, ids, new HashSet<>(), found -> {
+		// By the stored ids: making the songs of every playlist only to look for one kept the main thread busy for seconds.
+		App.get().execute(() -> {
+			Set<String> found = new HashSet<>();
+			for (int i = 0, n = Math.min(lists.size(), 100); i < n; i++) {
+				if (lists.get(i).containsAny(ids)) found.add(lists.get(i).getId());
+			}
+			return found;
+		}).main().onCompletion((found, err) -> {
 			scanning = false;
-			// Left unfinished (the card went off screen): nothing is concluded, the next read looks again.
-			if (found == null) return;
+			// The card went off screen: nothing is concluded, the next read looks again.
+			if ((found == null) || !isActive()) return;
 			holdingKey = key;
 			if (!found.equals(holding)) {
 				holding = found;
 				refresh(true);
 			}
-		});
-	}
-
-	/** Reads the playlists in turn (the ones read before come straight from memory): calls back with the ids of those holding the song. */
-	private void holders(List<Playlist> lists, int i, Set<String> ids, Set<String> found, Consumer<Set<String>> done) {
-		if (!isActive()) {
-			done.accept(null);
-			return;
-		}
-		if (i >= Math.min(lists.size(), 100)) {
-			done.accept(found);
-			return;
-		}
-		Playlist pl = lists.get(i);
-		pl.getUnsortedChildren().main().onCompletion((items, err) -> {
-			if (items != null) {
-				for (Item it : items) {
-					if ((it instanceof PlayableItem p) && ids.contains(p.getOrigId())) {
-						found.add(pl.getId());
-						break;
-					}
-				}
-			}
-			holders(lists, i + 1, ids, found, done);
 		});
 	}
 

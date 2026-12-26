@@ -1835,6 +1835,9 @@ public class SettingsFragment extends MainActivityFragment
 		try (ZipInputStream zis = (SDK_INT >= N) ? new ZipInputStream(is, UTF_8) :
 				new ZipInputStream(is)) {
 			PrefUtils.importSharedPrefs(ctx, zis);
+			for (me.aap.fermata.addon.FermataAddon ad : me.aap.fermata.addon.AddonManager.get().getAddons()) {
+				if (ad instanceof me.aap.fermata.addon.VideoTitleCache c) c.storedVideosReplaced();
+			}
 		} catch (IOException | RuntimeException ex) {
 			HomeModel.freeze(false);
 			throw ex;

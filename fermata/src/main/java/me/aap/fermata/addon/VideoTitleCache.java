@@ -38,6 +38,9 @@ public interface VideoTitleCache {
 	 */
 	void recordAddedVideo(String videoId);
 
+	/** What is stored was replaced from outside (a backup was restored): what is held of it in memory is read again. */
+	void storedVideosReplaced();
+
 	final class VideoInfo {
 		@Nullable
 		public final String title;

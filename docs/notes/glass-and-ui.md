@@ -219,6 +219,7 @@ isn't stored or shared, what else has to be on for it to work, and when to turn 
   **N selected** / **All songs** for bulk actions, and **More** in the main menu. The audio control panel's repeat/shuffle/speed/timer are under Playback, as the video one's.
 - `MenuGroup.add(b, id, icon, title, handler, g -> ...)` collects the entries first: none, no child menu; one, straight into the menu (so a video with only
   "Download" has no Downloads menu). Add a new entry to a group rather than to the top. Views (`setView`, `inflate`) can't go in a group.
+- **Select** is in the menu of a song in a list and of a playlist in the Playlists tab: selecting starts with that one ticked (`PlaylistsFragment#addSelect`); not offered while selecting.
 - A child menu's title is a back row (`MenuStyle#styleBack`). A menu's close handler now also runs when it is closed from one of its child menus
   (`OverlayMenuView#hide`): before, the card's outline stayed and a Home list was not drawn again.
 - Shorter labels were changed in `values/strings.xml` only; the ids and the translations are as they were. `playback_settings` keeps its long title: Settings finds

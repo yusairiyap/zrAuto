@@ -111,8 +111,25 @@ public class MenusTest extends ScreenTest {
 	@Test
 	public void ofAPlaylist() {
 		Set<String> s = all("playlist", menu(pl), "Edit", "Options", "Sync");
-		has(s, "Play as music", "Add to queue", "Pin to top", "Add to favorites", "Share", "Rename", "Remove",
+		has(s, "Play as music", "Add to queue", "Pin to top", "Add to favorites", "Share", "Select", "Rename", "Remove",
 				"Refresh thumbnail", "Subtitles", "Playback", "Sync with Spotify", "Import from Spotify", "Auto Sync");
+	}
+
+	/** Select in a playlist's menu: selecting starts, with that playlist ticked and no other. */
+	@Test
+	public void selectAPlaylist() {
+		get(a.getLib().getPlaylists().addItem("Other"));
+		MediaLibFragment f = a.getMediaLibFragment(R.id.playlists_fragment);
+		f.reload();
+		run(500);
+		assertEquals(2, f.getAdapter().getList().size());
+		tap(menu(pl), "Select");
+		assertTrue(f.getListView().isSelectionActive());
+		List<Item> ticked = new ArrayList<>();
+		for (var w : f.getAdapter().getList()) if (w.isSelected()) ticked.add(w.getItem());
+		assertEquals(List.of(pl), ticked);
+		// Selecting already: not offered again.
+		assertFalse(titles(menu(pl)).contains("Select"));
 	}
 
 	@Test
