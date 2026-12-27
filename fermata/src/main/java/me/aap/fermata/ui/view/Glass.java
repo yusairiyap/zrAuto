@@ -178,7 +178,7 @@ public final class Glass {
 	private static PreferenceStore.Listener listener;
 	@Nullable
 	private static Bitmap grainTile;
-	private static final WeakHashMap<View, Surface> surfaces = new WeakHashMap<>();
+	private static final WeakHashMap<View, Covered> surfaces = new WeakHashMap<>();
 	private static final List<Runnable> animListeners = new ArrayList<>();
 	private static final int[] loc = new int[2];
 
@@ -396,7 +396,7 @@ public final class Glass {
 	 */
 	public static void notDrawn(Object slot) {
 		PageBlur.clear(slot);
-		for (Surface s : surfaces.values()) s.parts.remove(slot);
+		for (Covered s : surfaces.values()) s.parts.remove(slot);
 	}
 
 	/** Whether a change of {@code prefs} changes the look. */
@@ -465,7 +465,7 @@ public final class Glass {
 	// Surfaces
 
 	/** Where a view draws the tab blurred. */
-	private static final class Surface {
+	private static final class Covered {
 		/** The view's place at the last frame, see {@link #syncSurfaces}. */
 		long place = Long.MIN_VALUE;
 		/** What it covers, in its own coordinates, by lens slot: the floating bars' view is as big as the screen, its bars aren't. */
@@ -474,8 +474,8 @@ public final class Glass {
 
 	/** {@code v} draws the tab content under {@code r} through the lens in {@code slot}: drawn again when that changes. Weakly held. */
 	public static void register(View v, Object slot, RectF r) {
-		Surface s = surfaces.get(v);
-		if (s == null) surfaces.put(v, s = new Surface());
+		Covered s = surfaces.get(v);
+		if (s == null) surfaces.put(v, s = new Covered());
 		RectF p = s.parts.get(slot);
 		if (p == null) s.parts.put(slot, new RectF(r));
 		else p.set(r);
@@ -547,7 +547,7 @@ public final class Glass {
 			v.getLocationInWindow(loc);
 			long key = (((long) loc[0]) << 32) ^ (loc[1] & 0xFFFFFFFFL) ^ (((long) v.getWidth()) << 48) ^
 					(((long) v.getHeight()) << 16);
-			Surface s = e.getValue();
+			Covered s = e.getValue();
 			if (s.place != key) {
 				s.place = key;
 				v.invalidate();
