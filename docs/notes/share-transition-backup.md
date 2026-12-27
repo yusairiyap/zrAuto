@@ -48,6 +48,8 @@ preference. If anything fails while reading, nothing is applied. Tests: `BackupT
   from it (`REMOVED`, brought back with the video it had last, `SpotifyOriginals#videoOf`). Whether a track is there is told by the songs' originals
   (`SpotifyOriginals.Presence`), not by which keys were synced once. `sure` is false where a song of unknown origin may be it: then only the
   user adds it. Two tracks with one video are `addTwin`s, or the second would count as removed for ever.
+- **The end of a sync by hand** is a toast (`TopToast.showWhenSeen`: held back until the app is in front again), not a second card; while songs are
+  added, `ModalProgressPopup#setTrack` shows which one.
 - **Picking**: a sync the user started shows `SyncPickCard` before anything is searched (`Callback#onFound`; closing it adds nothing). An automatic
   one adds everything and ends with one toast for all playlists, whose "Pick songs" opens the same card to take some out again
   (`AutoSync#tellAdded`, `SpotifyPlaylistSync#leaveOut`). Songs not ticked are left out from then on (`SPOTIFY_SYNC_SKIP_<ref>`), until ticked under

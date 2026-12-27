@@ -16,15 +16,15 @@ import me.aap.fermata.R;
 import me.aap.fermata.ui.activity.MainActivity;
 import me.aap.fermata.ui.view.Glass;
 
-/** What draws while a song plays on Home. */
-public class HomeFramesTest extends Pictures {
+/** What is drawn again while a song plays on Home: the player's wave, and not the whole screen for it. */
+public class HomeDrawsTest extends Pictures {
 	private final Map<String, Integer> who = new TreeMap<>();
 	private int frames;
 	private int layouts;
 
 	@Test
 	@Config(qualifiers = "w1365dp-h853dp-land-night-300dpi")
-	public void frames() throws Exception {
+	public void onlyTheWave() throws Exception {
 		java.io.File dir = new java.io.File(System.getenv("SHOTS"), "covers");
 		dir.mkdirs();
 		for (String n : "midnight-exit paper-lanterns saturn-radio slow-morning neon-umbrella salt-and-static greenhouse left-lane-disco far-north-fm sugar-cloud".split(" ")) {
@@ -39,19 +39,16 @@ public class HomeFramesTest extends Pictures {
 				"youtube 2 2", "power 2 2", "new 4 2", "most 4 3");
 		a.showFragment(R.id.home_fragment);
 		run(8000);
-		draw("frames-home");
 		String s = "PICKER home playing " + measure();
-		a.showFragment(R.id.music_addon);
-		run(4000);
-		s += "\nPICKER music playing " + measure();
-		draw("frames-music");
-		a.showFragment(R.id.home_fragment);
-		run(4000);
+		System.out.println(s);
+		// The wave runs; the bars, drawn on a view as big as the screen, are left alone.
+		assertTrue(s, who.getOrDefault("Seek", 0) > 40);
+		assertTrue(s, who.getOrDefault("FloatingBarsView", 0) < 5);
 		a.getMediaSessionCallback().onPause();
 		run(3000);
-		s += "\nPICKER home paused " + measure();
+		s = "PICKER home paused " + measure();
 		System.out.println(s);
-		assertTrue(s, false);
+		assertTrue(s, frames < 25);
 	}
 
 	private String measure() {

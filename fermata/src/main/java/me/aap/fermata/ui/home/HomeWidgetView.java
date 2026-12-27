@@ -104,6 +104,7 @@ public abstract class HomeWidgetView extends FrameLayout {
 		this.ctx = getContext();
 		this.dp = ctx.getResources().getDisplayMetrics().density;
 		setBackground(card);
+		me.aap.fermata.ui.view.Glass.drawsInside(this);
 		final float radius = CORNER_DP * dp;
 		setOutlineProvider(new ViewOutlineProvider() {
 			@Override

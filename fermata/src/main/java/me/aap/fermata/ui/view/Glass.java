@@ -178,7 +178,7 @@ public final class Glass {
 	private static PreferenceStore.Listener listener;
 	@Nullable
 	private static Bitmap grainTile;
-	private static final WeakHashMap<View, long[]> surfaces = new WeakHashMap<>();
+	private static final WeakHashMap<View, Surface> surfaces = new WeakHashMap<>();
 	private static final List<Runnable> animListeners = new ArrayList<>();
 	private static final int[] loc = new int[2];
 
@@ -396,6 +396,7 @@ public final class Glass {
 	 */
 	public static void notDrawn(Object slot) {
 		PageBlur.clear(slot);
+		for (Surface s : surfaces.values()) s.parts.remove(slot);
 	}
 
 	/** Whether a change of {@code prefs} changes the look. */
@@ -463,9 +464,21 @@ public final class Glass {
 	// ---------------------------------------------------------------------------------------------
 	// Surfaces
 
-	/** {@code v} draws the tab content through a lens: drawn again when the content changes. Weakly held. */
-	public static void register(View v) {
-		if (!surfaces.containsKey(v)) surfaces.put(v, new long[]{Long.MIN_VALUE});
+	/** Where a view draws the tab blurred. */
+	private static final class Surface {
+		/** The view's place at the last frame, see {@link #syncSurfaces}. */
+		long place = Long.MIN_VALUE;
+		/** What it covers, in its own coordinates, by lens slot: the floating bars' view is as big as the screen, its bars aren't. */
+		final java.util.Map<Object, RectF> parts = new java.util.HashMap<>(4);
+	}
+
+	/** {@code v} draws the tab content under {@code r} through the lens in {@code slot}: drawn again when that changes. Weakly held. */
+	public static void register(View v, Object slot, RectF r) {
+		Surface s = surfaces.get(v);
+		if (s == null) surfaces.put(v, s = new Surface());
+		RectF p = s.parts.get(slot);
+		if (p == null) s.parts.put(slot, new RectF(r));
+		else p.set(r);
 	}
 
 	public static void unregister(View v) {
@@ -481,38 +494,46 @@ public final class Glass {
 	}
 
 	/**
-	 * Marks {@code v} as drawing nothing outside its bounds, for a small thing that moves all the time (a player's wave, its time):
-	 * the surfaces it isn't under are then left as they are, see {@link #contentChanged}. Not for anything with a shadow, or a
-	 * background that reaches under the bars.
+	 * Marks {@code v} as drawing nothing outside its bounds, nor anything in it: a card, or a small thing that moves all the time
+	 * (a player's wave). The surfaces it isn't under are then left as they are, see {@link #contentChanged}. Not for a background
+	 * that reaches under the bars.
 	 */
 	public static void drawsInside(View v) {
 		v.setTag(me.aap.fermata.R.id.glass_draws_inside, Boolean.TRUE);
 	}
 
 	/**
-	 * {@code target} in the tab asked to be drawn again: so are the surfaces that show it. All of them, unless it is marked by
-	 * {@link #drawsInside}. A surface drawn anew costs far more than what moved: the whole tab is drawn into its blur, and with
-	 * a bar at the far side of the screen from it, everything between the two is drawn again as well. Home, with a dozen glass
-	 * cards on it, drew twice the current of the Music tab while a song played, for the wave on its player card.
+	 * {@code target} in the tab asked to be drawn again: so are the surfaces that show it. All of them, unless it is (in) a view
+	 * marked by {@link #drawsInside}. A surface drawn anew costs far more than what moved: the whole tab is drawn into its blur, and
+	 * the floating bars' view is as big as the screen, so all of it is drawn again. Home, with a dozen glass cards on it, drew twice
+	 * the current of the Music tab while a song played, for the wave on its player card.
 	 */
 	public static void contentChanged(View target) {
 		if (surfaces.isEmpty()) return;
-		if (target.getTag(me.aap.fermata.R.id.glass_draws_inside) == null) {
+		View in = target;
+		while ((in != null) && (in.getTag(me.aap.fermata.R.id.glass_draws_inside) == null)) {
+			in = (in.getParent() instanceof View p) ? p : null;
+		}
+		if (in == null) {
 			invalidateSurfaces();
 			return;
 		}
-		target.getLocationInWindow(loc);
-		int l = loc[0];
-		int t = loc[1];
-		int r = l + target.getWidth();
-		int b = t + target.getHeight();
+		in.getLocationInWindow(loc);
 		// How far a surface's blur reads past its edges (GlassLens#draw), and a little for how it is drawn.
 		int m = Math.round((look().blurDp * 1.5f + 16) * target.getResources().getDisplayMetrics().density);
-		for (View v : new ArrayList<>(surfaces.keySet())) {
-			if (!v.isAttachedToWindow() || (v.getVisibility() != View.VISIBLE)) continue;
+		int l = loc[0] - m;
+		int t = loc[1] - m;
+		int r = loc[0] + in.getWidth() + m;
+		int b = loc[1] + in.getHeight() + m;
+		for (var e : new ArrayList<>(surfaces.entrySet())) {
+			View v = e.getKey();
+			if ((v == null) || !v.isAttachedToWindow() || (v.getVisibility() != View.VISIBLE)) continue;
 			v.getLocationInWindow(loc);
-			if ((r > loc[0] - m) && (l < loc[0] + v.getWidth() + m) && (b > loc[1] - m) && (t < loc[1] + v.getHeight() + m)) {
-				v.invalidate();
+			for (RectF p : e.getValue().parts.values()) {
+				if (p.intersects(l - loc[0], t - loc[1], r - loc[0], b - loc[1])) {
+					v.invalidate();
+					break;
+				}
 			}
 		}
 	}
@@ -526,9 +547,9 @@ public final class Glass {
 			v.getLocationInWindow(loc);
 			long key = (((long) loc[0]) << 32) ^ (loc[1] & 0xFFFFFFFFL) ^ (((long) v.getWidth()) << 48) ^
 					(((long) v.getHeight()) << 16);
-			long[] last = e.getValue();
-			if (last[0] != key) {
-				last[0] = key;
+			Surface s = e.getValue();
+			if (s.place != key) {
+				s.place = key;
 				v.invalidate();
 			}
 		}
