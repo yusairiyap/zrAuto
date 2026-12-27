@@ -32,9 +32,13 @@ public class BackAndCardsTest extends ScreenTest {
 	private MainActivity activity;
 
 	private void home(String items) {
+		home(1, items);
+	}
+
+	private void home(int h, String items) {
 		MainActivityPrefs p = MainActivityPrefs.get();
 		p.applyBooleanPref(WelcomeWizard.DONE, true);
-		p.applyStringPref(MainActivityPrefs.HOME_LAYOUT, "{\"next\":99,\"cells\":[{\"id\":1,\"w\":4,\"h\":1,\"items\":[" + items + "]}]}");
+		p.applyStringPref(MainActivityPrefs.HOME_LAYOUT, "{\"next\":99,\"cells\":[{\"id\":1,\"w\":4,\"h\":" + h + ",\"items\":[" + items + "]}]}");
 		open(MainActivity.class);
 		activity = (MainActivity) a.getAppActivity();
 		a.showFragment(R.id.home_fragment);
@@ -126,7 +130,7 @@ public class BackAndCardsTest extends ScreenTest {
 	}
 
 	private static void solid(boolean page) {
-		ReflectionHelpers.callStaticMethod(Glass.class, "setOverWebPage", ClassParameter.from(boolean.class, page));
+		ReflectionHelpers.callStaticMethod(Glass.class, "setOverWebPage", ClassParameter.from(View.class, null), ClassParameter.from(boolean.class, page));
 	}
 
 	@Test
@@ -162,5 +166,60 @@ public class BackAndCardsTest extends ScreenTest {
 		ReflectionHelpers.callInstanceMethod(HomeWidgetView.class, w, "checkBlank");
 		run(1000);
 		assertTrue("covers " + list.getChildCount(), list.getChildCount() > 2);
+	}
+
+	private static void call(Object o, Class<?> c, String method, Object... arg) {
+		try {
+			for (java.lang.reflect.Method m : c.getDeclaredMethods()) {
+				if (!m.getName().equals(method) || (m.getParameterCount() != arg.length)) continue;
+				m.setAccessible(true);
+				m.invoke(o, arg);
+				return;
+			}
+		} catch (ReflectiveOperationException ex) {
+			throw new AssertionError(ex);
+		}
+		throw new AssertionError("No " + method);
+	}
+
+	/** A playlist opened in the card while it still fades back from another: its songs show, the card is not left empty. */
+	@Test
+	public void aPlaylistOpenedWhileGoingBackShows() {
+		home(4, "{\"id\":\"pl\",\"type\":\"playlists\",\"o\":{\"art\":false}}");
+		var pls = a.getLib().getPlaylists();
+		var one = get(pls.addItem("one"));
+		var two = get(pls.addItem("two"));
+		for (int i = 0; i < 6; i++) {
+			var v = (me.aap.fermata.media.lib.MediaLib.PlayableItem) get(a.getLib().getItem("youtube:song" + i));
+			get(one.addItems(java.util.List.of(v)));
+			get(two.addItems(java.util.List.of(v)));
+		}
+		run(1500);
+		HomeWidgetView w = find(a.getActiveFragment().getView(), HomeWidgetView.class);
+		RecyclerView l = find(w, RecyclerView.class);
+		assertTrue(l.getChildCount() >= 2);
+		Class<?> library = w.getClass().getSuperclass();
+		call(w, w.getClass(), "open", one);
+		run(1000);
+		assertEquals(6, l.getAdapter().getItemCount());
+		// (Its songs not read yet: they come a moment later.)
+		get(two.refresh());
+		call(w, library, "backOut");
+		call(w, w.getClass(), "open", two);
+		run(600);
+		assertEquals(View.VISIBLE, l.getVisibility());
+		assertEquals(6, l.getAdapter().getItemCount());
+		assertTrue(l.getChildCount() > 0);
+		assertEquals(1f, l.getAlpha(), 0f);
+
+		// Should it ever be without its rows again, it finds out by itself.
+		ReflectionHelpers.callInstanceMethod(ReflectionHelpers.getField(w, "adapter"), "set",
+				ClassParameter.from(java.util.List.class, new java.util.ArrayList<>()), ClassParameter.from(boolean.class, true));
+		l.setVisibility(View.GONE);
+		ReflectionHelpers.callInstanceMethod(HomeWidgetView.class, w, "checkBlank");
+		run(1500);
+		assertEquals(View.VISIBLE, l.getVisibility());
+		assertEquals(6, l.getAdapter().getItemCount());
+		assertEquals(1f, l.getAlpha(), 0f);
 	}
 }

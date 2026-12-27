@@ -199,4 +199,61 @@ public class NoConnectionTest extends QueueTest {
 		ReflectionHelpers.callInstanceMethod(RadioPlayer.get(), "queueReplaced", ClassParameter.from(boolean.class, false));
 		assertNull(RadioPlayer.get().getLoading());
 	}
+
+	/** Every address of a streamed song is refused, and there is a connection. */
+	private void refused(Runnable test) {
+		connected(true);
+		List<Integer> asked = new java.util.ArrayList<>();
+		Object before = me.aap.fermata.ytdl.YtDirectTest.use(me.aap.fermata.ytdl.YtDirectTest.source(0b110000, 0, asked));
+		try {
+			test.run();
+			// Each app once a song, not the same one over and over.
+			assertTrue("asked " + asked, asked.size() < 60);
+		} finally {
+			me.aap.fermata.ytdl.YtDirectTest.use(before);
+		}
+	}
+
+	@Test
+	public void refusedEverywhereSaysToOpenTheApp() {
+		refused(() -> {
+			PlayableItem s = song(0);
+			t = r.queue(List.of(s));
+			r.cb.playItem(t.get(0), 0);
+			r.until("the message", 40_000, () -> (state() == PlaybackStateCompat.STATE_PAUSED) && (r.cb.getPlaybackState().getErrorMessage() != null));
+			assertTrue(r.cb.getPlaybackState().getErrorMessage().toString().contains("Open zrAuto"));
+			assertEquals(t.get(0), r.cb.getResumeItem());
+			// Its name came with the address.
+			assertEquals("Title of " + t.get(0).getVideoId(), t.get(0).getName());
+		});
+	}
+
+	@Test
+	public void aRefusedSongGivesWayToTheNext() {
+		refused(() -> {
+			t = r.queue(List.of(song(0), song(1)));
+			r.cb.playItem(t.get(0), 0);
+			r.until("the next song", 40_000, () -> r.cb.isPlaying() && t.get(1).getId().equals(r.playing()));
+		});
+	}
+
+	@Test
+	public void theSongAskedForWaitsNotTheLastTried() {
+		refused(() -> {
+			t = r.queue(List.of(song(0), song(0), song(0), song(0), song(0)));
+			r.cb.playItem(t.get(0), 0);
+			r.until("the message", 90_000, () -> (state() == PlaybackStateCompat.STATE_PAUSED) && (r.cb.getPlaybackState().getErrorMessage() != null));
+			assertEquals(t.get(0), r.cb.getResumeItem());
+		});
+	}
+
+	@Test
+	public void aVideoOutsideTheQueuePlaysAsMusic() {
+		refused(() -> {
+			PlayableItem v = song(0);
+			r.cb.onPlayFromMediaId(v.getId(), null);
+			r.until("the queue", 20_000, () -> (r.cb.getCurrentItem() instanceof me.aap.fermata.addon.music.MusicTrackItem) ||
+					(r.cb.getResumeItem() instanceof me.aap.fermata.addon.music.MusicTrackItem));
+		});
+	}
 }

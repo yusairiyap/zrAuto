@@ -699,6 +699,11 @@ The stutter turned out to be the sound output starting up; see open issue 6 (the
   middle of a layout (`onVisibilityAggregated` from a stack's `onSizeChanged`), so views it shows are placed without being measured; it is posted
   then. `HomeWidgetView#checkBlank` looks 700 ms after a card comes on screen or its list changes, lays it out anew, and logs
   `W/HOME card found empty, laid out again` with the sizes: ask for that line if it is ever seen again.
+- **The Playlists card empty, and no such line** (found by reading, reproduced in `BackAndCardsTest#aPlaylistOpenedWhileGoingBackShows`): `backOut` sets
+  `backing` until its fade ends, and a playlist opened within those 120 ms cancelled the fade, so `backing` stayed on and rows that were read were never
+  drawn. It happened by itself: gone back from a playlist, the card opened the one of the playing song again (`openLast`). `drill` ends `backing`
+  now, going back stops `openLast` for that card, and `LibraryWidget#fillEmpty` (from `checkBlank`) draws rows that were read and are not on the
+  card, with `W/HOME card without its rows, drawn again`.
 
 **The now-playing card's cover beside the words** (`MediaWidget`, wide card): it is all but gone (about 10%) where the words start and ends 28dp later
 (`COVER_PAST_DP`, `FadeImageView#setFade(side, words)`); it used to run far under them, and a cover with a track list made the name unreadable. The view is

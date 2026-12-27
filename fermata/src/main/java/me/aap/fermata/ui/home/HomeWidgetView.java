@@ -452,6 +452,7 @@ public abstract class HomeWidgetView extends FrameLayout {
 
 	private void fillBlank() {
 		if (!active || !isShown() || (getWidth() == 0)) return;
+		if (fillEmpty()) return;
 		RecyclerView v = blankList(content);
 		if (v == null) return;
 		View box = (View) v.getParent();
@@ -467,6 +468,11 @@ public abstract class HomeWidgetView extends FrameLayout {
 		forceLayout();
 		if (getParent() != null) getParent().requestLayout();
 		invalidate();
+	}
+
+	/** Whether the widget has something to show that it does not show, and shows it now. */
+	protected boolean fillEmpty() {
+		return false;
 	}
 
 	/** A list under {@code g} that should show rows and shows none. */

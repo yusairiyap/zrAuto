@@ -145,6 +145,7 @@ import me.aap.fermata.util.PlayLog;
 import me.aap.fermata.util.PlaybackCalm;
 import me.aap.fermata.ytdl.YtDownloads;
 import me.aap.fermata.ytdl.YtOffline;
+import me.aap.utils.app.App;
 import me.aap.utils.async.FutureSupplier;
 import me.aap.utils.collection.CollectionUtils;
 import me.aap.utils.event.EventBroadcaster;
@@ -661,6 +662,18 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 				return completedVoid();
 			});
 		})).onFailure(err -> DiagnosticLog.w(LogCat.RESUME, "nothing to show of the restored item", "item=" + i, err));
+		nameResumed(i, pos);
+	}
+
+	/** A video whose title was never heard of shows as its id: asked for, once. */
+	private void nameResumed(PlayableItem i, long pos) {
+		String id = YtDownloads.videoIdOf(i);
+		if ((id == null) || (i instanceof MusicTrackItem) || !id.equals(i.getName()) || !me.aap.fermata.util.NetworkState.isOnline()) return;
+		App.get().getExecutor().submitTask(() -> me.aap.fermata.spotify.YoutubeSearch.lookUpById(id)).main().onSuccess(v -> {
+			if ((v == null) || id.equals(v.title)) return;
+			me.aap.fermata.addon.VideoTitleCache.fill(id, v.title, v.channel, -1);
+			if ((resumeItem == i) && (getEngine() == null) && !id.equals(i.getName())) setResumeState(i, pos);
+		});
 	}
 
 	private void publishResumed(MediaMetadataCompat md, PlayableItem i) {
@@ -739,13 +752,55 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			return completedVoid();
 		}
 
-		// No UI to play it in (e.g. only the car's own media screen is connected): keep offering it.
+		// So does any other YouTube video, as music.
+		if (playWithoutWindow(i, pos)) return completedVoid();
+		openAppToPlay(i, pos);
+		return completedVoid();
+	}
+
+	/** No UI to play it in (e.g. only the car's own media screen is connected): keeps offering it. */
+	private void openAppToPlay(PlayableItem i, long pos) {
 		resumeItem = i;
+		resumePos = pos;
 		String msg = lib.getContext().getString(R.string.err_open_app_to_resume, i.getName());
 		Log.w(msg);
 		setPlaybackState(new PlaybackStateCompat.Builder(createPlayingState(i, STATE_PAUSED, 0, pos,
 				1f)).setErrorMessage(PlaybackStateCompat.ERROR_CODE_APP_ERROR, msg).build());
-		return completedVoid();
+	}
+
+	// What playWithoutWindow() reads the list of.
+	@Nullable
+	private PlayableItem listAskedFor;
+
+	/**
+	 * A YouTube video (of Favorites, a playlist, a search) with only Android Auto's own media screen there: YouTube's page has no
+	 * window to play in, and no player can do anything with the page's address (it "ended" after a moment, under the video's
+	 * id). It plays as music from the Music tab's queue, with the list it is in behind it.
+	 */
+	private boolean playWithoutWindow(PlayableItem i, long pos) {
+		if (!i.isExternal() || (i instanceof MusicTrackItem) || (YtDownloads.videoIdOf(i) == null) || (getAssistant() != this)) return false;
+		if (!me.aap.fermata.discover.RadioPlayer.isAvailable()) {
+			openAppToPlay(i, pos);
+			return true;
+		}
+		BrowsableItem p = i.getParent();
+		listAskedFor = i;
+		FutureSupplier<List<PlayableItem>> list = (p instanceof me.aap.fermata.media.lib.ItemContainer) ? p.getPlayableChildren(false) :
+				completed(java.util.Collections.singletonList(i));
+		list.main().onCompletion((l, err) -> {
+			if (listAskedFor != i) return;
+			listAskedFor = null;
+			int idx = (l == null) ? -1 : l.indexOf(i);
+			DiagnosticLog.log(LogCat.TRANSPORT, "YouTube video without a window: as music", "item=" + i, "of=" + ((l == null) ? 0 : l.size()));
+			if (idx == -1) MusicPlayer.playList(this, java.util.Collections.singletonList(i), 0, pos);
+			else MusicPlayer.playList(this, l, idx, pos);
+			// Nothing of it can be played without a connection.
+			if ((getEngine() == null) && me.aap.fermata.util.NetworkState.isUnavailable(i) && (getPlaybackState().getState() != STATE_CONNECTING)) {
+				showLookingUp();
+				lookUpFailed(lib.getContext().getString(R.string.network_item_unavailable));
+			}
+		});
+		return true;
 	}
 
 	/**
@@ -988,6 +1043,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	public void onPause() {
 		if (interceptTransport(KeyTester.Transport.PAUSE)) return;
 		me.aap.fermata.discover.RadioPlayer.get().dropStart("paused");
+		listAskedFor = null;
 		endLookUp();
 		pausedByPage();
 	}
@@ -1847,6 +1903,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		preloadedId = null;
 		handOverFrom = null;
 		unplayable = 0;
+		firstUnplayable = null;
 		if ((engine.getId() != MediaPrefs.MEDIA_ENG_YT) && (engine.getSource() instanceof MusicTrackItem t)) t.directWorks();
 		engine.getPosition().and(engine.getSpeed()).main().onSuccess(h -> {
 			// Another engine took over while the position was fetched: not this one's state to publish.
@@ -2323,10 +2380,22 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		// No connection, and no window for YouTube's page: something downloaded if the user wants that, else the song waits,
 		// paused where it was, for Play.
 		if ((engine.getId() == MediaPrefs.MEDIA_ENG_YT) && (i instanceof MusicTrackItem) && (getAssistant() == this)) {
-			if (!me.aap.fermata.util.NetworkState.isOnline() && playStoredWithoutWindow()) return;
+			boolean online = me.aap.fermata.util.NetworkState.isOnline();
+			if (!online && playStoredWithoutWindow()) return;
 			this.engine = null;
 			engine.releaseAudioFocus(audioManager, audioFocusReq);
 			engine.close();
+			if (online && ((MusicTrackItem) i).isRefused()) {
+				// Not the connection's trouble. The song that was asked for waits, not the last of those tried after it.
+				PlayableItem first = (firstUnplayable != null) ? firstUnplayable : i;
+				firstUnplayable = null;
+				unplayable = 0;
+				DiagnosticLog.w(LogCat.ENGINE, "needs the app's window", "item=" + first, "last=" + i);
+				setResumeState(first, (first == i) ? askedPos : 0);
+				setPlaybackState(new PlaybackStateCompat.Builder(getPlaybackState()).setErrorMessage(PlaybackStateCompat.ERROR_CODE_APP_ERROR,
+						lib.getContext().getString(R.string.car_youtube_needs_app, first.getName())).build());
+				return;
+			}
 			setResumeState(i, askedPos);
 			setPlaybackState(new PlaybackStateCompat.Builder(getPlaybackState())
 					.setErrorMessage(PlaybackStateCompat.ERROR_CODE_APP_ERROR, msg).build());
@@ -2375,19 +2444,24 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 
 	// Files of the Music tab's queue that no engine could play, one after another, see skipUnplayable().
 	private int unplayable;
+	@Nullable
+	private PlayableItem firstUnplayable;
 	private static final int UNPLAYABLE_MAX = 3;
 
 	/**
 	 * A song of the Music tab's queue whose file no engine can play (damaged, gone): the music goes on with the next one, where
-	 * it used to stop. Not more than a few in a row, and not for a streamed song (its trouble is the connection's).
+	 * it used to stop. Not more than a few in a row, and not for a streamed song (its trouble is the connection's), but for one
+	 * that YouTube lets only its page play when there is no window for it.
 	 */
 	private boolean skipUnplayable(MediaEngine engine, @Nullable PlayableItem i) {
-		if (!(i instanceof MusicTrackItem) || (engine.getId() == MediaPrefs.MEDIA_ENG_YT) || (unplayable >= UNPLAYABLE_MAX)) return false;
+		if (!(i instanceof MusicTrackItem t) || (unplayable >= UNPLAYABLE_MAX)) return false;
+		if ((engine.getId() == MediaPrefs.MEDIA_ENG_YT) &&
+				(!t.isRefused() || (getAssistant() != this) || !me.aap.fermata.util.NetworkState.isOnline())) return false;
 		BrowsableItemPrefs p = i.getParent().getPrefs();
 		if (!p.getPlayNextPref() || i.getId().equals(p.getRepeatItemPref())) return false;
 		PlayableItem next = getNextPlayable(i).peek();
 		if ((next == null) || (next == i)) return false;
-		unplayable++;
+		if (unplayable++ == 0) firstUnplayable = i;
 		DiagnosticLog.w(LogCat.ENGINE, "unplayable song skipped", "item=" + i, "next=" + next, "inARow=" + unplayable);
 		me.aap.fermata.ui.view.TopToast.show(me.aap.fermata.R.drawable.next, R.string.err_failed_to_play, i.getName());
 		MediaEngine cur = getEngine();
@@ -2583,6 +2657,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	private void playItemNow(PlayableItem i, long pos) {
 		playerTask.cancel();
 		lookingUp = false;
+		listAskedFor = null;
 		askedPos = Math.max(0, pos);
 		playedBeforeItem = isPlaying();
 		setLastPlayed(i, pos);
@@ -2623,7 +2698,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		// A YouTube video that is not on the phone is the YouTube tab's to play, from wherever it is
 		// asked for (a Favorites entry whose download was removed, say): no other engine can play
 		// the address of its watch page.
-		if (!YtOffline.isDownloadedYoutube(i) && handOverYoutube(i, pos)) return;
+		if (!YtOffline.isDownloadedYoutube(i) && (handOverYoutube(i, pos) || playWithoutWindow(i, pos))) return;
 		MediaEngine eng = getEngine();
 
 		if (eng != null) {

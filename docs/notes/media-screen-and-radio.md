@@ -25,7 +25,17 @@ Built December 2026. The parts that only a car can show are listed at the end: n
   say so through the playback state.
 - **No window of the app** (`MusicPlayer.playbackActivity() == null`): YouTube's page has nowhere to play, so the song is played directly by ExoPlayer
   (`YtDirect`, `MusicPlayer.startWithoutWindow`, `MusicTrackItem#prepareSource`). The address is good for hours, not for ever: asked again after 3.
-- Log lines: `HOST media screen connected / list / play / search`, `MUSIC play without the app's window`.
+- **What cannot be played directly** (log of 44e8ded): videos "made for children" are given out to YouTube's iPhone and Android apps only
+  (`YtStreamResolver.CLIENTS`; the first two answer "This video is not available"), and those addresses get a 403 without a token the app does not have.
+  `YtDirect` remembers per song which apps were refused and never asks one again (it asked the iPhone one 6 times a song); with none left the song is
+  `MusicTrackItem.isRefused` for 10 minutes. The next songs are tried (3), then the card says to open zrAuto on the phone, with the song that was asked
+  for waiting for Play (`car_youtube_needs_app`). Not the connection's trouble, so `OfflineFallback.ON_STALL` does not come into it. An address that did
+  play and is refused later is only too old: the same app is asked again.
+- **A YouTube video outside the Music queue** (Favorites, a playlist, the last one watched) with no window: `MediaSessionCallback#playWithoutWindow` plays it
+  as music with its list behind it. It used to go to MediaPlayer and VLC as the address of a web page, which "ended" after 4 s.
+- **Search**: Android Auto searches at each letter, and what is tapped may be of an earlier search. `CarBrowser.found` keeps the last 150 results.
+- A restored video whose title was never heard of is asked for (`nameResumed`), instead of showing its id.
+- Log lines: `ENGINE needs the app's window`, `TRANSPORT YouTube video without a window: as music`, `HOST media screen connected / list / play / search`, `MUSIC play without the app's window`.
 
 ## `discover/`
 

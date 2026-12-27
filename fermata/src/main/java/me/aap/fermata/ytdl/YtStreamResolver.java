@@ -82,6 +82,10 @@ final class YtStreamResolver {
 					"com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
 					"\"deviceMake\":\"Apple\",\"deviceModel\":\"iPhone16,2\",\"osName\":\"iPhone\"," +
 							"\"osVersion\":\"18.3.2.22D82\""),
+			// Videos made for children are given out to this one and the one before it only.
+			new Client("ANDROID", "20.10.38", "3",
+					"com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip",
+					"\"osName\":\"Android\",\"osVersion\":\"11\",\"androidSdkVersion\":30"),
 	};
 
 	static final int CLIENT_COUNT = CLIENTS.length;
@@ -134,10 +138,17 @@ final class YtStreamResolver {
 	 */
 	static Result resolve(String videoId, boolean wantVideo, int maxHeight, int firstClient)
 			throws IOException {
+		return resolve(videoId, wantVideo, maxHeight, firstClient, 0);
+	}
+
+	/** {@code not}: the apps that are not asked, a bit for each. */
+	static Result resolve(String videoId, boolean wantVideo, int maxHeight, int firstClient, int not)
+			throws IOException {
 		IOException first = null;
 		boolean blocked = false;
 
 		for (int i = firstClient; i < CLIENTS.length; i++) {
+			if ((not & (1 << i)) != 0) continue;
 			Client c = CLIENTS[i];
 			try {
 				Result r = resolve(c, videoId, wantVideo, maxHeight);

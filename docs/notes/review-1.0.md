@@ -55,9 +55,13 @@ Six read-only reviews of the whole branch. Read from the code, not reproduced on
 - [x] The page scrolled past beside a square video: the ambient light that `hideAmbientLight` hides was also the pane's background. Black now.
 - [x] Long texts: pictures with a few words (`ui/view/Hints`: Share with nobody found, battery tips, the sleep score), about 35 others shortened.
   On a phone the Diagnostic log's filters are icons beside its search box (`oneRow`).
+- [x] Android Auto's search with no window of the app (log of 44e8ded): the tapped result is found, refused streams are given up on quickly, a clear
+  message at the end (`media-screen-and-radio.md`, "No window of the app"). The Playlists card left empty (`home.md`).
 
 ## Open
 
+- [ ] Videos made for children do not play with only Android Auto's own screen open. YouTube's page without a window (a WebView kept by the service)
+  might do it; not tried.
 - [ ] Music going on by itself when the connection is back (it waits, paused, for Play now).
 - [ ] Recently played looks up all its library songs before one plays: slow with a network share out of reach (`CarBrowser.itemsOf(RECENT)`).
 - [ ] Search results that open Captions, Lyrics, Car mode or the Key tester do not scroll to the row (`SettingsJump.take/pageShown/back`).

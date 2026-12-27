@@ -69,6 +69,7 @@ public class MusicTrackItem extends ExtPlayable {
 	private int directTries;
 	private long directTriedAt;
 	private static final int DIRECT_TRIES = 6;
+	private static final long REFUSED_MS = 10 * 60_000L;
 
 	MusicTrackItem(String id, MusicQueue queue, String sourceId, @Nullable PlayableItem source,
 								 @Nullable String title, @Nullable String artist, long durationMs) {
@@ -393,23 +394,32 @@ public class MusicTrackItem extends ExtPlayable {
 	/** With no address to be had it is left to YouTube's page, whose engine says that it can't play. */
 	private FutureSupplier<Void> resolveDirect() {
 		long start = android.os.SystemClock.uptimeMillis();
+		// Refused a while ago: YouTube may think otherwise by now.
+		if (android.os.SystemClock.elapsedRealtime() - directTriedAt > REFUSED_MS) refused = null;
 		YtDirect not = refused;
 		return App.get().getExecutor().submitTask(() -> {
 			try {
 				return YtDirect.of(videoId, not);
 			} catch (java.io.IOException ex) {
+				// None of YouTube's apps is left to ask.
+				if ((not != null) && !not.hasWorked()) throw ex;
 				// The phone may just be getting its connection as the car starts.
 				Thread.sleep(1500);
 				return YtDirect.of(videoId, not);
 			}
 		}).main().map(d -> {
 			direct = d;
+			// Played by its id alone: what it is called is known now.
+			if ((title == null) || title.equals(videoId)) {
+				setInfo(d.title, d.author);
+				me.aap.fermata.addon.VideoTitleCache.fill(videoId, d.title, d.author, -1);
+			}
 			DiagnosticLog.log(LogCat.MUSIC, "no window for YouTube's page: played directly", "id=" + videoId, "client=" + d.client,
 					"took=" + (android.os.SystemClock.uptimeMillis() - start) + "ms");
 			return (Void) null;
 		}).ifFail(err -> {
 			direct = null;
-			DiagnosticLog.w(LogCat.MUSIC, "no direct stream", "id=" + videoId, err);
+			DiagnosticLog.w(LogCat.MUSIC, "no direct stream", "id=" + videoId, "refused=" + (not != null), err);
 			return null;
 		});
 	}
@@ -428,8 +438,14 @@ public class MusicTrackItem extends ExtPlayable {
 		return true;
 	}
 
+	/** YouTube lets no player but its own page play it: it can only be played with a window of the app there. */
+	public boolean isRefused() {
+		return (refused != null) && (direct == null) && !isDownloaded();
+	}
+
 	/** Its direct stream plays. */
 	public void directWorks() {
+		refused = null;
 		YtDirect d = direct;
 		if (d != null) d.works();
 	}

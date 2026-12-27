@@ -578,6 +578,17 @@ public class CarBrowserTest {
 		assertFalse(cb.isPlaying());
 	}
 
+	/** Android Auto searches as one types: what is tapped may be from a search before the last. */
+	@Test
+	public void aResultOfAnEarlierSearchIsFound() {
+		root(AUTO, 0);
+		java.util.Map<String, me.aap.fermata.discover.Song> found = org.robolectric.util.ReflectionHelpers.getField(s.carBrowser, "found");
+		for (int i = 0; i < 400; i++) found.put("youtube:s" + i, new me.aap.fermata.discover.Song("youtube:s" + i, "Song " + i, null, 0, 0));
+		assertEquals(150, found.size());
+		assertEquals("Song 300", found.get("youtube:s300").title);
+		assertEquals("Song 399", found.get("youtube:s399").title);
+	}
+
 	private List<String> buttons() {
 		List<String> l = new ArrayList<>();
 		for (var b : cb.getPlaybackState().getCustomActions()) l.add(b.getName().toString());

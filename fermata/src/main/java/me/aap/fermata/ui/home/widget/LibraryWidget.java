@@ -1,5 +1,7 @@
 package me.aap.fermata.ui.home.widget;
 
+import me.aap.fermata.util.DiagnosticLog;
+import me.aap.fermata.util.LogCat;
 import me.aap.fermata.util.TouchState;
 import android.os.SystemClock;
 import android.view.Gravity;
@@ -796,6 +798,9 @@ abstract class LibraryWidget extends HomeWidgetView {
 	/** Opens something inside the card: its rows replace the list, under a chip that goes back. */
 	protected final void drill(CharSequence title, FetchSource source) {
 		drillSource = source;
+		// Opened while the card was still fading back: that fade's end is cancelled below, and with "going back" left on the
+		// rows were read and never shown, an empty card for as long as it lived.
+		backing = false;
 		carReselect = carFocused == this;
 		backChip.setText(title);
 		// Both out of sight until the rows are there (see showRowsAgain): with fades of their own the chip came long after the rows.
@@ -919,6 +924,7 @@ abstract class LibraryWidget extends HomeWidgetView {
 			if (!backing) render();
 			// Back to the playlists: once they are read and the list is hidden, it fades in.
 			if (!backing && (listView.getAlpha() < 1f)) showRowsAgain();
+			checkBlank();
 		});
 	}
 
@@ -1030,7 +1036,7 @@ abstract class LibraryWidget extends HomeWidgetView {
 				if (carFocused == this) me.aap.fermata.action.CarNav.selectFirst(act(), listView);
 			});
 		}
-		if (wasEmpty && host.animate()) {
+		if (wasEmpty && host.animate() && !backing) {
 			listView.animate().cancel();
 			listView.setAlpha(0f);
 			listView.animate().alpha(1f).setDuration(220).start();
@@ -1038,6 +1044,20 @@ abstract class LibraryWidget extends HomeWidgetView {
 		scrollToPlaying();
 		scheduleReveal();
 		checkBlank();
+	}
+
+	/** The rows are read and the list was not given them. */
+	@Override
+	protected boolean fillEmpty() {
+		if (!built || loading || dragging || rows.isEmpty() || isCompact()) return false;
+		if ((listView.getVisibility() == VISIBLE) && (adapter.getItemCount() > 0)) return false;
+		DiagnosticLog.w(LogCat.HOME, "card without its rows, drawn again", "widget=" + getType().key, "rows=" + rows.size(),
+				"shown=" + adapter.getItemCount(), "drilled=" + isDrilled(), "goingBack=" + backing, "alpha=" + listView.getAlpha());
+		backing = false;
+		shownSignature = "";
+		render();
+		showRowsAgain();
+		return true;
 	}
 
 	/** Brings the playing row into view, once per song: never while the finger is on the list. */

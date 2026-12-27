@@ -139,7 +139,17 @@ final class CarBrowser {
 	private final PreferenceStore.Listener prefsListener = (s, prefs) -> prefsChanged(prefs);
 	private final Random random = new Random();
 	/** The videos of the last search, which are only known here. */
-	private List<Song> found = new ArrayList<>();
+	private static final int FOUND_MAX = 150;
+	/**
+	 * What the last searches found, by id. Android Auto searches as one types, and the list on its screen may be of a search
+	 * before the last one that was answered: what was tapped in it was not found.
+	 */
+	private final java.util.Map<String, Song> found = new java.util.LinkedHashMap<>(64, 0.75f, true) {
+		@Override
+		protected boolean removeEldestEntry(java.util.Map.Entry<String, Song> eldest) {
+			return size() > FOUND_MAX;
+		}
+	};
 	/** Whether a car asked for anything: nothing is told, or kept up to date, before that. */
 	private boolean inUse;
 	private boolean browseActions;
@@ -781,11 +791,8 @@ final class CarBrowser {
 		}
 		// A song found by a search has nothing of its own behind it: its radio.
 		if (SEARCH.equals(list)) {
-			for (Song s : found) {
-				if (!s.id.equals(key)) continue;
-				RadioPlayer.get().start(cb, s);
-				return;
-			}
+			playFound(key);
+			return;
 		}
 		int gen = playGen;
 		itemsOf(list).main().onCompletion((l, err) -> {
@@ -807,6 +814,23 @@ final class CarBrowser {
 				// Not in its list any more, a channel, or no Music addon: by itself, as the library plays it.
 				cb.onPlayFromMediaId(key, null);
 			}
+		});
+	}
+
+	private void playFound(String key) {
+		Song s = found.get(key);
+		if (s != null) {
+			RadioPlayer.get().start(cb, s);
+			return;
+		}
+		String id = key.startsWith(YtDownloads.ID_PREFIX) ? key.substring(YtDownloads.ID_PREFIX.length()) : "";
+		if (id.isEmpty()) return;
+		// Found before the app was started again: what it is called is asked for first.
+		DiagnosticLog.log(LogCat.HOST, "media screen search result looked up", "id=" + id);
+		int gen = playGen;
+		cb.showLookingUp();
+		App.get().getExecutor().submitTask(() -> YoutubeSearch.lookUpById(id)).main().onCompletion((v, err) -> {
+			if (gen == playGen) RadioPlayer.get().start(cb, (v != null) ? Song.of(v, 0) : new Song(key, id, null, 0, 0));
 		});
 	}
 
@@ -846,7 +870,7 @@ final class CarBrowser {
 		result.detach();
 		String key = Uri.decode(p[1]);
 		String list = Uri.decode(p[0]);
-		App.get().run(() -> (SEARCH.equals(list) ? completed(Discover.itemsNow(lib, found, "")) : itemsOf(list)).main().onCompletion((l, err) -> {
+		App.get().run(() -> (SEARCH.equals(list) ? completed(Discover.itemsNow(lib, new ArrayList<>(found.values()), "")) : itemsOf(list)).main().onCompletion((l, err) -> {
 			PlayableItem item = null;
 			for (int i = 0; (l != null) && (i < l.size()) && (item == null); i++) {
 				if (key.equals(l.get(i).getId()) || key.equals(l.get(i).getOrigId())) item = l.get(i);
@@ -899,7 +923,7 @@ final class CarBrowser {
 					if (videos != null) {
 						List<Song> f = new ArrayList<>();
 						for (Video vd : videos) f.add(Song.of(vd, 0));
-						found = f;
+						for (Song s : f) found.put(s.id, s);
 						l.addAll(songs(SEARCH, f, str(R.string.youtube), false));
 					}
 					DiagnosticLog.log(LogCat.HOST, "media screen search", "found=" + l.size(), "failed=" + (ex != null));
