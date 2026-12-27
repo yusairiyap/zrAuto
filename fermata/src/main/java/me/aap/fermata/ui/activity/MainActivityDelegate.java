@@ -753,6 +753,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		}
 		me.aap.fermata.share.ShareManager.get().onUiVisible(true);
 		me.aap.fermata.sync.AutoSync.onAppVisible();
+		me.aap.fermata.ui.view.TopToast.onAppVisible();
 		refreshContentInsets();
 		checkMirroringMode(true);
 		for (FermataAddon addon : AddonManager.get().getAddons()) {

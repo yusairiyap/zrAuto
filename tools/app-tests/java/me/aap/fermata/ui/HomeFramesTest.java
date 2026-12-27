@@ -59,15 +59,26 @@ public class HomeFramesTest extends Pictures {
 		who.clear();
 		frames = 0;
 		layouts = 0;
-		ViewTreeObserver.OnDrawListener d = () -> {
-			frames++;
-			dirty(root);
+		boolean[] due = {false};
+		ViewTreeObserver.OnPreDrawListener d = () -> {
+			due[0] = true;
+			return true;
 		};
 		ViewTreeObserver.OnGlobalLayoutListener g = () -> layouts++;
-		root.getViewTreeObserver().addOnDrawListener(d);
+		root.getViewTreeObserver().addOnPreDrawListener(d);
 		root.getViewTreeObserver().addOnGlobalLayoutListener(g);
-		run(5000);
-		root.getViewTreeObserver().removeOnDrawListener(d);
+		android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(root.getWidth(), root.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+		android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+		for (int i = 0; i < 250; i++) {
+			run(20);
+			if (!due[0]) continue;
+			due[0] = false;
+			frames++;
+			dirty(root);
+			// The view tree is drawn (and its loops go on) only when somebody looks.
+			android.view.PixelCopy.request(a.getAppActivity().getWindow(), bm, c -> {}, h);
+		}
+		root.getViewTreeObserver().removeOnPreDrawListener(d);
 		root.getViewTreeObserver().removeOnGlobalLayoutListener(g);
 		return "5 s: frames=" + frames + " layouts=" + layouts + " " + who;
 	}

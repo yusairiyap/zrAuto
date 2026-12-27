@@ -22,6 +22,8 @@ import androidx.annotation.DrawableRes;
 import androidx.annotation.Nullable;
 
 import me.aap.fermata.R;
+import me.aap.fermata.spotify.SpotifyArt;
+import me.aap.fermata.spotify.SpotifyImportModel.Track;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.utils.ui.UiUtils;
 
@@ -249,54 +251,108 @@ public final class ModalProgressPopup {
 		}
 	}
 
-	/** Swaps the progress for the outcome and a Close button; dismisses itself shortly after. */
-	public void showResult(CharSequence msg, boolean ok) {
-		showResult(msg, ok, null);
+	/** The song being worked on, in place of the words: its cover, title and artists, and {@code n} of {@code total}. */
+	public void setTrack(Track t, int n, int total) {
+		if (dismissed) return;
+		if (track == null) track = new TrackRow();
+		track.set(t, n, total);
 	}
 
-	/**
-	 * As {@link #showResult(CharSequence, boolean)}, also listing {@code items} (e.g. the songs a
-	 * sync added) in a scrolling area. With a list the card stays until it is closed, since it
-	 * takes longer than a few seconds to read.
-	 */
-	public void showResult(CharSequence msg, boolean ok, @Nullable java.util.List<String> items) {
-		if (dismissed) return;
-		boolean list = (items != null) && !items.isEmpty();
-		if (list) {
+	@Nullable
+	private TrackRow track;
+
+	private final class TrackRow {
+		private final LinearLayout row;
+		private final ImageView cover;
+		private final TextView title;
+		private final TextView artists;
+		private final TextView count;
+		@Nullable
+		private Track shown;
+
+		TrackRow() {
 			Context ctx = card.getContext();
-			LinearLayout col = new LinearLayout(ctx);
-			col.setOrientation(LinearLayout.VERTICAL);
-			int gap = UiUtils.toIntPx(ctx, 3);
-			for (String it : items) {
-				TextView row = new TextView(ctx);
-				row.setText("♪  " + it);
-				row.setTextColor(colors.textPrimary);
-				row.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-				row.setSingleLine(true);
-				row.setEllipsize(android.text.TextUtils.TruncateAt.END);
-				row.setPadding(0, gap, 0, gap);
-				col.addView(row, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
-			}
-			android.widget.ScrollView sv = new android.widget.ScrollView(ctx);
-			sv.setVerticalScrollBarEnabled(false);
-			sv.addView(col, new ViewGroup.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
-			int maxH = UiUtils.toIntPx(ctx, 220);
+			SettingsStyle.Colors c = colors;
+			row = new LinearLayout(ctx);
+			row.setGravity(Gravity.CENTER_VERTICAL);
+			cover = new ImageView(ctx);
+			GradientDrawable g = new GradientDrawable();
+			g.setCornerRadius(c.dp(12));
+			g.setColor(c.tileFill);
+			cover.setBackground(g);
+			cover.setClipToOutline(true);
+			row.addView(cover, new LinearLayout.LayoutParams(c.dp(56), c.dp(56)));
+			LinearLayout words = new LinearLayout(ctx);
+			words.setOrientation(LinearLayout.VERTICAL);
+			title = line(16, c.textPrimary);
+			title.setTypeface(Typeface.DEFAULT_BOLD);
+			artists = line(13, c.textSecondary);
+			words.addView(title);
+			words.addView(artists);
+			LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f);
+			wlp.setMarginStart(c.dp(12));
+			wlp.setMarginEnd(c.dp(12));
+			row.addView(words, wlp);
+			count = line(14, c.textSecondary);
+			row.addView(count, new LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT));
 			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
-			lp.topMargin = UiUtils.toIntPx(ctx, 10);
-			// Tall lists scroll within a fixed window.
-			sv.setLayoutParams(lp);
-			col.measure(View.MeasureSpec.makeMeasureSpec(UiUtils.toIntPx(ctx, 420), View.MeasureSpec.AT_MOST),
-					View.MeasureSpec.UNSPECIFIED);
-			if (col.getMeasuredHeight() > maxH) lp.height = maxH;
-			card.addView(sv, card.indexOfChild(bar) + 1);
+			lp.topMargin = c.dp(14);
+			card.addView(row, card.indexOfChild(text), lp);
+			text.setVisibility(View.GONE);
 		}
+
+		private TextView line(int sp, int color) {
+			TextView v = new TextView(card.getContext());
+			v.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+			v.setTextColor(color);
+			v.setSingleLine(true);
+			v.setEllipsize(android.text.TextUtils.TruncateAt.END);
+			return v;
+		}
+
+		void set(Track t, int n, int total) {
+			count.setText(card.getContext().getString(R.string.sync_track_of, n, total));
+			if (t == shown) return;
+			shown = t;
+			title.setText(t.title);
+			artists.setText(t.artists);
+			artists.setVisibility(t.artists.isEmpty() ? View.GONE : View.VISIBLE);
+			placeholder();
+			if (!SpotifyArt.has(t)) return;
+			SpotifyArt.load(card.getContext(), t).main().onSuccess(bm -> {
+				if ((bm == null) || dismissed || (t != shown)) return;
+				cover.setImageTintList(null);
+				cover.setPadding(0, 0, 0, 0);
+				cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
+				cover.setImageBitmap(bm);
+				cover.setAlpha(0.3f);
+				cover.animate().alpha(1f).setDuration(160).start();
+			});
+		}
+
+		private void placeholder() {
+			cover.animate().cancel();
+			cover.setAlpha(1f);
+			int p = colors.dp(16);
+			cover.setPadding(p, p, p, p);
+			cover.setScaleType(ImageView.ScaleType.FIT_CENTER);
+			cover.setImageTintList(ColorStateList.valueOf(colors.textSecondary));
+			cover.setImageResource(R.drawable.music);
+		}
+	}
+
+	/** Swaps the progress for the outcome and a Close button; dismisses itself shortly after. */
+	public void showResult(CharSequence msg, boolean ok) {
+		if (dismissed) return;
+		if (track != null) track.row.setVisibility(View.GONE);
+		text.setVisibility(View.VISIBLE);
 		text.setText(msg);
 		text.setTextColor(colors.textPrimary);
 		bar.setVisibility(View.GONE);
 		if (disc.getBackground() instanceof GradientDrawable g) g.setColor(ok ? OK : WARN);
 		chips.removeAllViews();
 		addChip(R.drawable.close_small, R.string.close, true, v -> dismiss()).requestFocus();
-		if (!list) scrim.postDelayed(this::dismiss, RESULT_MS);
+		scrim.postDelayed(this::dismiss, RESULT_MS);
 	}
 
 	public void dismiss() {

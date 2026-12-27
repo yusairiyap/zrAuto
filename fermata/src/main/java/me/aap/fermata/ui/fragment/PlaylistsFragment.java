@@ -35,6 +35,7 @@ import me.aap.fermata.media.pref.BrowsableItemPrefs;
 import me.aap.fermata.media.pref.PlaylistPrefs;
 import me.aap.fermata.media.pref.PlaylistsPrefs;
 import me.aap.fermata.media.service.FermataServiceUiBinder;
+import me.aap.fermata.spotify.SpotifyImportModel.Track;
 import me.aap.fermata.spotify.SpotifyPlaylistSync;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.home.HomePins;
@@ -210,6 +211,9 @@ public class PlaylistsFragment extends MediaLibFragment {
 		SpotifyPlaylistSync[] sync = {null};
 		String[] last = {ctx.getString(R.string.spotify_sync_reading)};
 		int[] prog = {0, 0};
+		// The song being added, and which one of them it is.
+		Track[] now = {null};
+		int[] of = {0, 0};
 		boolean[] finished = {false};
 		boolean[] picked = {false};
 
@@ -221,7 +225,9 @@ public class PlaylistsFragment extends MediaLibFragment {
 					}, R.string.spotify_sync_until_now, () -> {
 						if (sync[0] != null) sync[0].syncUntilNow();
 					});
-			if (popup[0] != null) popup[0].setProgress(last[0], prog[0], prog[1]);
+			if (popup[0] == null) return;
+			if (now[0] != null) popup[0].setTrack(now[0], of[0], of[1]);
+			popup[0].setProgress(last[0], prog[0], prog[1]);
 		};
 
 		// The same sync with a notification (progress, Cancel), so it shows when the app is in the background.
@@ -235,6 +241,14 @@ public class PlaylistsFragment extends MediaLibFragment {
 				prog[1] = total;
 				job.update(text, done, total);
 				if (popup[0] != null) popup[0].setProgress(text, done, total);
+			}
+
+			@Override
+			public void onTrack(Track track, int n, int total) {
+				of[0] = n;
+				of[1] = total;
+				now[0] = track;
+				if (popup[0] != null) popup[0].setTrack(track, n, total);
 			}
 
 			@Override
@@ -260,19 +274,26 @@ public class PlaylistsFragment extends MediaLibFragment {
 			@Override
 			public void onFinished(SpotifyPlaylistSync.Result r) {
 				a.getHandler().removeCallbacks(showPopup);
-				// Songs were added: say so on a card, however quick it was.
-				if (!r.songs.isEmpty()) showPopup.run();
 				finished[0] = true;
 				String msg = r.getMessage(ctx, name);
 				boolean ok = (r.status == SpotifyPlaylistSync.Result.DONE) ||
 						(r.status == SpotifyPlaylistSync.Result.UP_TO_DATE);
 				job.finish(msg);
-				// Listed only where they were not picked from a list a moment ago.
-				if (popup[0] != null) popup[0].showResult(msg, ok, picked[0] ? null : r.songs);
-				else if (ok && (r.leftOut > 0) && !picked[0]) {
+				if (!ok && (r.status != SpotifyPlaylistSync.Result.CANCELLED) && (popup[0] != null)) {
+					popup[0].showResult(msg, false);
+					return;
+				}
+				if (popup[0] != null) popup[0].dismiss();
+				if (r.status == SpotifyPlaylistSync.Result.DONE) {
+					TopToast.showWhenSeen(R.drawable.playlist_import, addedTitle(ctx, r, name), addedText(ctx, r));
+				} else if (ok && (r.leftOut > 0) && !picked[0]) {
 					TopToast.show(R.drawable.playlist_import, msg, ctx.getResources().getQuantityString(R.plurals.sync_left_out, r.leftOut,
 							r.leftOut), R.string.sync_pick, () -> syncWithSpotify(a, pl, true));
-				} else TopToast.show(R.drawable.playlist_import, msg);
+				} else if (ok && picked[0] && (r.leftOut > 0) && (r.missing == 0) && (r.remaining == 0)) {
+					TopToast.show(R.drawable.playlist_import, ctx.getResources().getQuantityString(R.plurals.sync_left_out, r.leftOut, r.leftOut));
+				} else {
+					TopToast.showWhenSeen(R.drawable.playlist_import, msg, null);
+				}
 				if (r.added > 0) {
 					MediaLibFragment f = a.getMediaLibFragment(R.id.playlists_fragment);
 					if (f != null) f.reload();
@@ -284,6 +305,25 @@ public class PlaylistsFragment extends MediaLibFragment {
 			if (sync[0] != null) sync[0].cancel();
 		});
 		a.getHandler().postDelayed(showPopup, 500);
+	}
+
+	private static String addedTitle(Context ctx, SpotifyPlaylistSync.Result r, String name) {
+		return ctx.getResources().getQuantityString(R.plurals.sync_added_to, r.added, r.added, name);
+	}
+
+	/** Which songs were added, and how many weren't. */
+	private static String addedText(Context ctx, SpotifyPlaylistSync.Result r) {
+		List<String> names = new ArrayList<>(3);
+		for (SpotifyPlaylistSync.Added s : r.list) {
+			if (names.size() == 3) break;
+			names.add(s.track().title);
+		}
+		String s = String.join(", ", names);
+		int more = r.list.size() - names.size();
+		if (more > 0) s = ctx.getString(R.string.sync_added_more, s, more);
+		if (r.missing > 0) s = ctx.getString(R.string.spotify_sync_missing, r.missing) + "\n" + s;
+		if (r.remaining > 0) s = ctx.getString(R.string.spotify_sync_remaining, r.remaining) + "\n" + s;
+		return s;
 	}
 
 	/**

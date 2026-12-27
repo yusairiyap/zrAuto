@@ -1930,6 +1930,12 @@
     <string name="sync_pick_keep_all">Keep all</string>
     <string name="sync_pick_keep">Keep %1$d, remove %2$d</string>
     <string name="sync_pick_remove_all">Remove all</string>
+    <plurals name="sync_added_to">
+        <item quantity="one">Added %1$d song to %2$s</item>
+        <item quantity="other">Added %1$d songs to %2$s</item>
+    </plurals>
+    <string name="sync_added_more">%1$s and %2$d more</string>
+    <string name="sync_track_of">%1$d of %2$d</string>
     <plurals name="sync_left_out">
         <item quantity="one">%d song left out</item>
         <item quantity="other">%d songs left out</item>
