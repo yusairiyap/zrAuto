@@ -79,6 +79,10 @@ public final class SpotifyPlaylistSync {
 		/** @param total 0 while the amount of work isn't known yet */
 		void onProgress(String text, int done, int total);
 
+		/** The chosen track being added now, {@code n} (from 1) of {@code total}. Main thread, before its progress. */
+		default void onTrack(Track track, int n, int total) {
+		}
+
 		/**
 		 * Main thread: the Spotify tracks the playlist doesn't have, in their Spotify order; never empty. Call one of {@code c}'s
 		 * methods, now or later. By default all are added, but for those left out before, and those that may be there after all.
@@ -314,8 +318,7 @@ public final class SpotifyPlaylistSync {
 							return;
 						}
 						List<Found> list = new ArrayList<>(add);
-						progress(ctx.getString(R.string.spotify_sync_finding, 1, list.size(), list.get(0).track.displayName()), 0,
-								list.size());
+						track(ctx, list.get(0).track, 1, list.size());
 						executor.execute(() -> guarded(name, () -> resolve(ctx, lib, local, name, ref, known, list, songs)));
 					}
 
@@ -383,8 +386,7 @@ public final class SpotifyPlaylistSync {
 				break;
 			}
 			Track t = added.get(i).track;
-			progress(ctx.getString(R.string.spotify_sync_finding, i + 1, added.size(),
-					t.displayName()), i, added.size());
+			if (i > 0) track(ctx, t, i + 1, added.size());
 			// Back as it was, with the video it had.
 			Video v = (added.get(i).kind == Found.NEW) ? null : earlierVideo(t);
 			boolean searched = v == null;
@@ -533,6 +535,13 @@ public final class SpotifyPlaylistSync {
 			if (n.contains(t)) return true;
 		}
 		return false;
+	}
+
+	private void track(Context ctx, Track t, int n, int total) {
+		handler.post(() -> {
+			if (!cancelled.get()) callback.onTrack(t, n, total);
+		});
+		progress(ctx.getString(R.string.spotify_sync_finding, n, total, t.displayName()), n - 1, total);
 	}
 
 	private void progress(String text, int done, int total) {

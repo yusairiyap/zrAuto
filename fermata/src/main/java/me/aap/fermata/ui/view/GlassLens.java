@@ -124,18 +124,18 @@ public final class GlassLens {
 		BodyLayout body = a.getBody();
 		if (body == null) return false;
 		// Drawn again when the content under it changes or it moves (see Glass#register).
-		Glass.register(self);
+		Glass.register(self, slot, r);
 		RenderNode src = inside(self, body) ? null : body.getGlassSource();
 		if (src == null) {
 			// The tab is not recorded (a web tab, fullscreen video). Over fullscreen video nothing can be blurred: the
 			// surface is frosted. Over a web page, with the experimental switch, the page blurs itself (PageBlur).
 			if (a.isVideoMode()) {
-				Glass.notDrawn(slot);
+				PageBlur.clear(slot);
 				return false;
 			}
 			return PageBlur.cover(self, slot, r, radius, alpha, look);
 		}
-		Glass.notDrawn(slot);
+		PageBlur.clear(slot);
 		if (slot[0] == null) slot[0] = new GlassLens();
 		int[] bl = new int[2];
 		int[] sl = new int[2];

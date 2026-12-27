@@ -347,6 +347,7 @@ public class MusicPlayerFragment extends MainActivityFragment implements
 			if (id != null) me.aap.fermata.ytdl.YtChannelMenu.openCurrent(getActivityDelegate());
 		});
 		position = view.findViewById(R.id.music_position);
+		me.aap.fermata.ui.view.Glass.drawsInside(position);
 		duration = view.findViewById(R.id.music_duration);
 		seek = view.findViewById(R.id.music_seek);
 		shuffle = view.findViewById(R.id.music_shuffle);

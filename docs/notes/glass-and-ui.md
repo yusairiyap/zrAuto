@@ -100,9 +100,12 @@ Moved verbatim out of CLAUDE.md so it is only read when a task touches this area
   next frame whenever the traversal didn't relayout, so the first version redrew (and blurred) 60 times a second on an
   idle screen (~400 mA). Surfaces are registered (`Glass.register`, done by `GlassLens.behindBars`) and drawn again only
   from `BodyLayout#onDescendantInvalidated` (something in the tab changed), `BodyLayout#draw`, and `Glass.syncSurfaces`
-  (the surface moved). One small thing that moves all the time (a player's wave and time) is marked with `Glass.drawsInside` and
-  only has the surfaces it is under drawn again (`Glass.contentChanged`): the wave on Home's player card had the side bar blur the whole page
-  ten times a second, also when scrolled out of view, ~1100 mA on a tablet where the Music tab drew ~600. Home's glass cards: `HomeWidgetView#glassSync` only when the card moved,
+  (the surface moved). What draws only inside itself is marked with `Glass.drawsInside` (Home's cards, a player's wave and time):
+  a change in it only has the surfaces drawn again whose *bar* it is under (`Glass.contentChanged`, by the rects given to
+  `Glass.register`). Go by the bar, never by the view that draws it: `FloatingBarsView` is as big as the screen, so an `invalidate()` of
+  it draws the whole screen again. The wave on Home's player card did that ten times a second, ~1100 mA on a tablet where the Music
+  tab drew ~600 (`HomeDrawsTest`). With the Diagnostic log on, `DrawMeter` writes a `POWER screen drawing` line every 15 s: frames,
+  layouts, processor and graphics time per second, and which views asked for them. Home's glass cards: `HomeWidgetView#glassSync` only when the card moved,
   `HomeBackgroundView#setOnRedraw` when the background changed.
 - **Quality** (`GLASS_QUALITY`): the lens renders at 1, 1/2 or 1/4 size (`Glass.renderScale`, 1/4 with the power saver)
   as its own compositing layer and is stretched back up.

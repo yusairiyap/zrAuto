@@ -67,6 +67,8 @@ public class SyncCardsTest extends Pictures {
 		if (System.getenv("SHOTS") != null) System.setProperty("robolectric.pixelCopyRenderMode", "hardware");
 		MainActivityPrefs.get().applyBooleanPref(me.aap.fermata.ui.welcome.WelcomeWizard.DONE, true);
 		ReflectionHelpers.callStaticMethod(SpotifyOriginals.class, "forget");
+		// A car's screen left by the test before would be the one to say things on.
+		ReflectionHelpers.setStaticField(me.aap.fermata.ui.activity.MainActivityDelegate.class, "carActivityActive", false);
 	}
 
 	private static Bitmap cover(int n) {
@@ -358,6 +360,62 @@ public class SyncCardsTest extends Pictures {
 		}
 	}
 
+	/** Which song is being added, while a playlist syncs, and the toast at the end. */
+	@Test
+	@Config(qualifiers = "w384dp-h832dp-night-xhdpi")
+	public void tellsWhichSong() throws Exception {
+		looks(Glass.FROSTED, 1);
+		open(MainActivity.class);
+		me.aap.fermata.ui.view.ModalProgressPopup p = me.aap.fermata.ui.view.ModalProgressPopup.show(a, me.aap.fermata.R.drawable.playlist_import,
+				a.getContext().getString(me.aap.fermata.R.string.spotify_sync_title, "Rainy evening"), () -> {}, me.aap.fermata.R.string.spotify_sync_until_now, () -> {});
+		p.setProgress("Reading", 0, 0);
+		p.setTrack(track(0), 1, 7);
+		p.setTrack(track(3), 4, 7);
+		p.setProgress("Finding 4 of 7", 3, 7);
+		run(600);
+		View root = a.getAppActivity().getWindow().getDecorView();
+		String seen = shownWords(root);
+		assertTrue(seen, seen.contains(TRACKS[3][0]) && seen.contains(TRACKS[3][1]) && seen.contains("4 of 7"));
+		assertFalse(seen, seen.contains("Finding") || seen.contains(TRACKS[0][0]));
+		ImageView cover = field(field(p, "track"), "cover");
+		cover.setImageTintList(null);
+		cover.setPadding(0, 0, 0, 0);
+		cover.setImageBitmap(cover(3));
+		shot("sync-loading");
+		p.dismiss();
+		run(500);
+		me.aap.fermata.ui.view.TopToast.showWhenSeen(me.aap.fermata.R.drawable.playlist_import,
+				a.getContext().getResources().getQuantityString(me.aap.fermata.R.plurals.sync_added_to, 7, 7, "Rainy evening"),
+				a.getContext().getString(me.aap.fermata.R.string.sync_added_more, TRACKS[0][0] + ", " + TRACKS[1][0] + ", " + TRACKS[2][0], 4));
+		run(800);
+		seen = shownWords(root);
+		assertTrue(seen, seen.contains("Added 7 songs to Rainy evening") && seen.contains("and 4 more"));
+		shot("sync-done");
+	}
+
+	/** Said when the app is in front again, if it isn't at the end. */
+	@Test
+	@Config(qualifiers = "w384dp-h832dp-night-xhdpi")
+	public void doneIsSaidOnReturn() {
+		open(MainActivity.class);
+		me.aap.fermata.share.ShareManager m = me.aap.fermata.share.ShareManager.get();
+		View root = a.getAppActivity().getWindow().getDecorView();
+		a.onActivityPause();
+		while (m.isUiVisible()) m.onUiVisible(false);
+		me.aap.fermata.ui.view.TopToast.showWhenSeen(me.aap.fermata.R.drawable.playlist_import, "Added 2 songs", null);
+		run(800);
+		assertFalse(shownWords(root).contains("Added 2 songs"));
+		a.onActivityResume();
+		run(1600);
+		assertTrue(shownWords(root), shownWords(root).contains("Added 2 songs"));
+	}
+
+	private String shownWords(View root) {
+		StringBuilder b = new StringBuilder();
+		for (TextView t : all(root, TextView.class)) if (t.isShown() && (t.length() > 0)) b.append(t.getText().toString().replace('\n', ' ')).append('|');
+		return b.toString();
+	}
+
 	/** A small thing that moves has only the glass over it drawn anew; anything else has all of it. */
 	@Test
 	@Config(qualifiers = "w384dp-h832dp-night-xhdpi")
@@ -365,7 +423,8 @@ public class SyncCardsTest extends Pictures {
 		open(MainActivity.class);
 		ViewGroup root = a.findViewById(me.aap.fermata.R.id.main_activity);
 		Surface bar = new Surface(a.getContext());
-		root.addView(bar, new ViewGroup.LayoutParams(200, 200));
+		// As big as the screen, like the view the floating bars are drawn on; its bar isn't.
+		root.addView(bar, new ViewGroup.LayoutParams(-1, -1));
 		View wave = new View(a.getContext());
 		root.addView(wave, new ViewGroup.LayoutParams(100, 20));
 		run(300);
@@ -373,7 +432,7 @@ public class SyncCardsTest extends Pictures {
 		bar.setY(0);
 		wave.setX(150);
 		wave.setY(1200);
-		Glass.register(bar);
+		Glass.register(bar, "bar", new android.graphics.RectF(0, 0, 200, 200));
 		bar.asked = 0;
 		Glass.contentChanged(wave);
 		assertEquals("anything", 1, bar.asked);
@@ -381,6 +440,9 @@ public class SyncCardsTest extends Pictures {
 		Glass.contentChanged(wave);
 		assertEquals("far from the bar", 1, bar.asked);
 		wave.setY(150);
+		Glass.contentChanged(wave);
+		assertEquals("under it", 2, bar.asked);
+		Glass.notDrawn("bar");
 		Glass.contentChanged(wave);
 		assertEquals("under it", 2, bar.asked);
 		Glass.unregister(bar);

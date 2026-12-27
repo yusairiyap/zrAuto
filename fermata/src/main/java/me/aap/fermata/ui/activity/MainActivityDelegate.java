@@ -753,6 +753,8 @@ public class MainActivityDelegate extends ActivityDelegate
 		}
 		me.aap.fermata.share.ShareManager.get().onUiVisible(true);
 		me.aap.fermata.sync.AutoSync.onAppVisible();
+		me.aap.fermata.ui.view.TopToast.onAppVisible();
+		me.aap.fermata.addon.power.DrawMeter.onVisible(this, true);
 		refreshContentInsets();
 		checkMirroringMode(true);
 		for (FermataAddon addon : AddonManager.get().getAddons()) {
@@ -766,6 +768,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		super.onActivityPause();
 		me.aap.fermata.share.ShareManager.get().onUiVisible(false);
 		me.aap.fermata.sync.AutoSync.onAppHidden();
+		me.aap.fermata.addon.power.DrawMeter.onVisible(this, false);
 		for (FermataAddon addon : AddonManager.get().getAddons()) {
 			if (addon instanceof FermataActivityAddon)
 				((FermataActivityAddon) addon).onActivityPause(this);

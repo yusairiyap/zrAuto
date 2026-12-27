@@ -70,6 +70,24 @@ public final class TopToast {
 		}
 	}
 
+	/** What was to be said while the app was not in front. */
+	@Nullable
+	private static Runnable waiting;
+
+	/** Main thread. As {@link #show}, but not before the app is in front again: the end of something the user left running. */
+	public static void showWhenSeen(@DrawableRes int icon, @NonNull CharSequence title, @Nullable CharSequence text) {
+		Runnable r = () -> show(icon, title, text, 0, null, (text == null) ? SHOW_MS : SHOW_WITH_ACTION_MS);
+		if (me.aap.fermata.share.ShareManager.get().isUiVisible()) r.run();
+		else waiting = r;
+	}
+
+	/** The app is in front (again). */
+	public static void onAppVisible() {
+		Runnable r = waiting;
+		waiting = null;
+		if (r != null) App.get().getHandler().postDelayed(r, 600);
+	}
+
 	private static boolean showOn(MainActivityDelegate a, @DrawableRes int icon, CharSequence title,
 																@Nullable CharSequence text, @StringRes int actionText,
 																@Nullable Runnable action, long ms) {
