@@ -84,6 +84,8 @@ final class MediaWidget extends HomeWidgetView {
 	private static final long TICK_MS = 500;
 	/** Room beside the cover below which a wide card is laid out tight (see applyMode). */
 	private static final int TIGHT_DP = 300;
+	/** So far past the start of the words the last of the cover reaches. */
+	private static final int COVER_PAST_DP = 28;
 	/** The name and artist lines of a wide card, at the top (20sp + 14sp). */
 	private static final int TEXTS_DP = 46;
 	/** The card is tight: the chip shows only its icon. */
@@ -484,7 +486,10 @@ final class MediaWidget extends HomeWidgetView {
 
 		thumb.setVisibility(strip && !hid ? VISIBLE : GONE);
 		art.setVisibility(strip || hid ? GONE : VISIBLE);
-		art.setFade(mode == LARGE_WIDE ? FadeImageView.RIGHT : FadeImageView.BOTTOM);
+		// Beside the words the cover is all but gone where they start: one with words of its own made them unreadable. It is cut
+		// to what is left of it, so its middle shows and not only its left edge.
+		int artWide = (mode == LARGE_WIDE) ? Math.min(artSide, left + px(COVER_PAST_DP)) : artSide;
+		art.setFade(mode == LARGE_WIDE ? FadeImageView.RIGHT : FadeImageView.BOTTOM, (artWide > 0) ? Math.min(1f, left / (float) artWide) : 1f);
 		artBusy.setVisibility(strip ? GONE : artBusy.getVisibility());
 		prev.setVisibility((mode == STRIP_SMALL) ? GONE : VISIBLE);
 		next.setVisibility((mode == STRIP_SMALL) ? GONE : VISIBLE);
@@ -526,7 +531,7 @@ final class MediaWidget extends HomeWidgetView {
 				controls.setLayoutParams(lp(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, 0, 0, px(8)));
 			}
 			case LARGE_WIDE -> {
-				art.setLayoutParams(lp(artSide, -1, Gravity.START, 0, 0, 0, 0));
+				art.setLayoutParams(lp(artWide, -1, Gravity.START, 0, 0, 0, 0));
 				// The name on top (clear of the chip), the controls in the middle of the right half, the
 				// seek bar under them.
 				// The words' chip needs about 132dp beside the name, the icon-only one (car screen, low density) about 48dp.
@@ -1308,8 +1313,9 @@ final class MediaWidget extends HomeWidgetView {
 			v[1].setAlpha(0f);
 		}
 
-		void setFade(int side) {
-			for (ImageView i : v) if (i instanceof FadeImageView f) f.setFade(side);
+		/** {@code words}: where the words start, as a part of the width (to the right only). */
+		void setFade(int side, float words) {
+			for (ImageView i : v) if (i instanceof FadeImageView f) f.setFade(side, words);
 		}
 
 		void setIcon(boolean icon) {
@@ -1361,6 +1367,7 @@ final class MediaWidget extends HomeWidgetView {
 		private final Paint mask = new Paint();
 		private final Paint shade = new Paint();
 		private int side = RIGHT;
+		private float words = 1f;
 		private boolean bottomScrim;
 
 		FadeImageView(android.content.Context ctx) {
@@ -1368,9 +1375,10 @@ final class MediaWidget extends HomeWidgetView {
 			mask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
 		}
 
-		void setFade(int side) {
-			if (this.side == side) return;
+		void setFade(int side, float words) {
+			if ((this.side == side) && (this.words == words)) return;
 			this.side = side;
+			this.words = words;
 			invalidate();
 		}
 
@@ -1386,8 +1394,8 @@ final class MediaWidget extends HomeWidgetView {
 			int layer = c.saveLayer(0, 0, w, h, null);
 			super.onDraw(c);
 			Shader sh = (side == RIGHT) ?
-					new LinearGradient(0, 0, w, 0, new int[]{0xFFFFFFFF, 0xFFFFFFFF, 0x00FFFFFF},
-							new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP) :
+					new LinearGradient(0, 0, w, 0, new int[]{0xFFFFFFFF, 0xFFFFFFFF, 0x18FFFFFF, 0x00FFFFFF},
+							new float[]{0f, words * 0.5f, words, 1f}, Shader.TileMode.CLAMP) :
 					new LinearGradient(0, 0, 0, h, new int[]{0xFFFFFFFF, 0xFFFFFFFF, 0x00FFFFFF},
 							new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP);
 			mask.setShader(sh);

@@ -699,3 +699,7 @@ The stutter turned out to be the sound output starting up; see open issue 6 (the
   middle of a layout (`onVisibilityAggregated` from a stack's `onSizeChanged`), so views it shows are placed without being measured; it is posted
   then. `HomeWidgetView#checkBlank` looks 700 ms after a card comes on screen or its list changes, lays it out anew, and logs
   `W/HOME card found empty, laid out again` with the sizes: ask for that line if it is ever seen again.
+
+**The now-playing card's cover beside the words** (`MediaWidget`, wide card): it is all but gone (about 10%) where the words start and ends 28dp later
+(`COVER_PAST_DP`, `FadeImageView#setFade(side, words)`); it used to run far under them, and a cover with a track list made the name unreadable. The view is
+cut to that width, so the middle of the cover shows. `PhonePicturesTest.wordyCoverLight` / `wordyCoverDark` draw it.
