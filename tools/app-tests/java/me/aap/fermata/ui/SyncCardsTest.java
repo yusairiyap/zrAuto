@@ -67,6 +67,8 @@ public class SyncCardsTest extends Pictures {
 		if (System.getenv("SHOTS") != null) System.setProperty("robolectric.pixelCopyRenderMode", "hardware");
 		MainActivityPrefs.get().applyBooleanPref(me.aap.fermata.ui.welcome.WelcomeWizard.DONE, true);
 		ReflectionHelpers.callStaticMethod(SpotifyOriginals.class, "forget");
+		// A car's screen left by the test before would be the one to say things on.
+		ReflectionHelpers.setStaticField(me.aap.fermata.ui.activity.MainActivityDelegate.class, "carActivityActive", false);
 	}
 
 	private static Bitmap cover(int n) {
@@ -411,7 +413,6 @@ public class SyncCardsTest extends Pictures {
 	private String shownWords(View root) {
 		StringBuilder b = new StringBuilder();
 		for (TextView t : all(root, TextView.class)) if (t.isShown() && (t.length() > 0)) b.append(t.getText().toString().replace('\n', ' ')).append('|');
-		System.out.println("PICKER " + root.getClass().getSimpleName() + " " + (me.aap.fermata.ui.activity.MainActivityDelegate.getUiDelegate() == a) + " " + me.aap.fermata.share.ShareManager.get().isUiVisible() + " " + b);
 		return b.toString();
 	}
 
