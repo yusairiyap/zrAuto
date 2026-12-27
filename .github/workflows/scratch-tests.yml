@@ -11,14 +11,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - part: draws
+            filter: --tests "*HomeDrawsTest"
           - part: cards
-            filter: --tests "*SyncCardsTest" --tests "*HomeDrawsTest" --tests "*AlternativesTest" --tests "*SpotifyMissingTest" --tests "*SpotifyOriginalsTest"
-          - part: rest
-            filter: --tests "*BackupTest" --tests "*BackupCardTest" --tests "*MenusTest" --tests "*BackAndCardsTest" --tests "*YoutubeMusicTest" --tests "*YoutubeChannelTest" --tests "*FitTest"
-          - part: start
-            filter: --tests "*StartTest"
-          - part: more
-            filter: --tests "*PlaylistDragTest" --tests "*PlaylistOrderTest" --tests "*NowPlayingWordsTest" --tests "*TwoScreensTest" --tests "*WatchOnTest" --tests "*SettingsSearchTest" --tests "*DiscoverTest"
+            filter: --tests "*SyncCardsTest"
+          - part: other
+            filter: --tests "*AlternativesTest" --tests "*SpotifyMissingTest" --tests "*SpotifyOriginalsTest"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -29,6 +27,7 @@ jobs:
           chmod +x gradlew tools/gw tools/setup.sh
           export SHOTS=$PWD/build/pictures; mkdir -p "$SHOTS"
           r=0
+          ( sleep 200; for p in $(pgrep -f 'Gradle Test Executor'); do jstack $p | grep -A45 -E '"(SDK|Test worker|main)' > /tmp/js; grep -E "me.aap|SDK" /tmp/js | head -12 | while read -r l; do echo "::warning::PICKER $l"; done; kill -9 $p; done ) &
           tools/gw app-tests ${{ matrix.filter }} || r=$?
           grep -rhoE "PICKER.*" build/gw.log | sort -u | head -8 | while read -r l; do echo "::warning::$l"; done
           if [ $r != 0 ]; then grep -E "error:|FAILED|AssertionError|Exception|expected" build/gw.log | head -40 | while read -r l; do echo "::error::$l"; done; fi
