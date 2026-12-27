@@ -32,7 +32,7 @@ androidxWebkit = "1.17.0"
 media3 = "1.11.0"
 
 # AndroidX Car
-androidxCar = "1.7.0"
+androidxCar = "1.9.0-alpha04"
 
 # Google
 androidMaterial = "1.14.0"

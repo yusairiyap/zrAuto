@@ -80,17 +80,17 @@ import me.aap.utils.pref.PreferenceStore.Pref;
  * Every id starts with {@link #PREFIX}. A list is {@code car:<what>}, or {@code car:list/<library id>} for anything of the
  * library; what plays is {@code car:play/<list>/<key>}, so the song tapped plays with the list it was in behind it.
  */
-final class CarBrowser {
+public final class CarBrowser {
 	static final String PREFIX = "car:";
 	private static final String ROOT = PREFIX + "root";
-	private static final String HOME = PREFIX + "home";
+	public static final String HOME = PREFIX + "home";
 	private static final String RECENT = PREFIX + "recent";
-	private static final String BROWSE = PREFIX + "browse";
-	private static final String LIBRARY = PREFIX + "library";
+	public static final String BROWSE = PREFIX + "browse";
+	public static final String LIBRARY = PREFIX + "library";
 	private static final String NEW = PREFIX + "new";
 	private static final String TRENDING = PREFIX + "trending";
 	private static final String DOWNLOADS = PREFIX + "downloads";
-	private static final String QUEUE = PREFIX + "queue";
+	public static final String QUEUE = PREFIX + "queue";
 	private static final String SEARCH = PREFIX + "search";
 	private static final String LIST = PREFIX + "list/";
 	/** The playlists, to add what plays to one of them. */
@@ -254,7 +254,7 @@ final class CarBrowser {
 		});
 	}
 
-	private FutureSupplier<List<MediaItem>> children(String id) {
+	FutureSupplier<List<MediaItem>> children(String id) {
 		switch (id) {
 			case ROOT:
 				return completed(tabs());
