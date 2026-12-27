@@ -152,7 +152,6 @@ public final class YoutubeAlternativesPicker {
 	private Track original;
 	private int lookup = LOOKUP_NONE;
 	private View header;
-	private TextView name;
 	private TextView hint;
 	private LinearLayout source;
 	private TextView sourceTitle;
@@ -316,14 +315,9 @@ public final class YoutubeAlternativesPicker {
 		controls.setOrientation(LinearLayout.VERTICAL);
 		header = buildHeader();
 		controls.addView(header, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
-		// What it is for: the song on Spotify, or the item's own name.
-		controls.addView(buildSource(), margins(4, 4, 4, 0));
-		name = text(item.getName(), 14, primary, true);
-		name.setSingleLine(true);
-		name.setEllipsize(TextUtils.TruncateAt.END);
-		name.setPadding(dp(8), dp(2), dp(8), 0);
-		controls.addView(name, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
-		controls.addView(buildField(), margins(4, 10, 4, 0));
+		// The song on Spotify; what it is here is in the box and on the first row.
+		controls.addView(buildSource(), margins(4, 4, 4, 4));
+		controls.addView(buildField(), margins(4, 6, 4, 0));
 		chips = new LinearLayout(ctx);
 		chips.setOrientation(LinearLayout.HORIZONTAL);
 		chips.setPadding(dp(4), 0, dp(4), 0);
@@ -599,8 +593,6 @@ public final class YoutubeAlternativesPicker {
 		Track t = original;
 		boolean show = (t != null) || (lookup != LOOKUP_NONE);
 		source.setVisibility(show ? View.VISIBLE : View.GONE);
-		// The video's own name is on the first row.
-		name.setVisibility(show ? View.GONE : View.VISIBLE);
 		if (!show) return;
 
 		if (t == null) {
@@ -1259,9 +1251,10 @@ public final class YoutubeAlternativesPicker {
 			boolean cur = isCurrent(v);
 			row.setBackground(pressable(cur ? ColorUtils.setAlphaComponent(accent, 0x30) : chipFill, 20));
 			title.setText(MusicTrackItem.titleWithoutArtist(v.title, v.channel));
-			// The channel shows right under it: not in front of the title too.
+			// The channel shows right under it: not in front of the title too. The length first: it is
+			// what tells the versions of a song apart, and a long channel name must not push it out.
 			String d = (v.channel != null) ? v.channel : "";
-			if (v.durationText != null) d = d.isEmpty() ? v.durationText : (d + " • " + v.durationText);
+			if (v.durationText != null) d = d.isEmpty() ? v.durationText : (v.durationText + " • " + d);
 			detail.setText(d);
 			detail.setVisibility(d.isEmpty() ? View.GONE : View.VISIBLE);
 			tag.setVisibility(cur ? View.VISIBLE : View.GONE);

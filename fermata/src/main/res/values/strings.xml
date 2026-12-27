@@ -748,8 +748,8 @@
     <string name="youtube_alt_play">Play</string>
     <string name="youtube_alt_set">Use this video</string>
     <string name="youtube_alt_nothing">Nothing playing to search alternatives for</string>
-    <string name="youtube_alt_hint_replace">Tap a video to replace this one in the same position. Tap ▶ to preview it.</string>
-    <string name="youtube_alt_hint_set">Tap a video to play it and close this. Tap ✓ to use it instead of this one.</string>
+    <string name="youtube_alt_hint_replace">Tap a video to use it instead, ▶ to preview it first.</string>
+    <string name="youtube_alt_hint_set">Tap a video to play it, ✓ to use it instead.</string>
     <string name="youtube_alt_hint_play">Tap a video to play it.</string>
     <string name="youtube_alt_hint_car">Previous and next move through the list. Hold next to play, hold previous to go back.</string>
     <string name="youtube_alt_original">Original on Spotify</string>

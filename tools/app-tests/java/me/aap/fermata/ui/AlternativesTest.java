@@ -180,10 +180,27 @@ public class AlternativesTest extends Pictures {
 	@Config(qualifiers = "w384dp-h832dp-night-xhdpi")
 	public void notFromSpotify() {
 		show(MainActivity.class, false);
-		assertEquals("Umbrella repair in ten minutes", shown("name"));
+		assertEquals("Umbrella repair in ten minutes", shown("input"));
 		assertFalse(field("source").isShown());
 		assertEquals("Umbrella repair in ten minutes", query());
 		assertEquals("Video title*", chips());
+	}
+
+	/** YouTube's predictions take the place of the song's titles while something else is typed, and go once it is searched for. */
+	@Test
+	@Config(qualifiers = "w384dp-h832dp-night-xhdpi")
+	public void predictions() throws Exception {
+		show(MainActivity.class, true);
+		((EditText) field("input")).setText("neon umb");
+		ReflectionHelpers.setField(picker, "suggestions", List.of("neon umbrella", "neon umbrella live"));
+		ReflectionHelpers.callInstanceMethod(picker, "renderChips");
+		run(300);
+		if (System.getenv("SHOTS") != null) draw("alternatives-typing");
+		assertEquals("neon umbrella, neon umbrella live", chips());
+		((ViewGroup) field("chips")).getChildAt(1).performClick();
+		assertEquals("neon umbrella live", query());
+		assertEquals("neon umbrella live", shown("input"));
+		assertEquals("Spotify title, Video title", chips());
 	}
 
 	/** The new video is still that song of Spotify's, in the same place of the playlist. */
