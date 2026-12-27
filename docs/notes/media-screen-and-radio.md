@@ -154,14 +154,15 @@ two with icons (`CONTENT_STYLE_*` 1 to 4, still so in androidx.media 1.8.0 and m
 `MEDIA_TEMPLATES` permission, car API level 8 and our own browse and player screens. Google calls it beta, for Play's internal and closed testing tracks; whether
 Android Auto shows it for an app that is not from Play is not known.
 
-**The screen of cards, a trial** (`fermata/src/auto/.../auto/cards/`, the user's yes after the above). A `CarAppService` of category MEDIA, "zrAuto cards", beside the
+**The screen of cards, a trial, taken out again before 1.0.0** (the user's yes both times; the code is in commit `0977250`, to be had back with `git cherry-pick` if zrAuto is ever
+installed through Google Play). What it was: A `CarAppService` of category MEDIA, "zrAuto cards", beside the
 media screen and not instead of it. It is `enabled="false"` in the manifest; "Test the new card screen" (`CarMediaFragment#setCards`) switches the component itself,
 so there is no preference and a backup does not carry it.
 - `CardPages` draws `CarBrowser`'s own lists (`MediaSessionCallback#getCarList`), a tap goes through `onPlayFromMediaId`: nothing of the lists is written twice.
 - What may be sent depends on `getCarAppApiLevel()`: 8 has rows and covers (`RowSection`, `GridSection`) and the player (`MediaPlaybackTemplate`); 9 adds cards, chips, banners,
   spotlight, progress bars, header pictures and the tab bar's end button. Google hides level 9 behind **Enable CAL Beta Features** in Android Auto's developer settings.
 - Rules the library throws on: one `ChipSection` and only as the first section, three items at least in a spotlight, no empty title, an action button needs a colour.
-- `androidx.car.app` went from 1.7.0 to 1.9.0-alpha04 for it, which the mirror service (`MirrorServiceFS`) uses too.
+- It needs `androidx.car.app` 1.9.0-alpha04, which the mirror service (`MirrorServiceFS`) uses too; the app is back on 1.7.0.
 - `automotive_app_desc.xml` still has `template` commented out, as upstream does. Google's guide asks for it, but it is for the whole app and cannot be switched: if the
   car does not list "zrAuto cards", that is the next thing to try.
 - Level 10 has video in the car's own player (`setVideoEnabled`, experimental), not used.

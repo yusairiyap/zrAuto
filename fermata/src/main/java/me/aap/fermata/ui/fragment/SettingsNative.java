@@ -120,7 +120,6 @@ final class SettingsNative {
 					R.string.car_media_tab_browse, R.string.car_media_tab_browse_sub,
 					R.string.car_media_last, R.string.car_media_last_sub,
 					R.string.car_media_classic, R.string.car_media_classic_sub,
-					R.string.car_cards_switch, R.string.car_cards_switch_sub,
 			}),
 			new Page(R.id.car_buttons_fragment, R.string.settings_group_car, R.string.car_buttons, Open.CAR, new int[]{
 					R.string.car_buttons_playlist, R.string.car_buttons_playlist_sub,

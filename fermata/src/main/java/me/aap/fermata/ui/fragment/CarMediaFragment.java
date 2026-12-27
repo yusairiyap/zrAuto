@@ -3,9 +3,7 @@ package me.aap.fermata.ui.fragment;
 import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
 import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 
-import android.content.ComponentName;
 import android.content.Context;
-import android.content.pm.PackageManager;
 import android.view.View;
 import android.widget.LinearLayout;
 
@@ -17,9 +15,6 @@ import me.aap.fermata.R;
 import me.aap.fermata.addon.music.MusicPlayer;
 import me.aap.fermata.discover.CarRow;
 import me.aap.fermata.discover.DiscoverPrefs;
-import me.aap.fermata.util.DiagnosticLog;
-import me.aap.fermata.util.LogCat;
-import me.aap.utils.app.App;
 import me.aap.utils.pref.PreferenceStore;
 import me.aap.utils.pref.PreferenceStore.Pref;
 import me.aap.utils.function.BooleanSupplier;
@@ -112,7 +107,6 @@ public class CarMediaFragment extends ReorderListFragment {
 			e.removePref(DiscoverPrefs.CAR_CLASSIC);
 			e.removePref(DiscoverPrefs.CAR_LAST);
 		}
-		if (hasCards()) setCards(false);
 		for (Runnable r : syncers) r.run();
 	}
 
@@ -142,30 +136,6 @@ public class CarMediaFragment extends ReorderListFragment {
 		delegate().showFragment(R.id.settings_fragment);
 	}
 
-	/** The screen of cards is a service of its own (CarCardsService, in the builds for Android Auto only): on is a car seeing it. */
-	private static ComponentName cards() {
-		return new ComponentName(App.get(), "me.aap.fermata.auto.cards.CarCardsService");
-	}
-
-	private static boolean hasCards() {
-		try {
-			App.get().getPackageManager().getServiceInfo(cards(), PackageManager.MATCH_DISABLED_COMPONENTS);
-			return true;
-		} catch (PackageManager.NameNotFoundException ex) {
-			return false;
-		}
-	}
-
-	private boolean isCards() {
-		return App.get().getPackageManager().getComponentEnabledSetting(cards()) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
-	}
-
-	private void setCards(boolean on) {
-		DiagnosticLog.log(LogCat.HOST, "cards screen switched", "on=" + on);
-		App.get().getPackageManager().setComponentEnabledSetting(cards(), on ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED :
-				PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP);
-	}
-
 	private void sw(LinearLayout box, int title, int sub, Pref<BooleanSupplier> p, java.util.function.BooleanSupplier enabled) {
 		addSwitchRow(box, title, sub, () -> prefs().getBooleanPref(p), on -> prefs().applyBooleanPref(p, on), enabled);
 	}
@@ -181,7 +151,6 @@ public class CarMediaFragment extends ReorderListFragment {
 		if (MusicPlayer.hasYoutube()) sw(box, R.string.car_media_tab_browse, R.string.car_media_tab_browse_sub, DiscoverPrefs.CAR_TAB_BROWSE, on);
 		sw(box, R.string.car_media_last, R.string.car_media_last_sub, DiscoverPrefs.CAR_LAST, null);
 		sw(box, R.string.car_media_classic, R.string.car_media_classic_sub, DiscoverPrefs.CAR_CLASSIC, null);
-		if (hasCards()) addSwitchRow(box, R.string.car_cards_switch, R.string.car_cards_switch_sub, this::isCards, this::setCards, null);
 		section(box, R.string.car_media_rows);
 		for (Runnable r : syncers) r.run();
 		box.setLayoutParams(new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));

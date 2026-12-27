@@ -96,7 +96,6 @@ public final class SettingsLook {
 		put(R.string.car_media_tab_browse, R.drawable.set_explore);
 		put(R.string.car_media_last, R.drawable.music);
 		put(R.string.car_media_classic, R.drawable.set_folder_open);
-		put(R.string.car_cards_switch, R.drawable.view_grid);
 		put(R.string.nav_tabs_prefs, R.drawable.set_tab);
 		put(R.string.secondary_fab_prefs, R.drawable.fab);
 		put(R.string.all_in_one, R.drawable.view_grid);

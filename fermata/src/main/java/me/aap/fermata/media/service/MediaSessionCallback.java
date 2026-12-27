@@ -873,11 +873,6 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		return completedVoid();
 	}
 
-	/** A list of the car's media screen, for the screen of cards. On the main thread. */
-	public FutureSupplier<java.util.List<android.support.v4.media.MediaBrowserCompat.MediaItem>> getCarList(String id) {
-		return service.carBrowser.children(id);
-	}
-
 	@Override
 	public void onPlayFromMediaId(String mediaId, Bundle extras) {
 		if (CarBrowser.isCarId(mediaId)) {
