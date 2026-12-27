@@ -85,11 +85,13 @@ public final class PlayHistory extends SongStore {
 
 	public void remove(String id) {
 		List<Song> l = list();
+		LongPlays.get().remove(id);
 		if (l.removeIf(s -> s.id.equals(id))) save(l);
 	}
 
 	/** Empties Recently played. What is counted for Most played stays, everything else is forgotten. */
 	public void clearRecent() {
+		LongPlays.get().clear();
 		RadioPlayer.get().forgetTaste();
 		List<Song> l = new ArrayList<>();
 		for (Song s : list()) if ((s.plays > 1) || (s.time < 0)) l.add(new Song(s.id, s.title, s.artist, Math.min(0, s.time), s.plays));
@@ -105,6 +107,7 @@ public final class PlayHistory extends SongStore {
 	}
 
 	public void clear() {
+		LongPlays.get().clear();
 		RadioPlayer.get().forgetTaste();
 		save(new ArrayList<>());
 	}

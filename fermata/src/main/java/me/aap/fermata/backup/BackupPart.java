@@ -27,7 +27,7 @@ public enum BackupPart {
 	/** The shared_prefs files that hold the library. */
 	private static final Set<String> LIBRARY_PREFS = Set.of("favorites", "folders", "music_queue", "uri_to_path", "m3u",
 			"tvm3u", "atv", "song_loudness");
-	private static final Set<String> HISTORY_PREFS = Set.of("play_history", "new_releases", "radio_stations");
+	private static final Set<String> HISTORY_PREFS = Set.of("play_history", "long_plays", "new_releases", "radio_stations");
 	/** Never backed up: a cache's index, the Spotify login (no login belongs in a file in the cloud), Android's own. */
 	private static final Set<String> NO_PREFS = Set.of("image-cache", "spotify_auth", "WebViewChromiumPrefs");
 	/**

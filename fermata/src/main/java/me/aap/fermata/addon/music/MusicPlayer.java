@@ -242,13 +242,18 @@ public final class MusicPlayer {
 	 * the Music addon is off.
 	 */
 	public static boolean playList(MediaSessionCallback cb, List<? extends PlayableItem> items, int idx) {
+		return playList(cb, items, idx, 0);
+	}
+
+	/** The same, that song from {@code pos}; one that plays already just plays on. */
+	public static boolean playList(MediaSessionCallback cb, List<? extends PlayableItem> items, int idx, long pos) {
 		MusicAddon addon = MusicAddon.get();
 		if ((addon == null) || items.isEmpty()) return false;
 		MainActivityDelegate a = playbackActivity();
 		boolean wasPlaying = cb.isPlaying();
 		if (a != null) {
 			boolean show = isOnVideoScreen(a) && !a.getSupportFragmentManager().isStateSaved();
-			play(a, items, idx, show);
+			play(a, items, idx, show, pos);
 		} else {
 			markStarted();
 			Start s = playable(items, idx);
@@ -259,9 +264,9 @@ public final class MusicPlayer {
 			PlayableItem cur = (eng == null) ? null : eng.getSource();
 			if ((cur instanceof MusicTrackItem ct) && isSameMedia(eng, cur, t)) {
 				t.takeStream(ct);
-				if (!cb.switchItem(t)) startWithoutWindow(cb, t, 0);
+				if (!cb.switchItem(t)) startWithoutWindow(cb, t, s.pos(items, idx, pos));
 			} else {
-				startWithoutWindow(cb, t, 0);
+				startWithoutWindow(cb, t, s.pos(items, idx, pos));
 			}
 		}
 		// The song that was paused was asked for again: it plays on.
@@ -321,7 +326,12 @@ public final class MusicPlayer {
 		if (t != null) t.getParent().setCurrent(t, state.getPosition());
 	}
 
-	private record Start(List<? extends PlayableItem> items, int idx) {}
+	private record Start(List<? extends PlayableItem> items, int idx) {
+		/** {@code pos} is of the song asked for ({@code want} of {@code all}): another one in its place starts at its beginning. */
+		long pos(List<? extends PlayableItem> all, int want, long pos) {
+			return ((want >= 0) && (want < all.size()) && (all.get(want) == items.get(idx))) ? pos : 0;
+		}
+	}
 
 	/**
 	 * What of {@code items} can be played now. No connection: only what is stored on the phone goes into the queue. It starts at
@@ -787,12 +797,12 @@ public final class MusicPlayer {
 					list = Collections.singletonList(pi);
 					idx = 0;
 				}
-				play(a, list, idx, show);
+				play(a, list, idx, show, 0);
 			});
 		} else if (item instanceof BrowsableItem bi) {
 			bi.getPlayableChildren(true).main().onSuccess(list -> {
 				if (list.isEmpty()) UiUtils.showToast(a.getContext(), R.string.music_nothing_to_play);
-				else play(a, list, 0, show);
+				else play(a, list, 0, show, 0);
 			});
 		}
 	}
@@ -885,11 +895,11 @@ public final class MusicPlayer {
 	/** Replaces the queue with {@code items} and plays from {@code startIdx}. */
 	public static void play(MainActivityDelegate a, List<? extends PlayableItem> items,
 													int startIdx) {
-		play(a, items, startIdx, true);
+		play(a, items, startIdx, true, 0);
 	}
 
 	private static void play(MainActivityDelegate a, List<? extends PlayableItem> items,
-													 int startIdx, boolean show) {
+													 int startIdx, boolean show, long pos) {
 		markStarted();
 		MusicQueue q = getQueue(a);
 		if ((q == null) || items.isEmpty()) return;
@@ -900,7 +910,7 @@ public final class MusicPlayer {
 		MediaEngine eng = a.getMediaSessionCallback().getEngine();
 		PlayableItem cur = (eng == null) ? null : eng.getSource();
 		if ((cur != null) && isSameMedia(eng, cur, t)) continueAsMusic(a, eng, t);
-		else playTrack(a, t, 0);
+		else playTrack(a, t, s.pos(items, startIdx, pos));
 	}
 
 	/**

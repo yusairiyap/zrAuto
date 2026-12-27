@@ -88,6 +88,7 @@ public final class Discover implements MediaSessionCallback.Listener {
 	public void onPlaybackStateChanged(MediaSessionCallback cb, PlaybackStateCompat state) {
 		int st = state.getState();
 		if ((st == PlaybackStateCompat.STATE_PLAYING) || (st == PlaybackStateCompat.STATE_PAUSED)) MusicPlayer.savePosition(cb, state);
+		LongPlays.get().state(state, playing(cb));
 		if (st != PlaybackStateCompat.STATE_PLAYING) {
 			// Paused before it counted: it is played again from the start of the wait.
 			if (st != PlaybackStateCompat.STATE_BUFFERING) {

@@ -43,6 +43,7 @@ import me.aap.fermata.addon.music.MusicTrackItem;
 import me.aap.fermata.discover.CarRow;
 import me.aap.fermata.discover.Discover;
 import me.aap.fermata.discover.DiscoverPrefs;
+import me.aap.fermata.discover.LongPlays;
 import me.aap.fermata.discover.Mood;
 import me.aap.fermata.discover.NewReleases;
 import me.aap.fermata.discover.PlayHistory;
@@ -131,6 +132,9 @@ final class CarBrowser {
 	private final Runnable historyListener = () -> changed(HOME, RECENT);
 	private final Runnable stationsListener = () -> changed(HOME, BROWSE);
 	private final Runnable libraryListener = () -> changed(HOME, LIBRARY);
+	private final Runnable playedListener = () -> changed(HOME, RECENT, LIBRARY, NEW, TRENDING, DOWNLOADS);
+	private final YtDownloads.Listener downloadsListener = this::downloadsChanged;
+	private int downloads = -1;
 	private final PreferenceStore.Listener prefsListener = (s, prefs) -> prefsChanged(prefs);
 	private final Random random = new Random();
 	/** The videos of the last search, which are only known here. */
@@ -147,6 +151,8 @@ final class CarBrowser {
 		PlayHistory.get().addListener(historyListener);
 		RadioPlayer.get().addListener(stationsListener);
 		ItemContainer.addContentListener(libraryListener);
+		YtDownloads.get().addListener(downloadsListener);
+		LongPlays.get().addListener(playedListener);
 		DiscoverPrefs.store().addBroadcastListener(prefsListener);
 	}
 
@@ -155,6 +161,8 @@ final class CarBrowser {
 		PlayHistory.get().removeListener(historyListener);
 		RadioPlayer.get().removeListener(stationsListener);
 		ItemContainer.removeContentListener(libraryListener);
+		YtDownloads.get().removeListener(downloadsListener);
+		LongPlays.get().removeListener(playedListener);
 		DiscoverPrefs.store().removeBroadcastListener(prefsListener);
 		handler.removeCallbacksAndMessages(null);
 	}
@@ -213,6 +221,15 @@ final class CarBrowser {
 			handler.removeCallbacks(tellChanged);
 			handler.postDelayed(tellChanged, CHANGE_DELAY_MS);
 		});
+	}
+
+	/** Told twice a second while something downloads: only a song more or less on the phone changes a list. */
+	private void downloadsChanged() {
+		if (!inUse) return;
+		int n = YtDownloads.get().getDownloaded().size();
+		if (n == downloads) return;
+		downloads = n;
+		changed(HOME, RECENT, LIBRARY, NEW, TRENDING, QUEUE, DOWNLOADS);
 	}
 
 	private void tellChanged() {
@@ -547,7 +564,8 @@ final class CarBrowser {
 		// From the song playing on, so the list opens where the music is.
 		int at = Math.max(0, order.indexOf(MusicPlayer.getCurrentTrack(cb)));
 		for (MusicTrackItem t : order.subList(at, order.size())) {
-			l.add(playable(playId(QUEUE, t.getId()), t.getName(), t.getArtistName(), art(t.getVideoId(), R.drawable.music, GREY), null, null));
+			l.add(downloaded(playable(playId(QUEUE, t.getId()), t.getName(), t.getArtistName(), art(t.getVideoId(), R.drawable.music, GREY),
+					null, null), t.getVideoId()));
 		}
 		return l;
 	}
@@ -608,8 +626,27 @@ final class CarBrowser {
 			} else {
 				title = withoutNumber(title.toString(), i.getName());
 			}
-			return playable(playId((list == null) ? "" : list, i.getId()), title, sub, art, group, vid);
+			return played(playable(playId((list == null) ? "" : list, i.getId()), title, sub, art, group, vid), songId((PlayableItem) i));
 		}).ifFail(err -> null);
+	}
+
+	/** The mark of how far a long one was played, for what goes on from there when it is tapped. */
+	private static MediaItem played(MediaItem m, @Nullable String songId) {
+		LongPlays.Place p = LongPlays.get().find(songId);
+		Bundle b = m.getDescription().getExtras();
+		if ((p == null) || (b == null)) return m;
+		b.putInt(DESCRIPTION_EXTRAS_KEY_COMPLETION_STATUS, DESCRIPTION_EXTRAS_VALUE_COMPLETION_STATUS_PARTIALLY_PLAYED);
+		b.putDouble(DESCRIPTION_EXTRAS_KEY_COMPLETION_PERCENTAGE, p.part());
+		return m;
+	}
+
+	/** The sign for a song that is on the phone. */
+	private static MediaItem downloaded(MediaItem m, @Nullable String videoId) {
+		Bundle b = m.getDescription().getExtras();
+		if ((b != null) && YtDownloads.get().isDownloaded(videoId)) {
+			b.putLong(MediaDescriptionCompat.EXTRA_DOWNLOAD_STATUS, MediaDescriptionCompat.STATUS_DOWNLOADED);
+		}
+		return m;
 	}
 
 	/** The library puts "3. " in front of a playlist's songs, unless that is the song's own name. */
@@ -633,7 +670,9 @@ final class CarBrowser {
 					android.text.format.DateUtils.DAY_IN_MILLIS);
 			artist = (artist == null) ? ago.toString() : artist + " · " + ago;
 		}
-		return playable(playId(list, s.id), s.shownTitle(), artist, art(s.videoId(), R.drawable.music, GREY), group, s.videoId());
+		MediaItem m = playable(playId(list, s.id), s.shownTitle(), artist, art(s.videoId(), R.drawable.music, GREY), group, s.videoId());
+		// What was searched for starts its radio, from the beginning.
+		return SEARCH.equals(list) ? m : played(m, s.id);
 	}
 
 	private static Uri art(@Nullable String videoId, @DrawableRes int icon, int color) {
@@ -659,8 +698,8 @@ final class CarBrowser {
 			l.add(ACTION_QUEUE);
 			b.putStringArrayList(DESCRIPTION_EXTRAS_KEY_CUSTOM_BROWSER_ACTION_ID_LIST, l);
 		}
-		return new MediaItem(new MediaDescriptionCompat.Builder().setMediaId(id).setTitle(title).setSubtitle(sub).setIconUri(art)
-				.setExtras(b).build(), FLAG_PLAYABLE);
+		return downloaded(new MediaItem(new MediaDescriptionCompat.Builder().setMediaId(id).setTitle(title).setSubtitle(sub).setIconUri(art)
+				.setExtras(b).build(), FLAG_PLAYABLE), videoId);
 	}
 
 	private static String listId(Item i) {
@@ -692,7 +731,7 @@ final class CarBrowser {
 				if (l.isEmpty()) return;
 				MusicQueue q = queueOf();
 				if (q != null) q.getPrefs().setShufflePref(true);
-				playList(l, random.nextInt(l.size()));
+				playList(l, random.nextInt(l.size()), 0);
 			});
 		} else if (id.startsWith(PLAY)) {
 			String[] p = id.substring(PLAY.length()).split("/", 2);
@@ -756,7 +795,9 @@ final class CarBrowser {
 				}
 			}
 			if ((idx != -1) && MusicPlayer.isEnabled() && !(l.get(idx) instanceof me.aap.fermata.media.lib.MediaLib.StreamItem)) {
-				playList(l, idx);
+				// A long one goes on from where its mark says.
+				LongPlays.Place at = LongPlays.get().find(songId(l.get(idx)));
+				playList(l, idx, (at == null) ? 0 : at.pos());
 			} else {
 				// Not in its list any more, a channel, or no Music addon: by itself, as the library plays it.
 				cb.onPlayFromMediaId(key, null);
@@ -764,8 +805,14 @@ final class CarBrowser {
 		});
 	}
 
-	private void playList(List<PlayableItem> l, int idx) {
-		if (!MusicPlayer.playList(cb, l, idx)) cb.onPlayFromMediaId(l.get(idx).getId(), null);
+	@Nullable
+	private static String songId(PlayableItem i) {
+		Song s = Song.of(i);
+		return (s == null) ? null : s.id;
+	}
+
+	private void playList(List<PlayableItem> l, int idx, long pos) {
+		if (!MusicPlayer.playList(cb, l, idx, pos)) cb.onPlayFromMediaId(l.get(idx).getId(), null);
 	}
 
 	private FutureSupplier<List<PlayableItem>> itemsOf(String list) {

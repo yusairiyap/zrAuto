@@ -172,3 +172,15 @@ so there is no preference and a backup does not carry it.
   from Google Play (its internal test track or Internal App Sharing will do). Spotify has the cards because it does. Other sideloaded players report the same, one of them that Android Auto
   dropped the **whole app** once it had such a service, so do not add `template` to `automotive_app_desc.xml` in the APK build. Third-party installers that claim to be the Play
   store get mixed reports.
+
+## Marks on the entries: on the phone, and how far (December 27)
+
+- **Downloaded**: `CarBrowser#playable` puts `EXTRA_DOWNLOAD_STATUS` on every YouTube song that is on the phone (`#downloaded`; the queue's rows too).
+  `YtDownloads` tells its listeners twice a second while it works, so the lists are only refreshed when the number of finished ones changes.
+- **How far**: `discover/LongPlays` keeps the place in anything of 10 minutes or more, by `Song` id without its playlist's or Favorites' prefix
+  (one place whichever list it is played from). It follows the playback states (`Discover#onPlaybackStateChanged`) and works out how far a skipped
+  one got; nothing is kept for under a minute, and heard to 95% it is forgotten. The music queue itself only knows the place in its current song.
+- A tap on a marked entry **goes on from there** (`MusicPlayer.playList(cb, items, idx, pos)`); the queue's rows and search results have no mark, as they
+  start from the beginning. Only the car's media screen does this, the app's own lists still start such a track over.
+- It belongs to Recently played: not kept while that is off or in Private Mode, cleared with it, in the same part of a backup (`long_plays`).
+- Android Auto decides how the marks look. Tests: `CarBrowserTest.aLongOneGoesOnWhereItWasLeft`, `.aDownloadedSongIsMarked`. Not seen in a car yet.

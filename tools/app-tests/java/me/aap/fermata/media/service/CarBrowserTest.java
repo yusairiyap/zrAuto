@@ -141,6 +141,100 @@ public class CarBrowserTest {
 		return pl;
 	}
 
+	private static double part(MediaItem i) {
+		Bundle b = i.getDescription().getExtras();
+		return b.getDouble(androidx.media.utils.MediaConstants.DESCRIPTION_EXTRAS_KEY_COMPLETION_PERCENTAGE, -1);
+	}
+
+	/** A sound file 20 minutes long, in a folder with a short one. */
+	private MediaItem longOne() throws Exception {
+		File dir = new File(FermataApplication.get().getFilesDir(), "talks");
+		dir.mkdirs();
+		for (int min : new int[]{1, 20}) {
+			int n = 8000 * 2 * 60 * min;
+			ByteBuffer b = ByteBuffer.allocate(44 + n).order(ByteOrder.LITTLE_ENDIAN);
+			b.put("RIFF".getBytes()).putInt(36 + n).put("WAVEfmt ".getBytes()).putInt(16).putShort((short) 1).putShort((short) 1)
+					.putInt(8000).putInt(16000).putShort((short) 2).putShort((short) 16).put("data".getBytes()).putInt(n);
+			Files.write(new File(dir, "talk" + min + ".wav").toPath(), b.array());
+		}
+		BrowsableItem f = (BrowsableItem) get(((Folders) lib.getFolders()).addItem(Uri.fromFile(dir)));
+		Playlist pl = get(((me.aap.fermata.media.lib.MediaLib.Playlists) lib.getPlaylists()).addItem("Talks"));
+		get(pl.addItems(get(f.getPlayableChildren(false))));
+		return find(load("car:home"), "Talks");
+	}
+
+	private static MediaItem named(List<MediaItem> l, String part) {
+		for (MediaItem i : l) if (i.getDescription().getTitle().toString().contains(part)) return i;
+		throw new AssertionError(titles(l).toString());
+	}
+
+	/** A long one skipped in the middle is marked, everywhere, and goes on from there when it is tapped; a song is not. */
+	@Test
+	public void aLongOneGoesOnWhereItWasLeft() throws Exception {
+		me.aap.fermata.discover.PlayHistory.get().clear();
+		root(AUTO, 0);
+		String list = longOne().getMediaId();
+		assertEquals(-1, part(named(load(list), "talk20")), 0);
+		cb.onPlayFromMediaId(named(load(list), "talk20").getMediaId(), null);
+		awaitPlaying();
+		run(25_000);
+		cb.onSeekTo(600_000);
+		run(5000);
+		// Skipped, not paused: how far it got has to be worked out.
+		cb.onPlayFromMediaId(named(load(list), "talk1.").getMediaId(), null);
+		run(3000);
+		awaitPlaying();
+		assertEquals(0.504, part(named(load(list), "talk20")), 0.006);
+		assertEquals(-1, part(named(load(list), "talk1.")), 0);
+		assertEquals(0.504, part(named(load("car:recent"), "talk20")), 0.006);
+		cb.onPlayFromMediaId(named(load(list), "talk20").getMediaId(), null);
+		run(3000);
+		awaitPlaying();
+		long pos = get(cb.getEngine().getPosition());
+		assertTrue("" + pos, (pos > 600_000) && (pos < 620_000));
+		// Heard to its end, there is nothing to go back to.
+		cb.onSeekTo(1_190_000);
+		run(2000);
+		cb.onPause();
+		run(500);
+		assertEquals(-1, part(named(load(list), "talk20")), 0);
+		// Forgotten with Recently played, and not kept while that is off.
+		cb.onSeekTo(300_000);
+		run(500);
+		cb.onPlay();
+		run(2000);
+		cb.onPause();
+		run(500);
+		assertEquals(0.25, part(named(load(list), "talk20")), 0.01);
+		me.aap.fermata.discover.PlayHistory.get().clearRecent();
+		assertEquals(-1, part(named(load(list), "talk20")), 0);
+		DiscoverPrefs.store().applyBooleanPref(DiscoverPrefs.HISTORY, false);
+		try {
+			cb.onPlay();
+			run(2000);
+			cb.onPause();
+			run(500);
+			assertEquals(-1, part(named(load(list), "talk20")), 0);
+		} finally {
+			DiscoverPrefs.store().applyBooleanPref(DiscoverPrefs.HISTORY, true);
+		}
+	}
+
+	/** What is on the phone says so. */
+	@Test
+	public void aDownloadedSongIsMarked() throws Exception {
+		root(AUTO, 0);
+		String key = android.support.v4.media.MediaDescriptionCompat.EXTRA_DOWNLOAD_STATUS;
+		File f = new File(FermataApplication.get().getFilesDir(), "carmarked01");
+		Files.write(f.toPath(), new byte[1000]);
+		assertTrue(me.aap.fermata.ytdl.YtDownloads.get().importFile("carmarked01", "Saved", "Channel", 60_000, 0, f));
+		MediaItem m = named(load("car:downloads"), "Saved");
+		assertEquals(android.support.v4.media.MediaDescriptionCompat.STATUS_DOWNLOADED, m.getDescription().getExtras().getLong(key));
+		playlist(1);
+		String pl = find(load("car:home"), "Road trip").getMediaId();
+		for (MediaItem i : load(pl)) assertFalse(i.getDescription().getExtras().containsKey(key));
+	}
+
 	private void awaitPlaying() {
 		for (int i = 0; (i < 100) && !cb.isPlaying(); i++) run(100);
 		assertTrue("Nothing plays", cb.isPlaying());
