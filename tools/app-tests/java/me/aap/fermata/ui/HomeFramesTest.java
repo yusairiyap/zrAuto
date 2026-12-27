@@ -25,6 +25,15 @@ public class HomeFramesTest extends Pictures {
 	@Test
 	@Config(qualifiers = "w1365dp-h853dp-land-night-300dpi")
 	public void frames() throws Exception {
+		java.io.File dir = new java.io.File(System.getenv("SHOTS"), "covers");
+		dir.mkdirs();
+		for (String n : "midnight-exit paper-lanterns saturn-radio slow-morning neon-umbrella salt-and-static greenhouse left-lane-disco far-north-fm sugar-cloud".split(" ")) {
+			android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(1280, 720, android.graphics.Bitmap.Config.ARGB_8888);
+			b.eraseColor(0xFF000000 | n.hashCode());
+			try (java.io.OutputStream o = new java.io.FileOutputStream(new java.io.File(dir, n + ".jpg"))) {
+				b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, o);
+			}
+		}
 		looks(Glass.FROSTED, 1);
 		start(MainActivity.class, "media 4 2", "lyrics 2 2", "ambience 2 2", "pages 4 1", "queue 2 3", "timer 2 1", "sleep 2 2",
 				"youtube 2 2", "power 2 2", "new 4 2", "most 4 3");
