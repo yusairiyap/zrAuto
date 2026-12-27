@@ -156,19 +156,17 @@ public final class SpotifyPlaylistSync {
 			}
 			List<String> localNames = new ArrayList<>(children.size());
 			for (Item i : children) localNames.add(i.getName().toLowerCase(Locale.ROOT));
-			String found = getRef(name);
-			// The Liked Songs playlist always syncs from Liked Songs.
-			String storedRef = ((found == null) && SpotifyApi.LIKED_PLAYLIST_NAME.equals(name)) ?
-					SpotifyApi.LIKED_SONGS : found;
-			Set<String> storedKeys = (storedRef == null) ? new LinkedHashSet<>() :
-					new LinkedHashSet<>(Arrays.asList(SpotifyPrefs.store().getStringArrayPref(keysPref(storedRef))));
-			executor.execute(() -> sync(ctx, lib, local, name, localNames, storedRef, storedKeys));
+			List<SpotifyOriginals.Song> songs = SpotifyOriginals.songsOf(children);
+			String storedRef = refOf(name);
+			Set<String> storedKeys = (storedRef == null) ? new LinkedHashSet<>() : keysOf(storedRef);
+			executor.execute(() -> sync(ctx, lib, local, name, localNames, songs, storedRef, storedKeys));
 		});
 	}
 
 	/** On the background thread. */
 	private void sync(Context ctx, MediaLib lib, Playlist local, String name,
-										List<String> localNames, @Nullable String storedRef, Set<String> storedKeys) {
+										List<String> localNames, List<SpotifyOriginals.Song> songs, @Nullable String storedRef,
+										Set<String> storedKeys) {
 		try {
 			String ref = (storedRef != null) ? storedRef : findRef(name);
 			if (ref == null) {
@@ -196,6 +194,9 @@ public final class SpotifyPlaylistSync {
 				if (byTitle && hasTitle(localNames, t.title)) known.add(key);
 				else added.add(t);
 			}
+
+			// The whole list is here anyway: songs from before their originals were kept get them now.
+			if (!known.isEmpty()) SpotifyOriginals.learn(sp.tracks, known, songs);
 
 			if (added.isEmpty()) {
 				handler.post(() -> {
@@ -343,11 +344,23 @@ public final class SpotifyPlaylistSync {
 	/** Called by the import, and by the sync itself, for the tracks just written. Main thread. */
 	static void remember(SpotifyPlaylistWriter.Entry e) {
 		if (e.ref == null) return;
-		Set<String> keys = new LinkedHashSet<>(Arrays.asList(
-				SpotifyPrefs.store().getStringArrayPref(keysPref(e.ref))));
+		Set<String> keys = keysOf(e.ref);
 		for (Track t : e.tracks.values()) keys.add(key(t));
 		saveKeys(e.ref, keys);
 		saveRef(SpotifyPlaylistWriter.sanitizeName(e.name), e.ref);
+	}
+
+	/** The tracks (their {@link #key}s) the local playlist made from {@code ref} was given. */
+	static Set<String> keysOf(String ref) {
+		return new LinkedHashSet<>(Arrays.asList(SpotifyPrefs.store().getStringArrayPref(keysPref(ref))));
+	}
+
+	/** The Spotify playlist the local playlist {@code name} was imported from or synced with; null if none. */
+	@Nullable
+	static String refOf(String name) {
+		String ref = getRef(name);
+		// The Liked Songs playlist always syncs from Liked Songs.
+		return ((ref == null) && SpotifyApi.LIKED_PLAYLIST_NAME.equals(name)) ? SpotifyApi.LIKED_SONGS : ref;
 	}
 
 	private static void saveKeys(String ref, Set<String> keys) {

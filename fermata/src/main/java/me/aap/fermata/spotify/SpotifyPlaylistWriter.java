@@ -107,6 +107,7 @@ public final class SpotifyPlaylistWriter {
 					return Async.forEach(e -> writeEntry(lib, e, target).main().onSuccess(n -> {
 						count[0] += n;
 						SpotifyPlaylistSync.remember(e);
+						SpotifyOriginals.add(e.tracks);
 					}), entries).map(v -> count[0]);
 				});
 	}

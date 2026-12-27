@@ -44,6 +44,14 @@ Moved verbatim out of CLAUDE.md so it is only read when a task touches this area
   (the old fragment is gone). The current video is always row 0. From an item's menu a tap replaces, the play
   button previews; from the `YOUTUBE_ALTERNATIVES` action (FAB / All in One / key) a tap plays and the check
   button sets. Car mode never replaces (tap = play; long next taps, long previous goes back to now playing).
+- **What it searches by**: the song's Spotify title when it has one (`SpotifyOriginals`, see `share-transition-backup.md`), shown on a card
+  over the box with artists, album and length, and ordered by `YoutubeSearch#searchTrack`; else the video's own title. The box takes any
+  words (`search`): YouTube's predictions are the chips while typing, else "Spotify title" / "Video title", the one in use lit. On the car
+  screen the box is `createEditText`'s, so the car's own keyboard comes up. If the original is found late (`findOriginal`), the search is
+  only started again when no video is shown yet and nothing was typed: rows never move under a finger that is about to replace a video.
+- **Its shape**: one column, or with less than 480dp of height and at least 540dp of width (car, phone on its side) the controls on the left and the
+  videos on the right (`wide`). The keyboard doesn't resize the window: `onLayoutChanged` moves the card to the top and shortens it.
+  `AlternativesTest` checks each screen size, and draws them with `SHOTS` set.
 - **Floating button settings** are `FabSettingsFragment` (rows for FAB2 to FAB6; dragging swaps each slot's
   shown/action prefs; the pill, draggable and size options sit above, via `ReorderListFragment#addSwitchRow` /
   `addSliderRow`). Sliders there use the control panel's own `appSeekBarStyle` (`newSeekBar`); switches built in

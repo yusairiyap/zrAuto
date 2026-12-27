@@ -44,6 +44,11 @@ preference. If anything fails while reading, nothing is applied. Tests: `BackupT
   Spotify"): created as the first playlist (the user may reorder), can't be renamed (`DefaultPlaylist#rename`, menu
   hides Rename), and a sync of a playlist with that name reads Liked Songs (`SpotifyPlaylistSync`). A sync that
   adds songs shows them in the progress card (`ModalProgressPopup#showResult(msg, ok, songs)`).
+- **The original of each song** (`spotify/SpotifyOriginals`, pref `SPOTIFY_SYNC_ORIGINALS`, in a backup's Library part): Spotify's title,
+  artists, album and length by video id, written with the playlist by import and sync, and carried to the new video by "Find alternatives".
+  Playlists from before it have none: `learn` tells them when the Spotify playlist is read again (any sync, or once per app start when "Find
+  alternatives" opens on a song of it). `match` goes by title and artist, then the album kept in `VideoInfo` (only Spotify's writer sets it, so it
+  tells even a completely wrong video), and leaves out whatever is not clear. `SpotifyOriginalsTest`.
 - The Spotify import header uses chips (`ChipFlowLayout#chip`, Music-tab palette, the accent-filled one is the main
   action); `bindChips` rebuilds the row only when it would look different, since the header is rebound on every
   matched track and a rebuild under a finger drops the tap.
