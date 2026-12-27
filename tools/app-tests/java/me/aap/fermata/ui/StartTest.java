@@ -216,8 +216,21 @@ public class StartTest extends ScreenTest {
 	}
 
 	private void tap(String text) {
-		click(text);
-		run(1000);
+		View card = click(text);
+		while (!card.getClass().getSimpleName().equals("PlaylistsWidget")) card = (View) card.getParent();
+		androidx.recyclerview.widget.RecyclerView l = (androidx.recyclerview.widget.RecyclerView) list(card);
+		String was = "";
+		for (int i = 0; i < 100; i++) {
+			run(10);
+			StringBuilder b = new StringBuilder("rows=").append(l.getAdapter().getItemCount()).append(" h=").append(l.getHeight()).append(" cardH=").append(card.getHeight()).append(" a=").append(Math.round(l.getAlpha() * 10))
+					.append(" focus=").append((Object) org.robolectric.util.ReflectionHelpers.getField(card, "focusRow")).append(" st=").append(l.getScrollState());
+			for (int j = 0; j < l.getChildCount(); j++) {
+				View c = l.getChildAt(j);
+				b.append(" ").append(l.getChildAdapterPosition(c)).append("@").append(c.getTop()).append("-").append(c.getBottom());
+			}
+			if (!b.toString().equals(was)) System.out.println("PICKER " + text + " " + i * 10 + "ms " + b);
+			was = b.toString();
+		}
 	}
 
 	private View click(String text) {
@@ -258,7 +271,7 @@ public class StartTest extends ScreenTest {
 	}
 
 	private static View list(View v) {
-		if (v.getClass().getSimpleName().equals("RecyclerView")) return v;
+		if (v instanceof androidx.recyclerview.widget.RecyclerView) return v;
 		if (v instanceof ViewGroup g) {
 			for (int i = 0; i < g.getChildCount(); i++) {
 				View f = list(g.getChildAt(i));
