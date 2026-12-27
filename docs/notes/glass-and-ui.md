@@ -209,9 +209,10 @@ Moved verbatim out of CLAUDE.md so it is only read when a task touches this area
 - **The window's corner**: Android Auto rounds our window itself where it meets its bar, about 23dp in a photo of the user's car. The window is opaque
   black behind our own cut, so **our cut must be the smaller one** (`CLIP_RADIUS_DP`, 20): at 26 a thin black line showed round the corner between the
   two. The rim light runs at `WINDOW_RADIUS_DP` (24). The same black is why the window is not inset from the screen's edges (tried, taken back).
-- **Colours, measured from a photo of the user's car (light theme)**: Android Auto's bar is about 7% darker than the page, with a thin grey line all round. So `GREY`
-  goes into the bars (over glass too: `paintOver`, after `Glass.paintBar`), and `rim` is even and grey on a light screen. The window's `Frame` was always drawn lit, white on
-  white; it now asks the theme. On a dark screen the edge stays lit, with a higher least (0.30). The dark one is still a guess.
+- **A shadow, never a line** (the user, after seeing both in the car): Android Auto's bar is about 7% darker than the page and has a soft shadow, no border. `GREY` goes into
+  the bars (over glass too: `paintOver`, after `Glass.paintBar`, whose own rim is left out here), and `FloatingBarsView` draws the shadow of all of them, the tool bar's as well,
+  which was cut off at the tool bar's bounds. `AutoLook#shadow` clips the bar out and keeps what casts it 1.5px inside: on the clip's soft edge it showed as a thin black line.
+  The window's edge has the same shadow falling inwards (`edge`). `CarPicturesTest.side` draws it as in the user's car (light, nav bar on the right).
 - **Reaching under Android Auto's floating bar** is not possible for our window (its display ends at the bar, see `media-screen-and-radio.md`).
   `HOST window shape` (`MainCarActivity#logWindowShape`) says what Android Auto really gives us.
 

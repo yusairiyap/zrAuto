@@ -166,3 +166,8 @@ so there is no preference and a backup does not carry it.
   car does not list "zrAuto cards", that is the next thing to try.
 - Level 10 has video in the car's own player (`setVideoEnabled`, experimental), not used.
 - Log lines: `cards screen opened | level=..`, `cards screen look`, `cards screen failed`. Tests: `tools/app-tests/.../auto/cards/CarCardsTest` (the library's test car, levels 7 to 9).
+- **Tried in the user's car (27 Dec): never opened.** No `cards screen opened` in the log, and Android Auto's developer overlay said `Media App Type: MBS` (a media browser service).
+  Google's testing page says why: "Unknown sources" is for media, messaging and parked apps and "doesn't apply to apps built using the Android for Cars App Library"; those have to come
+  from Google Play (its internal test track or Internal App Sharing will do). Spotify has the cards because it does. Other sideloaded players report the same, one of them that Android Auto
+  dropped the **whole app** once it had such a service, so do not add `template` to `automotive_app_desc.xml` in the APK build. Third-party installers that claim to be the Play
+  store get mixed reports.

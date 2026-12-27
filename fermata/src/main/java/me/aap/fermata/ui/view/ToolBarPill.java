@@ -102,6 +102,11 @@ public final class ToolBarPill {
 		else out.set(l, top, r, bottom);
 	}
 
+	/** The corner the pill is drawn with, {@code r} being {@link #getPillRect}. */
+	static float getRadius(View tb, RectF r) {
+		return AutoLook.barRadius(tb, r, (tb.getBackground() instanceof PillDrawable d) ? d.maxRadius : 0f);
+	}
+
 	private static final class PillDrawable extends Drawable {
 		private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 		private final RectF rect = new RectF();
@@ -137,8 +142,7 @@ public final class ToolBarPill {
 			boolean auto = !Glass.onBars() && AutoLook.on(view);
 			float radius = AutoLook.barRadius(view, rect, maxRadius);
 			if (auto) {
-				AutoLook.paintPill(canvas, rect, radius, color, alpha / 255f,
-						view.getResources().getDisplayMetrics().density, paint);
+				AutoLook.paintPill(canvas, rect, radius, color, alpha / 255f, paint);
 				return;
 			}
 			if (Glass.onBars()) {
@@ -146,10 +150,10 @@ public final class ToolBarPill {
 				Glass.Look l = Glass.look();
 				float a = alpha / 255f;
 				boolean blurred = Glass.realBlur() && GlassLens.behindBars(view, canvas, rect, radius, a, l, lens);
-				Glass.paintBar(canvas, rect, radius, color, a, l.rimFor(Glass.RIM_TOOLBAR),
+				Glass.paintBar(canvas, rect, radius, color, a, AutoLook.on(view) ? l.withoutRim() : l.rimFor(Glass.RIM_TOOLBAR),
 						androidx.core.graphics.ColorUtils.calculateLuminance(color | 0xFF000000) > 0.5,
 						view.getResources().getDisplayMetrics().density, glassPaint, blurred);
-				if (AutoLook.on(view)) AutoLook.paintOver(canvas, rect, radius, color, a, view.getResources().getDisplayMetrics().density, glassPaint);
+				if (AutoLook.on(view)) AutoLook.paintOver(canvas, rect, radius, color, a, glassPaint);
 				return;
 			}
 			paint.setColor(color);

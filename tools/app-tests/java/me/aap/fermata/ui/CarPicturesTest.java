@@ -55,6 +55,19 @@ public class CarPicturesTest extends Pictures {
 		car("car-light");
 	}
 
+	/** As in the user's car: the nav bar beside Android Auto's own, on the right. */
+	@Test
+	@Config(qualifiers = "w764dp-h480dp-land-notnight-hdpi")
+	public void side() throws Exception {
+		MainActivityPrefs.get().applyIntPref(MainActivityPrefs.THEME_MAIN, MainActivityPrefs.THEME_LIGHT);
+		MainActivityPrefs.get().applyIntPref(MainActivityPrefs.THEME_AA, MainActivityPrefs.THEME_LIGHT);
+		MainActivityPrefs.get().applyIntPref(MainActivityPrefs.NAV_BAR_POS_AA, me.aap.utils.ui.view.NavBarView.POSITION_RIGHT);
+		car("car-side");
+		a.showFragment(me.aap.fermata.R.id.layout_settings_fragment);
+		run(1500);
+		picture("car-side-settings");
+	}
+
 	@Test
 	// Wide and low, as in many a dashboard (1920 x 720): nobody takes it for the tablet.
 	@Config(qualifiers = "w1280dp-h480dp-land-night-xhdpi")

@@ -142,12 +142,14 @@ public final class Glass {
 		public Look rimFor(int part) {
 			float r = rim(part);
 			if (r == rim) return this;
-			if (r <= 0f) {
-				Look n = noRim;
-				if (n == null) noRim = n = withRim(0f);
-				return n;
-			}
-			return withRim(r);
+			return (r <= 0f) ? withoutRim() : withRim(r);
+		}
+
+		/** This look with no line round what it is drawn on. */
+		Look withoutRim() {
+			Look n = noRim;
+			if (n == null) noRim = n = withRim(0f);
+			return n;
 		}
 
 		private Look withRim(float r) {

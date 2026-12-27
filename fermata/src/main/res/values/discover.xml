@@ -111,7 +111,7 @@
     <string name="car_media_classic_sub">The old screen. Reconnect Android Auto to see it</string>
     <string name="car_cards">zrAuto cards</string>
     <string name="car_cards_switch">Test the new card screen</string>
-    <string name="car_cards_switch_sub">Adds \"zrAuto cards\" to the car\'s apps. Reconnect Android Auto to see it</string>
+    <string name="car_cards_switch_sub">Android Auto only accepts it from an app installed by Google Play</string>
     <string name="car_cards_look_cards">Cards</string>
     <string name="car_cards_look_covers">Covers</string>
     <string name="car_cards_look_large">Large covers</string>
