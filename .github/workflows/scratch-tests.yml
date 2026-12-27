@@ -1,0 +1,26 @@
+name: Scratch tests
+on:
+  push:
+    branches: [scratch/alternatives-tests]
+permissions:
+  contents: write
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { java-version: '17', distribution: temurin }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Tests
+        run: |
+          chmod +x gradlew tools/gw tools/setup.sh
+          export SHOTS=$PWD/build/pictures; mkdir -p "$SHOTS"
+          r=0
+          tools/gw app-tests --tests "*SpotifyOriginalsTest" --tests "*AlternativesTest" || r=$?
+          git fetch origin
+          git checkout --orphan scratch/alternatives-pictures; git rm -rqf --cached . 
+          git -c user.name=ci -c user.email=ci@localhost add -f build/gw.log build/pictures
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "Pictures of a test run"
+          git push -f origin scratch/alternatives-pictures
+          exit $r
