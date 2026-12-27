@@ -130,7 +130,9 @@ public final class SpotifyClient {
 			if (title.isEmpty()) continue;
 			String artists = normalize(t.optString("subtitle"));
 			long duration = t.optLong("duration", -1);
-			pl.tracks.add(new Track(title, artists, duration));
+			Track track = new Track(title, artists, duration);
+			track.uri = emptyToNull(t.optString("uri"));
+			pl.tracks.add(track);
 		}
 	}
 

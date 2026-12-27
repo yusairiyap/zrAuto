@@ -17,7 +17,7 @@ jobs:
           chmod +x gradlew tools/gw tools/setup.sh
           export SHOTS=$PWD/build/pictures; mkdir -p "$SHOTS"
           r=0
-          tools/gw app-tests --tests "*SpotifyOriginalsTest" --tests "*AlternativesTest" --tests "*BackupTest" --tests "*BackupCardTest" --tests "*MenusTest" --tests "*BackAndCardsTest" --tests "*StartTest" --tests "*YoutubeMusicTest" --tests "*YoutubeChannelTest" || r=$?
+          tools/gw app-tests --tests "*SpotifyOriginalsTest" --tests "*SpotifyMissingTest" --tests "*SyncCardsTest" --tests "*FitTest" --tests "*AlternativesTest" --tests "*BackupTest" --tests "*BackupCardTest" --tests "*MenusTest" --tests "*BackAndCardsTest" --tests "*StartTest" --tests "*YoutubeMusicTest" --tests "*YoutubeChannelTest" || r=$?
           git fetch origin
           git checkout --orphan scratch/alternatives-pictures; git rm -rqf --cached . 
           git -c user.name=ci -c user.email=ci@localhost add -f build/gw.log build/pictures

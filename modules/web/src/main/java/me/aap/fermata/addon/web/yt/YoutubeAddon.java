@@ -921,6 +921,12 @@ public class YoutubeAddon extends WebBrowserAddon
 
 	@Nullable
 	@Override
+	public String getCachedTitle(String videoId) {
+		return titles().get(videoId);
+	}
+
+	@Nullable
+	@Override
 	public VideoInfo getCachedVideoInfo(String videoId) {
 		VideoInfo i = getVideoInfo(videoId);
 		// Nothing kept of it, but it was played a moment ago.

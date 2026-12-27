@@ -19,9 +19,11 @@ import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BiConsumer;
 
 import me.aap.fermata.R;
 import me.aap.fermata.media.lib.MediaLib;
@@ -46,6 +48,7 @@ import me.aap.fermata.ui.view.MediaItemWrapper;
 import me.aap.fermata.share.ShareOffer;
 import me.aap.fermata.ui.view.ModalProgressPopup;
 import me.aap.fermata.ui.view.ShareSheet;
+import me.aap.fermata.ui.view.SyncPickCard;
 import me.aap.fermata.ui.view.TopToast;
 import me.aap.utils.async.FutureSupplier;
 import me.aap.utils.log.Log;
@@ -196,6 +199,11 @@ public class PlaylistsFragment extends MediaLibFragment {
 	 * shows what's going on, with Cancel, once it takes more than a moment. Also from a Home card's row menu.
 	 */
 	public static void syncWithSpotify(MainActivityDelegate a, Playlist pl) {
+		syncWithSpotify(a, pl, false);
+	}
+
+	/** @param leftOut offer the songs left out before too when there is nothing else */
+	private static void syncWithSpotify(MainActivityDelegate a, Playlist pl, boolean leftOut) {
 		Context ctx = a.getContext();
 		String name = pl.getName();
 		ModalProgressPopup[] popup = {null};
@@ -203,6 +211,7 @@ public class PlaylistsFragment extends MediaLibFragment {
 		String[] last = {ctx.getString(R.string.spotify_sync_reading)};
 		int[] prog = {0, 0};
 		boolean[] finished = {false};
+		boolean[] picked = {false};
 
 		Runnable showPopup = () -> {
 			if (finished[0] || (popup[0] != null)) return;
@@ -229,17 +238,41 @@ public class PlaylistsFragment extends MediaLibFragment {
 			}
 
 			@Override
+			public void onFound(List<SpotifyPlaylistSync.Found> found, SpotifyPlaylistSync.Choice c) {
+				a.getHandler().removeCallbacks(showPopup);
+				boolean any = leftOut;
+				for (SpotifyPlaylistSync.Found f : found) any |= f.kind != SpotifyPlaylistSync.Found.LEFT_OUT;
+				if (!any) {
+					c.choose(Collections.emptyList(), Collections.emptyList());
+					return;
+				}
+				if (popup[0] != null) popup[0].dismiss();
+				popup[0] = null;
+				job.update(ctx.getString(R.string.sync_pick), 0, 0);
+				boolean shown = pickSongs(a, name, found, (add, leave) -> {
+					picked[0] = true;
+					c.choose(add, leave);
+					if (!add.isEmpty()) showPopup.run();
+				}, c::cancel);
+				if (!shown) SpotifyPlaylistSync.Callback.super.onFound(found, c);
+			}
+
+			@Override
 			public void onFinished(SpotifyPlaylistSync.Result r) {
 				a.getHandler().removeCallbacks(showPopup);
-				// Songs were added: list them, however quick it was.
+				// Songs were added: say so on a card, however quick it was.
 				if (!r.songs.isEmpty()) showPopup.run();
 				finished[0] = true;
 				String msg = r.getMessage(ctx, name);
 				boolean ok = (r.status == SpotifyPlaylistSync.Result.DONE) ||
 						(r.status == SpotifyPlaylistSync.Result.UP_TO_DATE);
 				job.finish(msg);
-				if (popup[0] != null) popup[0].showResult(msg, ok, r.songs);
-				else TopToast.show(R.drawable.playlist_import, msg);
+				// Listed only where they were not picked from a list a moment ago.
+				if (popup[0] != null) popup[0].showResult(msg, ok, picked[0] ? null : r.songs);
+				else if (ok && (r.leftOut > 0) && !picked[0]) {
+					TopToast.show(R.drawable.playlist_import, msg, ctx.getResources().getQuantityString(R.plurals.sync_left_out, r.leftOut,
+							r.leftOut), R.string.sync_pick, () -> syncWithSpotify(a, pl, true));
+				} else TopToast.show(R.drawable.playlist_import, msg);
 				if (r.added > 0) {
 					MediaLibFragment f = a.getMediaLibFragment(R.id.playlists_fragment);
 					if (f != null) f.reload();
@@ -247,9 +280,48 @@ public class PlaylistsFragment extends MediaLibFragment {
 			}
 		});
 		job.onCancel(() -> {
+			me.aap.fermata.ui.view.SyncPickCard.dismissOpen();
 			if (sync[0] != null) sync[0].cancel();
 		});
 		a.getHandler().postDelayed(showPopup, 500);
+	}
+
+	/**
+	 * The songs Spotify has and the playlist doesn't, to pick from; all that are surely missing are ticked. {@code done} gets those
+	 * to add and those to leave out from now on. A removed one that may be there after all isn't left out for not being ticked.
+	 */
+	private static boolean pickSongs(MainActivityDelegate a, String name, List<SpotifyPlaylistSync.Found> found,
+																	 BiConsumer<List<SpotifyPlaylistSync.Found>, List<SpotifyPlaylistSync.Found>> done, Runnable closed) {
+		Context ctx = a.getContext();
+		int[] icons = {R.drawable.playlist_import, R.drawable.history, R.drawable.search, R.drawable.playlist_remove};
+		int[] titles = {R.string.sync_pick_new, R.string.sync_pick_removed, R.string.sync_pick_unsure, R.string.sync_pick_left_out};
+		List<SyncPickCard.Section> sections = new ArrayList<>(icons.length);
+		for (int i = 0; i < icons.length; i++) {
+			List<SyncPickCard.Song> songs = new ArrayList<>();
+			for (SpotifyPlaylistSync.Found f : found) {
+				int at = switch (f.kind) {
+					case SpotifyPlaylistSync.Found.NEW -> 0;
+					case SpotifyPlaylistSync.Found.REMOVED -> f.sure ? 1 : 2;
+					default -> 3;
+				};
+				if (at == i) songs.add(new SyncPickCard.Song(f.track, f, null, i < 2));
+			}
+			if (!songs.isEmpty()) sections.add(new SyncPickCard.Section(icons[i], ctx.getString(titles[i]), songs));
+		}
+		return SyncPickCard.show(a, ctx.getString(R.string.sync_pick_add_title), name, sections,
+				(on, of) -> on.equals(of) ? ctx.getString(R.string.sync_pick_add_all, on) :
+						(on == 0) ? ctx.getString(R.string.sync_pick_add_none) : ctx.getString(R.string.sync_pick_add, on), l -> {
+					List<SpotifyPlaylistSync.Found> add = new ArrayList<>();
+					List<SpotifyPlaylistSync.Found> leave = new ArrayList<>();
+					for (SyncPickCard.Section sec : l) {
+						for (SyncPickCard.Song s : sec.songs()) {
+							SpotifyPlaylistSync.Found f = (SpotifyPlaylistSync.Found) s.what;
+							if (s.on) add.add(f);
+							else if (f.sure) leave.add(f);
+						}
+					}
+					done.accept(add, leave);
+				}, closed);
 	}
 
 	public boolean navBarMenuItemSelected(OverlayMenuItem item) {

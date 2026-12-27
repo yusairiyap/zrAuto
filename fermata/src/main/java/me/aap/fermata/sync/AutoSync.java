@@ -25,6 +25,7 @@ import me.aap.fermata.spotify.SpotifyPlaylistSync;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.fragment.MediaLibFragment;
 import me.aap.fermata.ui.fragment.PlaylistsFragment;
+import me.aap.fermata.ui.view.SyncPickCard;
 import me.aap.fermata.ui.view.TopToast;
 import me.aap.utils.function.Supplier;
 import me.aap.utils.log.Log;
@@ -35,6 +36,8 @@ import me.aap.utils.pref.PreferenceStore.Pref;
  * background job: a check runs when the app opens and every minute while it is in front. How
  * often a playlist is checked is its period: Auto (on opening, at most every 10 minutes), every
  * minute, every hour or every day. Each sync shows a notification with Cancel (see {@link SyncJob}).
+ * What came from Spotify is all added, and told once at the end ({@link #tellAdded}): its button lets
+ * the user pick which songs to keep, left alone everything stays.
  */
 public final class AutoSync {
 	public static final int PERIOD_AUTO = 0;
@@ -61,6 +64,14 @@ public final class AutoSync {
 	private static final java.util.Set<String> launchChecked = new java.util.HashSet<>();
 	/** Set by Cancel: the queue run stops after the sync that was cancelled. */
 	private static volatile boolean queueStop;
+	/** Long enough to read which playlists, and to reach for the button. */
+	private static final long ADDED_TOAST_MS = 12_000;
+
+	/** What one playlist got from Spotify in this run of the queue. */
+	private record Added(Playlist playlist, List<SpotifyPlaylistSync.Added> songs) {
+	}
+
+	private static final List<Added> addedNow = new ArrayList<>();
 
 	private AutoSync() {
 	}
@@ -233,6 +244,7 @@ public final class AutoSync {
 		if (tasks.isEmpty()) return;
 		busy = true;
 		queueStop = false;
+		addedNow.clear();
 		next(a, tasks, 0);
 	}
 
@@ -263,6 +275,7 @@ public final class AutoSync {
 	private static void next(MainActivityDelegate a, List<Task> tasks, int i) {
 		if (queueStop || (i >= tasks.size())) {
 			busy = false;
+			tellAdded(a, new ArrayList<>(addedNow));
 			return;
 		}
 		Task t = tasks.get(i);
@@ -296,7 +309,7 @@ public final class AutoSync {
 								save();
 							}
 							if (r.added > 0) {
-								TopToast.show(R.drawable.refresh, R.string.auto_sync_added, r.added, t.entry.name);
+								if (!r.list.isEmpty()) addedNow.add(new Added(pl, r.list));
 								reload(a);
 							}
 							job.finish(r.getMessage(ctx, t.entry.name));
@@ -310,6 +323,57 @@ public final class AutoSync {
 				});
 			}
 		});
+	}
+
+	private static void tellAdded(MainActivityDelegate a, List<Added> added) {
+		if (added.isEmpty()) return;
+		Context ctx = a.getContext();
+		int n = 0;
+		List<String> names = new ArrayList<>(added.size());
+		for (Added l : added) {
+			n += l.songs().size();
+			names.add(l.playlist().getName());
+		}
+		TopToast.show(R.drawable.playlist_import, ctx.getResources().getQuantityString(R.plurals.auto_sync_added, n, n),
+				String.join(", ", names), R.string.sync_pick, () -> pick(added), ADDED_TOAST_MS);
+	}
+
+	/** Which of the songs just added to keep: the others go again, and stay out of later syncs. */
+	private static void pick(List<Added> added) {
+		// The app may have moved to the other screen (Android Auto) since.
+		MainActivityDelegate a = MainActivityDelegate.getUiDelegate();
+		if (a == null) return;
+		Context ctx = a.getContext();
+		List<SyncPickCard.Section> sections = new ArrayList<>(added.size());
+		int all = 0;
+		for (Added l : added) {
+			List<SyncPickCard.Song> songs = new ArrayList<>(l.songs().size());
+			for (SpotifyPlaylistSync.Added s : l.songs()) {
+				songs.add(new SyncPickCard.Song(s.track(), s, "https://i.ytimg.com/vi/" + s.videoId() + "/mqdefault.jpg", true));
+			}
+			all += songs.size();
+			sections.add(new SyncPickCard.Section(R.drawable.playlist, l.playlist().getName(), songs));
+		}
+		SyncPickCard.show(a, ctx.getString(R.string.sync_pick_keep_title),
+				ctx.getResources().getQuantityString(R.plurals.auto_sync_added, all, all), sections,
+				(on, of) -> (on.equals(of)) ? ctx.getString(R.string.sync_pick_keep_all) :
+						(on == 0) ? ctx.getString(R.string.sync_pick_remove_all) :
+								ctx.getString(R.string.sync_pick_keep, on, of - on),
+				done -> {
+					int gone = 0;
+					for (int i = 0; i < done.size(); i++) {
+						List<SpotifyPlaylistSync.Added> off = new ArrayList<>();
+						for (SyncPickCard.Song s : done.get(i).songs()) if (!s.on) off.add((SpotifyPlaylistSync.Added) s.what);
+						if (off.isEmpty()) continue;
+						gone += off.size();
+						SpotifyPlaylistSync.leaveOut(added.get(i).playlist(), off).main()
+								.onFailure(err -> Log.e(err, "Auto sync: could not take songs out again")).onSuccess(v -> reload(a));
+					}
+					if (gone > 0) {
+						TopToast.show(R.drawable.playlist_remove, ctx.getResources().getQuantityString(R.plurals.sync_left_out, gone, gone));
+					}
+				}, () -> {
+				});
 	}
 
 	@Nullable

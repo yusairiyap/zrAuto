@@ -86,6 +86,7 @@ public final class ExpressiveSlider {
 		s.dot = false;
 		s.playing = playing;
 		s.still = still;
+		Glass.drawsInside(sb);
 		sb.invalidate();
 	}
 

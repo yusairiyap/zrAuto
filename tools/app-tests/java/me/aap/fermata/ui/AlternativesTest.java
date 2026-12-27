@@ -38,6 +38,7 @@ import me.aap.fermata.spotify.SpotifyImportModel.Video;
 import me.aap.fermata.spotify.SpotifyOriginals;
 import me.aap.fermata.ui.activity.MainActivity;
 import me.aap.fermata.ui.activity.MainActivityPrefs;
+import me.aap.fermata.ui.view.PlaylistPicker;
 import me.aap.fermata.ui.view.YoutubeAlternativesPicker;
 
 /** "Find alternatives": the song's title on Spotify, searching with one's own words, and what is kept when the video is replaced. */
@@ -83,7 +84,26 @@ public class AlternativesTest extends Pictures {
 		((ExecutorService) ReflectionHelpers.getField(picker, "executor")).shutdownNow();
 		ReflectionHelpers.setField(picker, "executor", Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{ExecutorService.class}, (p, m, args) -> null));
 		found();
+		if (fromSpotify) {
+			// The cover, as it comes.
+			ReflectionHelpers.callInstanceMethod(picker, "placeSource", ClassParameter.from(boolean.class, true));
+			ReflectionHelpers.callInstanceMethod(picker, "setArt", ClassParameter.from(Bitmap.class, art()));
+		}
 		run(800);
+	}
+
+	private static Bitmap art() {
+		Bitmap b = Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888);
+		Canvas c = new Canvas(b);
+		Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+		p.setShader(new LinearGradient(0, 0, 0, 300, 0xFF2A1A5E, 0xFFE0559A, Shader.TileMode.CLAMP));
+		c.drawPaint(p);
+		p.setShader(null);
+		p.setColor(0xFFFFD166);
+		c.drawArc(70, 80, 230, 240, 180, 180, true, p);
+		p.setStrokeWidth(8);
+		c.drawLine(150, 160, 150, 250, p);
+		return b;
 	}
 
 	private PlayableItem song(String id) {
@@ -156,7 +176,7 @@ public class AlternativesTest extends Pictures {
 	public void searchedForByItsSpotifyTitle() {
 		show(MainActivity.class, true);
 		assertEquals("Neon Umbrella", shown("sourceTitle"));
-		assertEquals("Rain District, June & the Kettle • Weather Reports", shown("sourceDetail"));
+		assertEquals("3:36 • Rain District, June & the Kettle • Weather Reports", shown("sourceDetail"));
 		assertEquals("Rain District - Neon Umbrella", shown("input"));
 		assertEquals("Rain District - Neon Umbrella", query());
 		assertEquals("Spotify title*, Video title", chips());
@@ -216,6 +236,52 @@ public class AlternativesTest extends Pictures {
 		assertFalse("closed", YoutubeAlternativesPicker.dismissOpen());
 	}
 
+	/** Another version goes into a playlist, from a picker over this one; Back from it comes back here. */
+	@Test
+	@Config(qualifiers = "w384dp-h832dp-night-xhdpi")
+	public void addsToAPlaylist() throws Exception {
+		show(MainActivity.class, true);
+		String before = ids();
+		Playlist other = get(a.getLib().getPlaylists().addItem("Acoustic"));
+		androidx.recyclerview.widget.RecyclerView list = field("list");
+		View row = list.findViewHolderForAdapterPosition(1).itemView;
+		View add = find(row, a.getContext().getString(me.aap.fermata.R.string.playlist_add));
+		add.performClick();
+		run(1000);
+		if (System.getenv("SHOTS") != null) draw("alternatives-add");
+		assertTrue("the playlist picker is up", PlaylistPicker.dismissOpen());
+		run(500);
+		assertTrue("and gone, with this one still there", field("list").isShown());
+		add.performClick();
+		run(1000);
+		a.onBackPressed();
+		run(500);
+		assertFalse(PlaylistPicker.dismissOpen());
+		assertTrue(field("list").isShown());
+		assertEquals("nothing changed", before, ids());
+		add.performClick();
+		run(1000);
+		TextView name = (TextView) find(a.findViewById(me.aap.fermata.R.id.main_activity), "Acoustic");
+		((View) name.getParent().getParent()).performClick();
+		run(1000);
+		assertEquals("youtube:goodvideo01", ((PlayableItem) get(other.getUnsortedChildren()).get(0)).getOrigId());
+		assertEquals("Not the Spotify track there", null, SpotifyOriginals.get("goodvideo01"));
+		assertTrue(field("list").isShown());
+	}
+
+	/** The view with this text or description. */
+	private static View find(View v, String s) {
+		if (v.isShown() && (s.contentEquals((v.getContentDescription() == null) ? "" : v.getContentDescription()) ||
+				((v instanceof TextView t) && s.contentEquals(t.getText())))) return v;
+		if (v instanceof ViewGroup g) {
+			for (int i = g.getChildCount() - 1; i >= 0; i--) {
+				View f = find(g.getChildAt(i), s);
+				if (f != null) return f;
+			}
+		}
+		return null;
+	}
+
 	private void fits(Class<? extends MainActivity> type, String name, boolean fromSpotify, int rows) throws Exception {
 		show(type, fromSpotify);
 		if (System.getenv("SHOTS") != null) draw(name);
@@ -224,6 +290,8 @@ public class AlternativesTest extends Pictures {
 		assertTrue("room to type: " + input.getWidth() / dp, input.getWidth() >= 110 * dp);
 		View list = field("list");
 		assertTrue("room for the videos: " + list.getHeight() / dp, list.getHeight() >= rows * 78 * dp);
+		View title = ReflectionHelpers.getField(((androidx.recyclerview.widget.RecyclerView) list).findViewHolderForAdapterPosition(1), "title");
+		assertTrue("room for a title: " + title.getWidth() / dp, title.getWidth() >= 90 * dp);
 		assertEquals("the box is not cut", input.getHeight(), Math.round(46 * dp), 1);
 	}
 

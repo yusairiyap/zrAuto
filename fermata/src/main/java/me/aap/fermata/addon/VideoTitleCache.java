@@ -32,6 +32,21 @@ public interface VideoTitleCache {
 		return null;
 	}
 
+	/** The title kept of {@code videoId}, or null. Any thread. */
+	@Nullable
+	default String getCachedTitle(String videoId) {
+		return null;
+	}
+
+	/** The YouTube addon, if it is there. */
+	@Nullable
+	static VideoTitleCache get() {
+		for (FermataAddon a : AddonManager.get().getAddons()) {
+			if (a instanceof VideoTitleCache c) return c;
+		}
+		return null;
+	}
+
 	/**
 	 * A {@code youtube:<videoId>} item is about to be added to Favorites or a Playlist: keeps the
 	 * channel/duration the player reported while playing it, if it did.
