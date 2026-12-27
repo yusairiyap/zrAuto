@@ -1183,7 +1183,7 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 		}
 
 		ignorePause = true;
-		cb.onPause();
+		cb.pausedByPage();
 		ignorePause = false;
 	}
 

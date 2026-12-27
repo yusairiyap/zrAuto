@@ -441,6 +441,17 @@ public class MusicQueue extends ExtRoot {
 		for (Listener l : new ArrayList<>(listeners)) l.onQueueChanged(this);
 	}
 
+	/** Channels that were looked up: saved and shown once for all of them, not once for each. */
+	private void channelsFound(Map<MusicTrackItem, String> found) {
+		boolean changed = false;
+		for (Map.Entry<MusicTrackItem, String> e : found.entrySet()) {
+			if (e.getKey().updateInfo(null, e.getValue()) && (indexOf(e.getKey()) != -1)) changed = true;
+		}
+		if (!changed) return;
+		save();
+		for (Listener l : new ArrayList<>(listeners)) l.onQueueChanged(this);
+	}
+
 	private void changed() {
 		save();
 		reset();
@@ -481,6 +492,8 @@ public class MusicQueue extends ExtRoot {
 		Thread th = new Thread(() -> {
 			android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
 			Handler main = new Handler(Looper.getMainLooper());
+			Map<MusicTrackItem, String> found = new java.util.LinkedHashMap<>();
+			long told = SystemClock.uptimeMillis();
 			try {
 			for (MusicTrackItem t : missing) {
 				String vid = t.getVideoId();
@@ -498,10 +511,16 @@ public class MusicQueue extends ExtRoot {
 					if (v != null) channel = v.channel;
 				}
 				if (channel == null) continue;
-				String ch = channel;
-				main.post(() -> t.setInfo(null, ch));
+				found.put(t, channel);
+				if ((SystemClock.uptimeMillis() - told) < 1000) continue;
+				told = SystemClock.uptimeMillis();
+				Map<MusicTrackItem, String> part = found;
+				found = new java.util.LinkedHashMap<>();
+				main.post(() -> channelsFound(part));
 			}
 			} finally {
+			Map<MusicTrackItem, String> rest = found;
+			if (!rest.isEmpty()) main.post(() -> channelsFound(rest));
 			// The next part of the list.
 			main.post(() -> {
 				lookingUp = false;

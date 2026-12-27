@@ -873,6 +873,14 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 				if (!takeFocus(eng, eng.getSource())) return completedVoid();
 				playOnAudioFocus = awaitingFocus = false;
 				long pos = state.getPosition();
+				PlayableItem waiting = takeWaiting(eng, pos);
+				if (waiting != null) {
+					DiagnosticLog.log(LogCat.NETWORK, "connected again: going on with the next song", "item=" + waiting);
+					playItem(waiting, 0);
+					// (The task itself: cancelling one made from it would let it play over what is tapped next.)
+					//noinspection unchecked
+					return (FutureSupplier<Void>) playerTask;
+				}
 				float speed = getSpeed(engine.getSource());
 				setPlaybackState(new PlaybackStateCompat.Builder(state).setState(PlaybackStateCompat.STATE_PLAYING, pos,
 						speed).build());
@@ -947,19 +955,46 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	 */
 	public void showLookingUp() {
 		if (getEngine() != null) return;
+		lookingUp = true;
 		setPlaybackState(new PlaybackStateCompat.Builder().setActions(SUPPORTED_ACTIONS).setState(STATE_CONNECTING, 0, 1.0f).build());
 	}
 
 	/** What was looked up ({@link #showLookingUp}) could not be had. */
 	public void lookUpFailed(String msg) {
+		lookingUp = false;
+		if (getEngine() != null) {
+			carMessage(msg, false);
+			return;
+		}
+		if (getPlaybackState().getState() != STATE_CONNECTING) return;
+		PlaybackStateCompat.Builder b = (resumeItem != null) ? new PlaybackStateCompat.Builder(createPlayingState(resumeItem, STATE_PAUSED, 0, resumePos, 1f)) :
+				new PlaybackStateCompat.Builder().setActions(SUPPORTED_ACTIONS).setState(STATE_ERROR, 0, 1.0f);
+		setPlaybackState(b.setErrorMessage(PlaybackStateCompat.ERROR_CODE_APP_ERROR, msg).build());
+	}
+
+	// showLookingUp() put the session in "connecting".
+	private boolean lookingUp;
+
+	/** Paused before what is looked up was there: what the card showed before is back. */
+	private void endLookUp() {
+		if (!lookingUp) return;
+		lookingUp = false;
 		if ((getEngine() != null) || (getPlaybackState().getState() != STATE_CONNECTING)) return;
-		setPlaybackState(new PlaybackStateCompat.Builder().setActions(SUPPORTED_ACTIONS).setState(STATE_ERROR, 0, 1.0f)
-				.setErrorMessage(PlaybackStateCompat.ERROR_CODE_APP_ERROR, msg).build());
+		setPlaybackState((resumeItem != null) ? createPlayingState(resumeItem, STATE_PAUSED, 0, resumePos, 1f) :
+				new PlaybackStateCompat.Builder().setActions(SUPPORTED_ACTIONS).setState(STATE_STOPPED, 0, 1.0f).build());
 	}
 
 	@Override
 	public void onPause() {
 		if (interceptTransport(KeyTester.Transport.PAUSE)) return;
+		me.aap.fermata.discover.RadioPlayer.get().dropStart("paused");
+		endLookUp();
+		pausedByPage();
+	}
+
+	/** YouTube's page paused, by itself or as it was asked to: the same, but not a word of the user's about what is still loading. */
+	public void pausedByPage() {
+		handler.removeCallbacks(goOnStored);
 		// The user's own: another app giving the sound back does not start it again.
 		playOnAudioFocus = awaitingFocus = false;
 		doPause();
@@ -1005,6 +1040,8 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	@Override
 	public void onStop() {
 		if (interceptTransport(KeyTester.Transport.STOP)) return;
+		me.aap.fermata.discover.RadioPlayer.get().dropStart("stopped");
+		handler.removeCallbacks(goOnStored);
 		onStop(true);
 	}
 
@@ -1265,10 +1302,10 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		}
 
 		return getItem.then(
-				item -> (next ? getNextPlayable(item) : getPrevPlayable(item)).then(this::prepareItem)
+				item -> (next ? getNextPlayable(item) : getPrevPlayable(item)).then(this::prepareNext)
 						.then(pi -> {
 							if (pi != null) {
-								skipTo(next, pi);
+								skipTo(next, pi, false);
 							} else {
 								// Nothing to skip to: the song goes on as it was, not faded out and back in.
 								BufferingIndicator.setBuffering(false);
@@ -1279,9 +1316,11 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 						}));
 	}
 
-	private void skipTo(boolean next, PlayableItem i) {
+	/** {@code ended}: the song before it played to its end, it was not skipped. */
+	private void skipTo(boolean next, PlayableItem i, boolean ended) {
 		// No connection and the next one is not on the phone: it would load for ever. With "play downloaded when the connection
-		// stalls" on, the list goes on with its next downloaded item; otherwise the song carries on and the user is told.
+		// stalls" on, the list goes on with its next downloaded item; otherwise the song carries on (or, at its end, waits) and
+		// the user is told.
 		if (me.aap.fermata.util.NetworkState.isUnavailable(i)) {
 			var ui = me.aap.fermata.ui.activity.MainActivityDelegate.getUiDelegate();
 			BufferingIndicator.setBuffering(false);
@@ -1293,12 +1332,18 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 				me.aap.fermata.ytdl.OfflineFallback.playDownloaded(ui, null);
 				return;
 			}
-			DiagnosticLog.log(LogCat.NETWORK, "next not downloaded while offline: staying on this song");
+			if ((ui == null) && playStoredWithoutWindow()) {
+				PlayLog.finish("offline: downloaded played instead");
+				return;
+			}
+			DiagnosticLog.log(LogCat.NETWORK, "next not downloaded while offline: staying on this song", "ended=" + ended);
 			// Also reached from a song's natural end: the PLAY trail is closed with the reason, not left to warn "next did not start".
 			PlayLog.finish("offline: next is not downloaded");
 			me.aap.fermata.util.NetworkState.toastUnavailable();
 			MediaEngine e = getEngine();
 			if (e != null) e.restoreVolume();
+			if (ended && (e != null) && (e.getSource() != null)) waitForConnection(e, e.getSource(), i);
+			carMessage(lib.getContext().getString(R.string.network_item_unavailable), false);
 			return;
 		}
 		long pos = i.getPrefs().getPositionPref();
@@ -1312,6 +1357,46 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 				state.getPlaybackSpeed());
 		setPlaybackState(b.build());
 		playPreparedItem(i, pos);
+	}
+
+	// The song that could not follow (no connection) the one that ended, see waitForConnection().
+	@Nullable
+	private PlayableItem waitingNext;
+	@Nullable
+	private PlayableItem waitingAfter;
+
+	/**
+	 * {@code ended} played to its end and {@code next} needs a connection there is none of: paused, instead of "playing" in
+	 * silence. Play goes on with {@code next} once there is a connection, and until then plays {@code ended} again.
+	 */
+	private void waitForConnection(MediaEngine eng, PlayableItem ended, PlayableItem next) {
+		waitingNext = next;
+		waitingAfter = ended;
+		// (YouTube's page is at its end, and would take this for a pause of what comes next.)
+		if (eng.getId() != MediaPrefs.MEDIA_ENG_YT) eng.pause();
+		setLastPlayed(ended, 0);
+		setPlaybackState(createPlayingState(ended, true, currentState.getActiveQueueItemId(), 0, 1f));
+	}
+
+	/** Play was pressed: the song that waits for a connection, if there is one now. */
+	@Nullable
+	private PlayableItem takeWaiting(MediaEngine eng, long pos) {
+		PlayableItem next = waitingNext;
+		PlayableItem after = waitingAfter;
+		waitingNext = waitingAfter = null;
+		if ((next == null) || (after != eng.getSource()) || (pos != 0)) return null;
+		return me.aap.fermata.util.NetworkState.isUnavailable(next) ? null : next;
+	}
+
+	/**
+	 * "Play downloaded when the connection stalls" with only Android Auto's own media screen there: the queue's next downloaded
+	 * song, or all that is downloaded. False if that is off, or there is nothing.
+	 */
+	private boolean playStoredWithoutWindow() {
+		if (!me.aap.fermata.ytdl.OfflineFallback.prefs().getBooleanPref(me.aap.fermata.ytdl.OfflineFallback.ON_STALL)) return false;
+		if (!MusicPlayer.playOfflineWithoutWindow(this)) return false;
+		DiagnosticLog.log(LogCat.NETWORK, "no connection and no window: playing downloaded");
+		return true;
 	}
 
 	/**
@@ -1334,7 +1419,12 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		if (onYoutube && YtOffline.isDownloadedYoutube(i) && MusicPlayer.playUpNext(this, i)) return true;
 		if (onYoutube && !YtOffline.isDownloadedYoutube(i)) return false;
 		DiagnosticLog.log(LogCat.TRANSPORT, "next is a YouTube video: handed to the UI", "item=" + i, "downloaded=" + YtOffline.isDownloadedYoutube(i), "fromYoutube=" + onYoutube);
-		if (!a.playExternal(i, pos)) return false;
+		movingOn = true;
+		try {
+			if (!a.playExternal(i, pos)) return false;
+		} finally {
+			movingOn = false;
+		}
 		handedOverAt = SystemClock.uptimeMillis();
 		if (!onYoutube && (eng != null)) watchHandOver(eng, eng.getSource(), handedOverAt);
 		return true;
@@ -2102,7 +2192,9 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		if (i != null) {
 			if (i instanceof StreamItem) {
 				Log.w("Failed to play stream? Retrying ", i);
+				movingOn = true;
 				playItem(i, 0);
+				movingOn = false;
 				return playerTask;
 			}
 
@@ -2114,11 +2206,11 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 				return completedVoid();
 			}
 
-			FutureSupplier<Void> f = getNextPlayable(i).then(this::prepareItem).then(next -> {
+			FutureSupplier<Void> f = getNextPlayable(i).then(this::prepareNext).then(next -> {
 				PlayLog.step("next resolved", "next=" + next);
 				endRetries = 0;
 				if (next != null) {
-					skipTo(true, next);
+					skipTo(true, next, true);
 				} else {
 					PlayLog.finish("no next song", "item=" + i);
 					onStop(false);
@@ -2228,14 +2320,21 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 
 		if (skipUnplayable(engine, i)) return;
 
-		// No connection, and no window for YouTube's page: the song waits, paused where it was, for Play.
+		// No connection, and no window for YouTube's page: something downloaded if the user wants that, else the song waits,
+		// paused where it was, for Play.
 		if ((engine.getId() == MediaPrefs.MEDIA_ENG_YT) && (i instanceof MusicTrackItem) && (getAssistant() == this)) {
+			if (!me.aap.fermata.util.NetworkState.isOnline() && playStoredWithoutWindow()) return;
 			this.engine = null;
 			engine.releaseAudioFocus(audioManager, audioFocusReq);
 			engine.close();
 			setResumeState(i, askedPos);
 			setPlaybackState(new PlaybackStateCompat.Builder(getPlaybackState())
 					.setErrorMessage(PlaybackStateCompat.ERROR_CODE_APP_ERROR, msg).build());
+			// A connection that is there but lets nothing through is only found out by a try, which takes a while.
+			me.aap.fermata.util.NetworkState.hintFailure();
+			failedItem = i;
+			handler.removeCallbacks(goOnStored);
+			handler.postDelayed(goOnStored, me.aap.fermata.ytdl.OfflineFallback.stallMs());
 			return;
 		}
 
@@ -2248,6 +2347,16 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 
 	/** Where the item playing was asked to start: a direct stream refused before its first sound starts there again. */
 	private long askedPos;
+	// What could not be played without a window, and what looks some time later whether it was the connection.
+	@Nullable
+	private PlayableItem failedItem;
+	private final Runnable goOnStored = () -> {
+		PlayableItem i = failedItem;
+		failedItem = null;
+		if ((i == null) || (resumeItem != i) || (getEngine() != null) || (getAssistant() != this) ||
+				me.aap.fermata.util.NetworkState.isOnline()) return;
+		playStoredWithoutWindow();
+	};
 
 	/**
 	 * A YouTube song played directly whose address was refused (they are at times, for all the addresses of one kind): the same
@@ -2444,7 +2553,11 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	// Counts playItem() calls, so a tapped item waiting for the sound to go out is dropped when another comes.
 	private int playItemGen;
 
+	// A list goes on by itself: what is started then was not asked for by the user.
+	private boolean movingOn;
+
 	public void playItem(PlayableItem i, long pos) {
+		if (!movingOn) me.aap.fermata.discover.RadioPlayer.get().dropStart("other item");
 		playerTask.cancel();
 		int gen = ++playItemGen;
 		MediaEngine eng = getEngine();
@@ -2469,6 +2582,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 
 	private void playItemNow(PlayableItem i, long pos) {
 		playerTask.cancel();
+		lookingUp = false;
 		askedPos = Math.max(0, pos);
 		playedBeforeItem = isPlaying();
 		setLastPlayed(i, pos);
@@ -2939,6 +3053,11 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		FutureSupplier<Void> src = i.prepareSource();
 		if (!src.isDone()) return src.main().then(v -> prepareResolvedItem(i));
 		return prepareResolvedItem(i);
+	}
+
+	/** One that can't be played without a connection (see {@link #skipTo}) is not looked for either: that took ten seconds of silence. */
+	private FutureSupplier<PlayableItem> prepareNext(PlayableItem i) {
+		return me.aap.fermata.util.NetworkState.isUnavailable(i) ? completed(i) : prepareItem(i);
 	}
 
 	private FutureSupplier<PlayableItem> prepareResolvedItem(PlayableItem i) {

@@ -305,13 +305,14 @@ public final class RadioPlayer extends SongStore {
 			return false;
 		}
 		if (!NetworkState.isOnline()) {
-			TopToast.show(R.drawable.network_off, R.string.radio_needs_network);
+			needsNetwork(cb);
 			return false;
 		}
 		Mood mood = moodOf(station);
 		Video song = station.video();
 		if ((mood == null) && (song == null)) return false;
 		int gen = ++generation;
+		pending = false;
 		setLoading(station.id);
 		MediaLib lib = cb.getMediaLib();
 		String name = nameOf(lib.getContext(), station);
@@ -325,6 +326,9 @@ public final class RadioPlayer extends SongStore {
 			alone = true;
 		}
 		boolean queued = alone;
+		// Only what has not started yet gives way to something else that is.
+		pending = !alone;
+		boolean onVideo = MusicPlayer.isWatchingYoutube(cb);
 		if (!alone && !watching) cb.showLookingUp();
 		FutureSupplier<Taste> liked = (mood == null) ? Completed.completed(Taste.NONE) : tasteOf(lib);
 		liked.then(t -> App.get().getExecutor().submitTask(() -> {
@@ -334,6 +338,10 @@ public final class RadioPlayer extends SongStore {
 			return new Loaded(song, s);
 		})).main().onCompletion((l, err) -> {
 			if (gen != generation) return;
+			// A video opened on YouTube's page meanwhile, which starts by itself.
+			if (!queued && !onVideo && cb.isPlaying() && MusicPlayer.isWatchingYoutube(cb)) dropStart("video opened");
+			if (gen != generation) return;
+			pending = false;
 			loading = null;
 			if ((l == null) || (l.station.videos.isEmpty())) {
 				if (err != null) DiagnosticLog.w(LogCat.MUSIC, "radio: failed", err, "station=" + station.id);
@@ -368,16 +376,49 @@ public final class RadioPlayer extends SongStore {
 
 	/** Plays the best YouTube has for what was asked for by voice or typed, and its radio after it. */
 	public void startFound(MediaSessionCallback cb, String query) {
-		if (!isAvailable() || !NetworkState.isOnline()) return;
+		if (!isAvailable()) {
+			cb.showLookingUp();
+			cb.lookUpFailed(cb.getMediaLib().getContext().getString(R.string.radio_unavailable));
+			return;
+		}
+		if (!NetworkState.isOnline()) {
+			needsNetwork(cb);
+			return;
+		}
 		int gen = ++generation;
 		setLoading(null);
 		cb.showLookingUp();
+		pending = true;
 		App.get().getExecutor().submitTask(() -> YoutubeSearch.search(query, 5)).main().onCompletion((l, err) -> {
 			if (gen != generation) return;
+			pending = false;
 			DiagnosticLog.log(LogCat.MUSIC, "play from search", "found=" + ((l == null) ? -1 : l.size()));
 			if ((l == null) || l.isEmpty()) cb.lookUpFailed(cb.getMediaLib().getContext().getString(R.string.radio_failed));
 			else start(cb, Song.of(l.get(0), 0));
 		});
+	}
+
+	/** Said where it can be seen: in the app, or on Android Auto's own media screen, which shows nothing of the app's. */
+	private static void needsNetwork(MediaSessionCallback cb) {
+		DiagnosticLog.log(LogCat.MUSIC, "radio: no connection");
+		TopToast.show(R.drawable.network_off, R.string.radio_needs_network);
+		cb.showLookingUp();
+		cb.lookUpFailed(cb.getMediaLib().getContext().getString(R.string.radio_needs_network));
+	}
+
+	/** Something was asked for that has not started yet. */
+	private boolean pending;
+
+	/**
+	 * The user started something else, paused or stopped: a station still loading does not come up over that. Not called when a
+	 * list goes on by itself. On the main thread.
+	 */
+	public void dropStart(String why) {
+		if (!pending) return;
+		pending = false;
+		generation++;
+		DiagnosticLog.log(LogCat.MUSIC, "radio: start dropped", "why=" + why, "station=" + loading);
+		setLoading(null);
 	}
 
 	private record Loaded(Video seed, YoutubeMusic.Station station) {}
@@ -597,6 +638,7 @@ public final class RadioPlayer extends SongStore {
 	/** The Music queue was filled anew (or emptied): it only goes on as a radio if that is what it was filled with. */
 	public void queueReplaced(boolean radio) {
 		if (!radio) {
+			pending = false;
 			generation++;
 			setLoading(null);
 		}

@@ -20,7 +20,13 @@ import me.aap.utils.async.FutureSupplier;
 
 /** Loads cover art and thumbnails into the widgets' image views, with a small cache of its own. */
 public final class HomeImages {
-	private static final LruCache<String, Bitmap> cache = new LruCache<>(64);
+	/** By size, in KB: 64 station covers, whatever their size, were 40 MB kept for good. */
+	private static final LruCache<String, Bitmap> cache = new LruCache<>(20 * 1024) {
+		@Override
+		protected int sizeOf(String key, Bitmap bm) {
+			return Math.max(1, bm.getAllocationByteCount() / 1024);
+		}
+	};
 
 	private HomeImages() {
 	}

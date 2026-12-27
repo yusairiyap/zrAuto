@@ -989,12 +989,13 @@ public class YoutubeAddon extends WebBrowserAddon
 		if (!titles.isEmpty()) cacheVideoTitles(titles);
 
 		synchronized (videosLock) {
-			Map<String, VideoInfo> m = new LinkedHashMap<>(videoInfo());
-			boolean changed = false;
+			// Copied only once something is new: most of what a page tells is known.
+			Map<String, VideoInfo> known = videoInfo();
+			Map<String, VideoInfo> m = null;
 
 			for (Map.Entry<String, VideoInfo> e : info.entrySet()) {
 				VideoInfo vi = e.getValue();
-				VideoInfo old = m.get(e.getKey());
+				VideoInfo old = ((m != null) ? m : known).get(e.getKey());
 				String artist = emptyToNull(vi.artist);
 				String album = emptyToNull(vi.album);
 				long dur = vi.durationMs;
@@ -1006,11 +1007,11 @@ public class YoutubeAddon extends WebBrowserAddon
 				if (dur <= 0) dur = -1;
 				if ((artist == null) && (album == null) && (dur == -1)) continue;
 				if ((old != null) && Objects.equals(artist, old.artist) && Objects.equals(album, old.album) && (dur == old.durationMs)) continue;
+				if (m == null) m = new LinkedHashMap<>(known);
 				m.put(e.getKey(), new VideoInfo(null, artist, album, dur));
-				changed = true;
 			}
 
-			if (!changed) return;
+			if (m == null) return;
 			String[] a = new String[m.size() * VIDEO_INFO_FIELDS];
 			int i = 0;
 			for (Map.Entry<String, VideoInfo> e : m.entrySet()) {

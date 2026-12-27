@@ -169,7 +169,11 @@ public final class NewReleases extends SongStore {
 		}
 		if (songs.size() > MAX) songs = new ArrayList<>(songs.subList(0, MAX));
 		DiagnosticLog.log(LogCat.YT, "new releases", "artists=" + artists.size(), "found=" + songs.size(), "failed=" + failed, "general=" + general);
-		if (songs.isEmpty()) return 0;
+		if (songs.isEmpty()) {
+			// It answered with nothing: asked again in two hours, not every ten minutes.
+			if (failed == 0) prefs().edit().putLong(KEY_TIME, now - FRESH_MS + 2 * 3600_000L).apply();
+			return 0;
+		}
 		Set<String> had = new HashSet<>();
 		for (Song s : list()) had.add(s.id);
 		int fresh = 0;

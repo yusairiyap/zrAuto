@@ -309,7 +309,7 @@ public class YoutubeWebView extends FermataWebView {
 				  s.textContent = '[class*=cinematic i]:not(:has(video,a,button)),[id*=cinematic i]:not(:has(video,a,button)){display:none!important}';
 				  document.head.appendChild(s);
 				  function look() {
-				    if (document.hidden) return;
+				    if (window.__fermataPageHidden ? window.__fermataPageHidden() : document.hidden) return;
 				    var v = document.querySelector('video'), l = document.getElementsByTagName('canvas');
 				    if (!v || !l.length) return;
 				    var r = v.getBoundingClientRect();

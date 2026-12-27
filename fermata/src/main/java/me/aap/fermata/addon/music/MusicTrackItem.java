@@ -155,6 +155,11 @@ public class MusicTrackItem extends ExtPlayable {
 	 * plays; either may be null to keep what's known. Saved with the queue.
 	 */
 	public void setInfo(@Nullable String title, @Nullable String artist) {
+		if (updateInfo(title, artist)) getParent().trackChanged(this);
+	}
+
+	/** The same without telling the queue; true if something is new. */
+	boolean updateInfo(@Nullable String title, @Nullable String artist) {
 		boolean changed = false;
 		if ((title != null) && !title.isEmpty() && !title.equals(this.title)) {
 			this.title = title;
@@ -164,9 +169,8 @@ public class MusicTrackItem extends ExtPlayable {
 			this.artist = artist;
 			changed = true;
 		}
-		if (!changed) return;
-		reset();
-		getParent().trackChanged(this);
+		if (changed) reset();
+		return changed;
 	}
 
 	/** The artist, once known. */

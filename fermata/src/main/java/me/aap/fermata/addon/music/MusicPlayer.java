@@ -980,6 +980,7 @@ public final class MusicPlayer {
 	/** Called whenever playback is started by the user, see {@link #tapPlaysAsMusic}. */
 	public static void markStarted() {
 		startedThisRun = true;
+		me.aap.fermata.discover.RadioPlayer.get().dropStart("started something else");
 	}
 
 	/**
@@ -1025,11 +1026,15 @@ public final class MusicPlayer {
 	 */
 	@Nullable
 	private static MusicTrackItem nextOfflineTrack(MainActivityDelegate a) {
-		MusicQueue q = getQueue(a);
+		return nextOfflineTrack(a.getMediaSessionCallback(), getQueue(a));
+	}
+
+	@Nullable
+	private static MusicTrackItem nextOfflineTrack(MediaSessionCallback cb, @Nullable MusicQueue q) {
 		if (q == null) return null;
 		List<MusicTrackItem> order = q.getPlayOrder();
 		if (order.isEmpty()) return null;
-		MusicTrackItem cur = getCurrentTrack(a.getMediaSessionCallback());
+		MusicTrackItem cur = getCurrentTrack(cb);
 		if (cur == null) cur = q.getSavedCurrent();
 		int start = (cur == null) ? -1 : order.indexOf(cur);
 		for (int i = 1, n = order.size(); i <= n; i++) {
@@ -1058,16 +1063,30 @@ public final class MusicPlayer {
 		MusicTrackItem t = nextOfflineTrack(a);
 		// Nothing offline in the queue: everything that was downloaded becomes the queue.
 		if (t == null) return YtOffline.playAllDownloaded(a);
-		MusicQueue q = getQueue(a);
-		// The queue keeps only what plays offline, so Next never goes back to streaming YouTube.
+		List<MusicTrackItem> offline = offlineTracks(getQueue(a), t);
+		play(a, offline, Math.max(0, offline.indexOf(t)));
+		return true;
+	}
+
+	/** The queue keeps only what plays offline, so Next never goes back to streaming YouTube. */
+	private static List<MusicTrackItem> offlineTracks(MusicQueue q, MusicTrackItem from) {
 		List<MusicTrackItem> offline = new ArrayList<>();
 		for (MusicTrackItem i : q.getTracks()) {
 			if ((i.getVideoId() == null) || YtDownloads.get().isDownloaded(i.getVideoId())) offline.add(i);
 		}
-		int start = Math.max(0, offline.indexOf(t));
-		DiagnosticLog.log(LogCat.MUSIC, "playing offline: queue cut to offline tracks", "track=" + t, "kept=" + offline.size(), "of=" + q.size());
-		play(a, offline, start);
-		return true;
+		DiagnosticLog.log(LogCat.MUSIC, "playing offline: queue cut to offline tracks", "track=" + from, "kept=" + offline.size(), "of=" + q.size());
+		return offline;
+	}
+
+	/** {@link #playOfflineTrack} with no window of the app (only Android Auto's own media screen). */
+	public static boolean playOfflineWithoutWindow(MediaSessionCallback cb) {
+		MusicAddon addon = MusicAddon.get();
+		if (addon == null) return false;
+		MusicQueue q = addon.getQueue(cb.getMediaLib());
+		MusicTrackItem t = nextOfflineTrack(cb, q);
+		if (t == null) return YtOffline.playAllDownloaded(cb);
+		List<MusicTrackItem> offline = offlineTracks(q, t);
+		return playList(cb, offline, Math.max(0, offline.indexOf(t)));
 	}
 
 	/** "Add into music queue" for a library item (all of a browsable item's tracks). */

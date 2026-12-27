@@ -63,7 +63,7 @@ public class FermataApplication extends NetSplitCompatApp {
 	/** The stored settings and lists the first screen asks for: read from now on, on a worker, so it does not wait for the disk. */
 	private void readAhead() {
 		execute(() -> {
-			for (String name : new String[]{"medialib", "favorites", "music_queue", "web", "image-cache"}) {
+			for (String name : new String[]{"medialib", "favorites", "music_queue", "web", "image-cache", "play_history", "radio_stations", "new_releases", "long_plays"}) {
 				getSharedPreferences(name, MODE_PRIVATE);
 			}
 		});

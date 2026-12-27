@@ -36,8 +36,24 @@ Six read-only reviews of the whole branch. Read from the code, not reproduced on
 - [x] A restore restarts the app by itself after 4 s (`BackupFlow.RESTART_MS`), however its message is closed.
 - [x] Server passwords and the chat key stay out of backups (`BackupPart.SECRET_KEY`); adding a server again replaces it with its new password.
 - [x] Mood covers only where data is free, unless "Mood covers on mobile data" is on (`DiscoverPrefs.COVERS_MOBILE`); the listeners are told every 10 s.
+- [x] No connection, with "Play downloaded when the connection stalls" (`OfflineFallback.ON_STALL`) on or off (`NoConnectionTest`):
+  - A song ends and the next one is not downloaded: on, the downloaded ones follow, now also with no window of the app
+    (`MusicPlayer.playOfflineWithoutWindow`); off, or with nothing downloaded, paused (`MediaSessionCallback.waitForConnection`) instead of "playing" in
+    silence. Play goes on with the next one if there is a connection, else plays the same song again.
+  - A stream that cannot start with no window: the same setting decides, at once if the app knows it is offline, else after the stall wait
+    (`goOnStored`); off, it waits paused.
+  - The next one is not looked for on the network when the app is offline (`prepareNext`): that was 6 to 10 s of silence.
+  - A station or a voice search says "needs a connection" on the car's screen (`lookUpFailed`, which keeps a paused song on the card).
+- [x] A station still loading gives way to what the user starts, pauses or stops meanwhile (`RadioPlayer.dropStart`), not to the list going on by itself
+  (`movingOn`) nor to a pause YouTube's page reports (`MediaSessionCallback.pausedByPage`).
+- [x] Memory and speed: station covers kept by size (20 MB, were up to 40), what is known of videos copied only for something new, channels looked up for
+  the queue saved in groups, play history and stations read ahead at the start, the ambient light script rests while its page is hidden.
 
 ## Open
 
-- [ ] A radio still loading replaces what was started meanwhile (`RadioPlayer.start`); a song that ends by itself meanwhile must not cancel it.
 - [ ] Music going on by itself when the connection is back (it waits, paused, for Play now).
+- [ ] Recently played looks up all its library songs before one plays: slow with a network share out of reach (`CarBrowser.itemsOf(RECENT)`).
+- [ ] Search results that open Captions, Lyrics, Car mode or the Key tester do not scroll to the row (`SettingsJump.take/pageShown/back`).
+- [ ] Automatic backups of two installs in one folder prune each other's (`BackupManager.prune`: an id per install in the name).
+- [ ] Android's own backup has `spotify_auth.xml` (`data_extraction_rules.xml`, `backup_descriptor.xml`).
+- [ ] The car's lists have no limit by size, only by count (300): long names in other scripts may be too much for one message.
