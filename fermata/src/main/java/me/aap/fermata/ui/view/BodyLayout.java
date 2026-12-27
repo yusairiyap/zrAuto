@@ -156,6 +156,12 @@ public class BodyLayout extends SplitLayout
 	private final Runnable glide = () -> Glass.invalidateTree(getRootView());
 
 	@Override
+	protected void onWindowVisibilityChanged(int visibility) {
+		super.onWindowVisibilityChanged(visibility);
+		if (visibility != VISIBLE) Glass.windowGone(this);
+	}
+
+	@Override
 	protected void onDetachedFromWindow() {
 		getViewTreeObserver().removeOnPreDrawListener(topFadeSync);
 		Glass.removeAnimListener(glide);
@@ -224,7 +230,7 @@ public class BodyLayout extends SplitLayout
 		int id = (f != null) ? f.getFragmentId() : 0;
 		// Over a web page the bars, menus and cards are solid, unless the page blurs itself under them.
 		if (a != null) {
-			Glass.setOverWebPage((getMode() == Mode.FRAME) && !a.isVideoMode() &&
+			Glass.setOverWebPage(this, (getMode() == Mode.FRAME) && !a.isVideoMode() &&
 					((id == R.id.youtube_fragment) || (id == R.id.web_browser_fragment)));
 		}
 		if (want) {

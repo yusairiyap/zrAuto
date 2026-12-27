@@ -855,8 +855,9 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			case STATE_PAUSED -> {
 				MediaEngine eng = getEngine();
 				if ((eng == null) || (eng.getSource() == null)) return resume();
-				playOnAudioFocus = awaitingFocus = false;
+				// Refused (a call is on): it still goes on by itself afterwards.
 				if (!takeFocus(eng, eng.getSource())) return completedVoid();
+				playOnAudioFocus = awaitingFocus = false;
 				long pos = state.getPosition();
 				float speed = getSpeed(engine.getSource());
 				state =
@@ -1442,7 +1443,8 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	/** The next speed, for the song that plays. */
 	private void nextSpeed() {
 		MediaEngine eng = getEngine();
-		if (eng == null) return;
+		// (Android's own player starts a paused song when it is given a speed.)
+		if ((eng == null) || !isPlaying()) return;
 		float now = getPlaybackState().getPlaybackSpeed();
 		int at = 0;
 		for (int i = 0; i < SPEED_STEPS.length; i++) if (Math.abs(SPEED_STEPS[i] - now) < 0.01f) at = i;
@@ -2213,6 +2215,17 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 
 		if (skipUnplayable(engine, i)) return;
 
+		// No connection, and no window for YouTube's page: the song waits, paused where it was, for Play.
+		if ((engine.getId() == MediaPrefs.MEDIA_ENG_YT) && (i instanceof MusicTrackItem) && (getAssistant() == this)) {
+			this.engine = null;
+			engine.releaseAudioFocus(audioManager, audioFocusReq);
+			engine.close();
+			setResumeState(i, askedPos);
+			setPlaybackState(new PlaybackStateCompat.Builder(getPlaybackState())
+					.setErrorMessage(PlaybackStateCompat.ERROR_CODE_APP_ERROR, msg).build());
+			return;
+		}
+
 		PlaybackStateCompat state = new PlaybackStateCompat.Builder().setActions(SUPPORTED_ACTIONS)
 				.setState(STATE_ERROR, 0, 1.0f)
 				.setErrorMessage(PlaybackStateCompat.ERROR_CODE_UNKNOWN_ERROR, msg).build();
@@ -2549,7 +2562,14 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		tryAnotherEngine = true;
 
 		playOnAudioFocus = awaitingFocus = false;
-		if (!takeFocus(eng, i)) return;
+		if (!takeFocus(eng, i)) {
+			// (A call is on.) Kept paused: left "connecting", nothing could start it any more.
+			engine = null;
+			eng.stop();
+			eng.close();
+			setResumeState(i, Math.max(0, pos));
+			return;
+		}
 
 		ensureAudioEffectsBeforePrepare(eng, i);
 		eng.prepare(i);

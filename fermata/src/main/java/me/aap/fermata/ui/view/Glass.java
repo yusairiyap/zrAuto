@@ -324,12 +324,17 @@ public final class Glass {
 	 * and the browser, gliding there and back.
 	 */
 	private static float solidFrom;
+	/** The windows that show a web page now. */
+	private static final java.util.Set<View> OVER_WEB = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
 	private static float solidTo;
 	private static long solidStart = -1;
 
 	/** Before a frame: whether a web page is what the tab shows now (never fullscreen video, which keeps the frosted look). */
-	static void setOverWebPage(boolean page) {
-		float to = (page && !webBlur()) ? 1f : 0f;
+	static void setOverWebPage(View window, boolean page) {
+		// The phone and the car are drawn by turns: each saying its own had the bars glide back and forth without end.
+		if (page) OVER_WEB.add(window);
+		else OVER_WEB.remove(window);
+		float to = (!OVER_WEB.isEmpty() && !webBlur()) ? 1f : 0f;
 		if (to == solidTo) return;
 		solidFrom = solid();
 		solidTo = to;
@@ -338,6 +343,11 @@ public final class Glass {
 			ticking = true;
 			Choreographer.getInstance().postFrameCallback(tick);
 		}
+	}
+
+	/** {@code window} is no longer seen, whatever it shows. */
+	static void windowGone(View window) {
+		OVER_WEB.remove(window);
 	}
 
 	static float solid() {

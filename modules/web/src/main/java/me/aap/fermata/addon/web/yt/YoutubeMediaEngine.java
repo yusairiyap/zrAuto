@@ -437,6 +437,7 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 		// report 'playing' while it fades out.
 		String going = addon.getPendingVideoId();
 		boolean leaving = (going != null) && !going.equals(actualId) && Objects.equals(actualId, currentVideoId);
+		if (!leaving && (cb.getEngine() == this) && Objects.equals(actualId, currentVideoId)) YtOffline.keepForcedStream(actualId);
 		if ((actualId != null) && !leaving && YtOffline.useLocal(actualId) && (cb.getEngine() == this)) {
 			switchPageToDownload(actualId);
 			return;

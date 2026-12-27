@@ -51,4 +51,44 @@ public class OtherAppsSoundTest extends QueueTest {
 		r.run(2500);
 		assertFalse(FermataMediaService.isForeground());
 	}
+
+	private static void refuse(boolean on) {
+		var am = (AudioManager) me.aap.fermata.FermataApplication.get().getSystemService(android.content.Context.AUDIO_SERVICE);
+		org.robolectric.Shadows.shadowOf(am).setNextFocusRequestResponse(on ? AudioManager.AUDIOFOCUS_REQUEST_FAILED :
+				AudioManager.AUDIOFOCUS_REQUEST_GRANTED);
+	}
+
+	/** Play pressed while a call has the sound: refused, but the music still comes back after the call. */
+	@Test
+	public void playDuringACallDoesNotForgetTheMusic() {
+		start(2, false);
+		r.run(1000);
+		r.cb.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT);
+		r.run(1000);
+		refuse(true);
+		r.cb.goOn();
+		r.run(500);
+		assertFalse(r.cb.isPlaying());
+		refuse(false);
+		r.cb.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN);
+		r.run(1000);
+		assertTrue(r.cb.isPlaying());
+	}
+
+	/** Another song asked for during a call waits, paused: Play starts it once the call is over. */
+	@Test
+	public void aSongAskedForDuringACallCanBePlayedAfterIt() {
+		start(3, false);
+		r.run(1000);
+		r.cb.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT);
+		r.run(1000);
+		refuse(true);
+		r.cb.onSkipToNext();
+		r.run(1500);
+		assertFalse(r.cb.isPlaying());
+		refuse(false);
+		r.cb.goOn();
+		r.run(2500);
+		assertTrue(r.cb.isPlaying());
+	}
 }

@@ -382,7 +382,9 @@ public class FermataMediaService extends MediaBrowserServiceCompat {
 	 * service has to be there before, not once it plays.
 	 */
 	void beforePlay(PlayableItem i) {
-		if ((android.os.Build.VERSION.SDK_INT >= 37) && !foreground) goForeground(i);
+		if (android.os.Build.VERSION.SDK_INT < 37) return;
+		if (foreground) stopHandler.removeCallbacks(leave);
+		else goForeground(i);
 	}
 
 	/** The focus was not given: back to what the state asks for. */
@@ -406,11 +408,12 @@ public class FermataMediaService extends MediaBrowserServiceCompat {
 			// Started only once it is certain to get to the foreground: startForegroundService()
 			// demands startForeground() within seconds, or the app is killed.
 			boolean wasStarted = started;
-			if (!wasStarted) {
-				ContextCompat.startForegroundService(this, new Intent(this, FermataMediaService.class));
-				started = true;
-			}
 			try {
+				// (From off screen this is what Android refuses.)
+				if (!wasStarted) {
+					ContextCompat.startForegroundService(this, new Intent(this, FermataMediaService.class));
+					started = true;
+				}
 				if (android.os.Build.VERSION.SDK_INT >= 29) {
 					startForeground(NOTIF_ID, n,
 							android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);

@@ -375,13 +375,14 @@ public class SearchSettingsFragment extends ReorderListFragment {
 		if (delegate().isCarActivity()) {
 			// The car keyboard starts from the field's own click, as on the other car text fields.
 			et.postDelayed(() -> {
-				if ((input == et) && et.isAttachedToWindow() && !delegate().getAppActivity().isInputActive()) et.performClick();
+				if ((input == et) && !isHidden() && isResumed() && et.isAttachedToWindow() && !delegate().getAppActivity().isInputActive()) et.performClick();
 			}, 300);
 			return;
 		}
 		for (long d : new long[]{50, 250, 600}) {
 			et.postDelayed(() -> {
-				if (input != et) return;
+				// Resumed with the app while another tab is shown.
+				if ((input != et) || isHidden() || !isResumed()) return;
 				et.requestFocus();
 				var imm = (android.view.inputmethod.InputMethodManager) palette.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
 				if (imm != null) imm.showSoftInput(et, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);

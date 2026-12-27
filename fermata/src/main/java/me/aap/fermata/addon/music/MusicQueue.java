@@ -451,6 +451,7 @@ public class MusicQueue extends ExtRoot {
 	/** When a video's channel was last asked for, so a failed look-up is not repeated more than every few minutes. */
 	private static final Map<String, Long> CHANNEL_TRIED = new ConcurrentHashMap<>();
 	private long channelScan;
+	private volatile boolean lookingUp;
 
 	/**
 	 * A YouTube song queued from a list or a search was never played, so its channel is not known and its row stayed
@@ -461,7 +462,8 @@ public class MusicQueue extends ExtRoot {
 		long now = SystemClock.uptimeMillis();
 		List<MusicTrackItem> missing = new ArrayList<>();
 		synchronized (this) {
-			if ((now - channelScan) < 1500) return;
+			// One at a time: a long list had as many threads as parts, all asking at once.
+			if (lookingUp || ((now - channelScan) < 1500)) return;
 			channelScan = now;
 			for (MusicTrackItem t : tracks) {
 				String vid = t.getVideoId();
@@ -474,10 +476,12 @@ public class MusicQueue extends ExtRoot {
 			}
 		}
 		if (missing.isEmpty()) return;
+		lookingUp = true;
 
 		Thread th = new Thread(() -> {
 			android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
 			Handler main = new Handler(Looper.getMainLooper());
+			try {
 			for (MusicTrackItem t : missing) {
 				String vid = t.getVideoId();
 				String channel = null;
@@ -496,6 +500,14 @@ public class MusicQueue extends ExtRoot {
 				if (channel == null) continue;
 				String ch = channel;
 				main.post(() -> t.setInfo(null, ch));
+			}
+			} finally {
+			// The next part of the list.
+			main.post(() -> {
+				lookingUp = false;
+				channelScan = 0;
+				lookUpMissingChannels();
+			});
 			}
 		}, "queue-channel-lookup");
 		th.setDaemon(true);

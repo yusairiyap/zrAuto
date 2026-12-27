@@ -46,6 +46,13 @@ public final class YtOffline {
 		forcedStreamUntil = android.os.SystemClock.uptimeMillis() + FORCED_STREAM_MS;
 	}
 
+	/** {@code videoId} is still what is watched: if it was streamed on purpose it goes on so, however long it takes. */
+	public static void keepForcedStream(@Nullable String videoId) {
+		if ((videoId != null) && videoId.equals(forcedStreamId)) {
+			forcedStreamUntil = android.os.SystemClock.uptimeMillis() + FORCED_STREAM_MS;
+		}
+	}
+
 	public static void clearForcedStream() {
 		forcedStreamId = null;
 	}

@@ -73,7 +73,7 @@ public abstract class ItemContainer<C extends Item> extends BrowsableItemBase {
 		return forEach(id -> lib.getItem(id)
 				.ifFail(err -> {
 					Log.e(err, "Failed to get item: ", id);
-					counter.incrementAndGet();
+					// (Counted below, as null.)
 					return null;
 				}).map(c -> {
 					if (c == null) {

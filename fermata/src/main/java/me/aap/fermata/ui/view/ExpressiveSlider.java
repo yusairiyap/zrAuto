@@ -85,7 +85,7 @@ public final class ExpressiveSlider {
 		s.thick = 5 * s.density;
 		s.dot = false;
 		s.playing = playing;
-		s.still = still || Expressive.isStill(sb);
+		s.still = still;
 		sb.invalidate();
 	}
 
@@ -144,6 +144,12 @@ public final class ExpressiveSlider {
 		BooleanSupplier playing;
 		/** The wave stands (a car's screen, power saver): it rises, but does not run. */
 		boolean still;
+
+		/** Asked anew each time: the power saver comes and goes while the bar is there. */
+		boolean stands() {
+			return still || Expressive.isStill(bar);
+		}
+
 		float wave;
 		private long last;
 		private boolean running;
@@ -181,7 +187,7 @@ public final class ExpressiveSlider {
 
 		/** Runs while the wave rises, runs or falls; started by the drawing, so nothing runs while nothing shows. */
 		void wake() {
-			if (running || (playing == null) || (!waving() && (wave == 0f)) || (still && waving() && (wave == 1f))) return;
+			if (running || (playing == null) || (!waving() && (wave == 0f)) || (stands() && waving() && (wave == 1f))) return;
 			running = true;
 			last = SystemClock.uptimeMillis();
 			bar.postDelayed(this, frameMs());
@@ -269,7 +275,7 @@ public final class ExpressiveSlider {
 					s.wake();
 					if (to <= b.left) return;
 					if (s.playing != null) {
-						wave(c, path, paint, b.left, to, cy, t, s.density, s.wave, s.still ? 0f : phase(SystemClock.uptimeMillis()));
+						wave(c, path, paint, b.left, to, cy, t, s.density, s.wave, s.stands() ? 0f : phase(SystemClock.uptimeMillis()));
 					} else {
 						bar(c, b.left, to, cy, t, t / 2f, 2 * s.density);
 					}
