@@ -28,7 +28,7 @@ jobs:
           export SHOTS=$PWD/build/pictures; mkdir -p "$SHOTS"
           r=0
           tools/gw app-tests ${{ matrix.filter }} || r=$?
-          grep "PICKER" build/gw.log | head -45 | while read -r l; do echo "::warning::$l"; done
+          echo "::warning::$(grep PICKER build/gw.log | cut -c1-330 | head -60 | sed ':a;N;$!ba;s/\n/%0A/g')"
           if [ $r != 0 ]; then grep -E "error:|FAILED|AssertionError|Exception|expected" build/gw.log | head -40 | while read -r l; do echo "::error::$l"; done; fi
           if [ "${{ matrix.part }}" = cards ]; then
             git fetch origin
