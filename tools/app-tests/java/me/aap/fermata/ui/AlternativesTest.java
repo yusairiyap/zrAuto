@@ -271,6 +271,9 @@ public class AlternativesTest extends Pictures {
 		add.performClick();
 		for (int i = 0; (i < 50) && (ReflectionHelpers.getStaticField(PlaylistPicker.class, "open") == null); i++) run(100);
 		run(400);
+		for (var l : org.robolectric.shadows.ShadowLog.getLogs()) {
+			if ((l.type >= android.util.Log.WARN) && !l.msg.contains("Invalid ID")) System.out.println("PICKER " + l.tag + " " + l.msg.replace('\n', ' ') + " " + l.throwable);
+		}
 	}
 
 	/** The view with this text or description. */
