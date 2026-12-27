@@ -1,0 +1,82 @@
+package me.aap.fermata.ui;
+
+import static org.junit.Assert.assertTrue;
+
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
+
+import org.junit.Test;
+import org.robolectric.annotation.Config;
+
+import java.util.Map;
+import java.util.TreeMap;
+
+import me.aap.fermata.R;
+import me.aap.fermata.ui.activity.MainActivity;
+import me.aap.fermata.ui.view.Glass;
+
+/** What draws while a song plays on Home. */
+public class HomeFramesTest extends Pictures {
+	private final Map<String, Integer> who = new TreeMap<>();
+	private int frames;
+	private int layouts;
+
+	@Test
+	@Config(qualifiers = "w1365dp-h853dp-land-night-300dpi")
+	public void frames() throws Exception {
+		looks(Glass.FROSTED, 1);
+		start(MainActivity.class, "media 4 2", "lyrics 2 2", "ambience 2 2", "pages 4 1", "queue 2 3", "timer 2 1", "sleep 2 2",
+				"youtube 2 2", "power 2 2", "new 4 2", "most 4 3");
+		a.showFragment(R.id.home_fragment);
+		run(8000);
+		draw("frames-home");
+		String s = "PICKER home playing " + measure();
+		a.showFragment(R.id.music_addon);
+		run(4000);
+		s += "\nPICKER music playing " + measure();
+		draw("frames-music");
+		a.showFragment(R.id.home_fragment);
+		run(4000);
+		a.getMediaSessionCallback().onPause();
+		run(3000);
+		s += "\nPICKER home paused " + measure();
+		System.out.println(s);
+		assertTrue(s, false);
+	}
+
+	private String measure() {
+		View root = a.getAppActivity().getWindow().getDecorView();
+		who.clear();
+		frames = 0;
+		layouts = 0;
+		ViewTreeObserver.OnDrawListener d = () -> {
+			frames++;
+			dirty(root);
+		};
+		ViewTreeObserver.OnGlobalLayoutListener g = () -> layouts++;
+		root.getViewTreeObserver().addOnDrawListener(d);
+		root.getViewTreeObserver().addOnGlobalLayoutListener(g);
+		run(5000);
+		root.getViewTreeObserver().removeOnDrawListener(d);
+		root.getViewTreeObserver().removeOnGlobalLayoutListener(g);
+		return "5 s: frames=" + frames + " layouts=" + layouts + " " + who;
+	}
+
+	private boolean dirty(View v) {
+		if ((v.getVisibility() != View.VISIBLE) || !v.isDirty()) return false;
+		boolean in = false;
+		if (v instanceof ViewGroup vg) for (int i = 0; i < vg.getChildCount(); i++) in |= dirty(vg.getChildAt(i));
+		if (!in) {
+			String n = v.getClass().getSimpleName();
+			for (View p = v; (p.getParent() instanceof View q) && (p != null); p = q) {
+				if (p.getClass().getName().contains(".home.widget.") || p.getClass().getSimpleName().endsWith("View")) {
+					if (p != v) n = p.getClass().getSimpleName() + ">" + n;
+					break;
+				}
+			}
+			who.merge(n, 1, Integer::sum);
+		}
+		return true;
+	}
+}
