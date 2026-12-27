@@ -16,11 +16,9 @@ jobs:
           - part: rest
             filter: --tests "*BackupTest" --tests "*BackupCardTest" --tests "*MenusTest" --tests "*BackAndCardsTest" --tests "*StartTest" --tests "*YoutubeMusicTest" --tests "*YoutubeChannelTest" --tests "*FitTest"
           - part: start
-            filter: --tests "*StartTest"
+            filter: --tests "*BackupTest" --tests "*BackupCardTest" --tests "*MenusTest" --tests "*BackAndCardsTest" --tests "*StartTest" --tests "*YoutubeMusicTest" --tests "*YoutubeChannelTest"
           - part: base
-            filter: --tests "*StartTest"
-          - part: add
-            filter: --tests "*AlternativesTest.addsToAPlaylist"
+            filter: --tests "*BackupTest" --tests "*BackupCardTest" --tests "*MenusTest" --tests "*BackAndCardsTest" --tests "*StartTest" --tests "*YoutubeMusicTest" --tests "*YoutubeChannelTest" --tests "*FitTest"
     steps:
       - uses: actions/checkout@v4
       - if: matrix.part == 'base'

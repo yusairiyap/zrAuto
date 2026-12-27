@@ -23,6 +23,9 @@ import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
@@ -243,6 +246,14 @@ public class AlternativesTest extends Pictures {
 		show(MainActivity.class, true);
 		String before = ids();
 		Playlist other = get(a.getLib().getPlaylists().addItem("Acoustic"));
+		// The picker's covers, as if they had been downloaded before.
+		File art = File.createTempFile("cover", ".png");
+		try (OutputStream o = new FileOutputStream(art)) {
+			art().compress(Bitmap.CompressFormat.PNG, 100, o);
+		}
+		for (String id : new String[]{WRONG, "othersong01", "goodvideo01"}) {
+			listCover(get(((PlayableItem) get(a.getLib().getItem("youtube:" + id))).getIconUri()).toString(), art);
+		}
 		androidx.recyclerview.widget.RecyclerView list = field("list");
 		View row = list.findViewHolderForAdapterPosition(1).itemView;
 		View add = find(row, a.getContext().getString(me.aap.fermata.R.string.playlist_add));
@@ -271,9 +282,6 @@ public class AlternativesTest extends Pictures {
 		add.performClick();
 		for (int i = 0; (i < 50) && (ReflectionHelpers.getStaticField(PlaylistPicker.class, "open") == null); i++) run(100);
 		run(400);
-		for (var l : org.robolectric.shadows.ShadowLog.getLogs()) {
-			if ((l.type >= android.util.Log.WARN) && !l.msg.contains("Invalid ID")) System.out.println("PICKER " + l.tag + " " + l.msg.replace('\n', ' ') + " " + l.throwable);
-		}
 	}
 
 	/** The view with this text or description. */
