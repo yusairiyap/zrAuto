@@ -62,7 +62,7 @@
     <string name="car_row_shortcuts_sub">The queue, Favorites, downloads and playlists</string>
     <string name="car_row_new_sub">Latest songs from artists you play</string>
     <string name="car_row_recent_sub">The songs you played last</string>
-    <string name="car_row_stations_sub">Radio stations you started, and ones to try</string>
+    <string name="car_row_stations_sub">Radio stations you started, as on the Radio widget</string>
     <string name="car_row_moods_sub">Ready-made radio for a mood</string>
     <string name="car_row_genres_sub">Radio of a genre, the ones you play most first</string>
     <string name="car_media">Android Auto media screen</string>

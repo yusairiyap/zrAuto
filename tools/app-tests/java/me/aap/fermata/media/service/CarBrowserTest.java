@@ -416,6 +416,40 @@ public class CarBrowserTest {
 		offered(cb, title);
 	}
 
+	/** "Your stations" are the ones of Home's Radio card: songs only played often were among them. */
+	@Test
+	public void theStationsAreTheUsersOwn() {
+		org.robolectric.util.ReflectionHelpers.setStaticField(MusicPlayer.class, "youtube", java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+				new Class<?>[]{MusicPlayer.YoutubeHooks.class}, (o, m, args) ->
+						(m.getReturnType() == boolean.class) ? (Object) false : (m.getReturnType() == int.class) ? (Object) 0 : null));
+		var from = org.robolectric.util.ReflectionHelpers.ClassParameter.from(List.class, List.of(
+				me.aap.fermata.discover.Song.of(new me.aap.fermata.spotify.SpotifyImportModel.Video("station0001", "Kept", "One", null, 100_000), 5)));
+		org.robolectric.util.ReflectionHelpers.callInstanceMethod(me.aap.fermata.discover.RadioPlayer.get(), "save", from);
+		var often = me.aap.fermata.discover.Song.of(new me.aap.fermata.spotify.SpotifyImportModel.Video("often000001", "Played often", "Two", null, 100_000), 5);
+		org.robolectric.util.ReflectionHelpers.callInstanceMethod(me.aap.fermata.discover.PlayHistory.get(), "save",
+				org.robolectric.util.ReflectionHelpers.ClassParameter.from(List.class, List.of(often)));
+		try {
+			assertTrue(me.aap.fermata.discover.RadioPlayer.isAvailable());
+			root(AUTO, 0);
+			for (String tab : new String[]{"car:home", "car:browse"}) {
+				List<String> l = new ArrayList<>();
+				for (MediaItem i : load(tab)) {
+					Bundle b = i.getDescription().getExtras();
+					if ((b != null) && s.getString(me.aap.fermata.R.string.radio_recent).equals(b.getString("android.media.browse.CONTENT_STYLE_GROUP_TITLE_HINT"))) {
+						l.add(i.getDescription().getTitle().toString());
+					}
+				}
+				assertEquals(tab + l, 1, l.size());
+				assertTrue(tab + l, l.get(0).contains("Kept"));
+			}
+		} finally {
+			MusicPlayer.setYoutubeHooks(null);
+			var none = org.robolectric.util.ReflectionHelpers.ClassParameter.from(List.class, List.of());
+			org.robolectric.util.ReflectionHelpers.callInstanceMethod(me.aap.fermata.discover.RadioPlayer.get(), "save", none);
+			org.robolectric.util.ReflectionHelpers.callInstanceMethod(me.aap.fermata.discover.PlayHistory.get(), "save", none);
+		}
+	}
+
 	@Test
 	public void brokenIdsDoNothing() {
 		root(AUTO, 0);

@@ -144,3 +144,12 @@ restored item counts (`getResumeItem`), and `setResumeState` publishes its title
 `onCarConnected` (from `CarBrowser#root`, the simple folder list included) does it. **`CAR_LAST`** ("Show the last track", Android Auto screen settings, on by
 default): off, the session is given no metadata until something plays (`sendMetadata`, `played`). The service's label is just "zrAuto" now.
 `CarBrowserTest.theLastSongIsOffered`. Not confirmed in a car.
+
+**"Your stations" in the car are the Radio card's** (`CarBrowser#stations`, the logic of `RadioWidget#tiles`): the radio of what plays unless it is one of them, and
+the stations kept. The row used to be filled up with songs played most ("ones to try"); the user wants the two the same. `CarBrowserTest.theStationsAreTheUsersOwn`.
+
+**Spotify's small cards (cover left, name right, two side by side) cannot be had from this screen.** A `MediaBrowserService` has four looks only, list, grid and the
+two with icons (`CONTENT_STYLE_*` 1 to 4, still so in androidx.media 1.8.0 and media3 1.12.0-rc02). Those cards look like the Car App Library's `CondensedItem` in a
+`SectionedItemTemplate` (in 1.8.0; the app has 1.7.0; `CondensedSection` came in the 1.9.0 alphas): another screen altogether, a `CarAppService` of category MEDIA with the
+`MEDIA_TEMPLATES` permission, car API level 8 and our own browse and player screens. Google calls it beta, for Play's internal and closed testing tracks; whether
+Android Auto shows it for an app that is not from Play is not known.

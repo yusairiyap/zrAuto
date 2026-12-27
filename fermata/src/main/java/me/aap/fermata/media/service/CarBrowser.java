@@ -420,7 +420,7 @@ final class CarBrowser {
 		l.add(folder(TRENDING, str(R.string.car_trending), null, IconTile.uri(R.drawable.trending, ORANGE), music, LIST_ITEM));
 		look(l, 0, CarRow.NEW_RELEASES);
 		int from = l.size();
-		stations(l, str(R.string.radio_recent), 12);
+		stations(l, str(R.string.radio_recent), Integer.MAX_VALUE);
 		look(l, from, CarRow.STATIONS);
 		// Switched off, they are nowhere on this screen, not only off the Home tab.
 		List<CarRow> shown = CarRow.shown();
@@ -433,30 +433,25 @@ final class CarBrowser {
 		return l;
 	}
 
-	/** The radio of what plays, the stations started before, and to fill the row those of the songs played most. */
+	/** The same as on Home's Radio card (RadioWidget#tiles): the radio of what plays, unless that is one of them, and the stations kept. */
 	private void stations(List<MediaItem> to, @Nullable String group, int max) {
 		if (!RadioPlayer.isAvailable()) return;
+		List<Song> kept = RadioPlayer.get().list();
 		Set<String> seen = new LinkedHashSet<>();
 		int n = 0;
-		Song now = Song.of(Discover.playing(cb));
-		if ((now != null) && (now.videoId() != null)) {
-			to.add(playable(RADIO + RADIO_CURRENT, str(R.string.radio_from_playing), now.shownTitle(),
-					StationArt.uri(now), group, null));
+		Song on = RadioPlayer.get().getPlaying(cb);
+		Song now = (on != null) ? on : Song.of(Discover.playing(cb));
+		boolean there = (on != null) && ((RadioPlayer.moodOf(on) != null) || kept.stream().anyMatch(k -> k.id.equals(on.id)));
+		if (!there && (now != null) && (now.videoId() != null)) {
+			if (on != null) to.add(station(on, group));
+			else to.add(playable(RADIO + RADIO_CURRENT, str(R.string.radio_from_playing), now.shownTitle(), StationArt.uri(now), group, null));
 			seen.add(now.id);
 			n++;
 		}
-		for (Song s : RadioPlayer.get().list()) {
+		for (Song s : kept) {
 			if (n >= max) return;
 			// The moods have a row of their own.
 			if ((RadioPlayer.moodOf(s) != null) || !seen.add(s.id)) continue;
-			to.add(station(s, group));
-			n++;
-		}
-		List<Song> most = PlayHistory.get().most();
-		most.removeIf(s -> s.videoId() == null);
-		for (Song s : most) {
-			if (n >= Math.min(max, 6)) return;
-			if (!seen.add(s.id)) continue;
 			to.add(station(s, group));
 			n++;
 		}
