@@ -23,8 +23,10 @@ import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
 
 import me.aap.fermata.addon.AddonManager;
 import me.aap.fermata.addon.VideoTitleCache;
@@ -77,9 +79,11 @@ public class AlternativesTest extends Pictures {
 		get(pl.addItems(List.of((PlayableItem) get(a.getLib().getItem("youtube:othersong01")), (PlayableItem) get(a.getLib().getItem("youtube:" + WRONG)))));
 		YoutubeAlternativesPicker.show(a, song(WRONG), true);
 		picker = ReflectionHelpers.getStaticField(YoutubeAlternativesPicker.class, "open");
-		run(500);
+		// Nothing is asked of YouTube from here on, nor heard of what was.
+		((ExecutorService) ReflectionHelpers.getField(picker, "executor")).shutdownNow();
+		ReflectionHelpers.setField(picker, "executor", Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{ExecutorService.class}, (p, m, args) -> null));
 		found();
-		run(300);
+		run(800);
 	}
 
 	private PlayableItem song(String id) {
@@ -93,7 +97,7 @@ public class AlternativesTest extends Pictures {
 		return String.join(" ", l);
 	}
 
-	/** What YouTube would answer: the real search, if it gets through, comes too late. */
+	/** What YouTube would answer. */
 	private void found() {
 		int gen = ReflectionHelpers.getField(picker, "generation");
 		ReflectionHelpers.setField(picker, "generation", gen + 1);

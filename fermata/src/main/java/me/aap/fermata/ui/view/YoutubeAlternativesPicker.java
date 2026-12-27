@@ -616,8 +616,9 @@ public final class YoutubeAlternativesPicker {
 		if (t.album != null) d = d.isEmpty() ? t.album : (d + " • " + t.album);
 		sourceTitle.setText(t.title);
 		sourceDetail.setText(d.isEmpty() ? " " : d);
-		sourceTime.setText((t.durationMs > 0) ?
-				me.aap.utils.text.TextUtils.timeToString((int) (t.durationMs / 1000)) : "");
+		// "3:36", as YouTube writes the videos' lengths, to compare them with.
+		sourceTime.setText((t.durationMs > 0) ? me.aap.utils.text.TextUtils.timeToString(
+				Math.round(t.durationMs / 1000f)).replaceFirst("^0(?=\\d:)", "") : "");
 	}
 
 	// ---- The box and its chips
@@ -1227,7 +1228,9 @@ public final class YoutubeAlternativesPicker {
 					o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(12));
 				}
 			});
-			row.addView(thumb, new LinearLayout.LayoutParams(dp(96), dp(54)));
+			// Where there is little room, more of it for the titles.
+			boolean narrow = (wide ? fullW * 5 / 9 : fullW) < dp(340);
+			row.addView(thumb, new LinearLayout.LayoutParams(dp(narrow ? 72 : 96), dp(narrow ? 41 : 54)));
 
 			LinearLayout texts = new LinearLayout(ctx);
 			texts.setOrientation(LinearLayout.VERTICAL);
