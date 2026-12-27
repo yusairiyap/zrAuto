@@ -410,7 +410,8 @@ public class SyncCardsTest extends Pictures {
 
 	private String shownWords(View root) {
 		StringBuilder b = new StringBuilder();
-		for (TextView t : all(root, TextView.class)) if (t.isShown()) b.append(t.getText()).append('|');
+		for (TextView t : all(root, TextView.class)) if (t.isShown() && (t.length() > 0)) b.append(t.getText().toString().replace('\n', ' ')).append('|');
+		System.out.println("PICKER " + root.getClass().getSimpleName() + " " + (me.aap.fermata.ui.activity.MainActivityDelegate.getUiDelegate() == a) + " " + me.aap.fermata.share.ShareManager.get().isUiVisible() + " " + b);
 		return b.toString();
 	}
 

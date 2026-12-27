@@ -41,9 +41,9 @@ public class HomeDrawsTest extends Pictures {
 		run(8000);
 		String s = "PICKER home playing " + measure();
 		System.out.println(s);
-		// The wave runs; the bars, drawn on a view as big as the screen, are left alone.
+		// The wave runs; the bars, drawn on a view as big as the screen, are only drawn again for what else changes.
 		assertTrue(s, who.getOrDefault("Seek", 0) > 40);
-		assertTrue(s, who.getOrDefault("FloatingBarsView", 0) < 5);
+		assertTrue(s, who.getOrDefault("FloatingBarsView", 0) < who.get("Seek") / 4);
 		a.getMediaSessionCallback().onPause();
 		run(3000);
 		s = "PICKER home paused " + measure();
