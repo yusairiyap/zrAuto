@@ -42,13 +42,23 @@ preference. If anything fails while reading, nothing is applied. Tests: `BackupT
   picker/"Liked Songs" chip counts the account's likes first (`SpotifyApi.getLikedTotal`) and asks "Latest N or
   All?" when there are more. They land in the local playlist named `SpotifyApi.LIKED_PLAYLIST_NAME` ("Liked from
   Spotify"): created as the first playlist (the user may reorder), can't be renamed (`DefaultPlaylist#rename`, menu
-  hides Rename), and a sync of a playlist with that name reads Liked Songs (`SpotifyPlaylistSync`). A sync that
-  adds songs shows them in the progress card (`ModalProgressPopup#showResult(msg, ok, songs)`).
-- **The original of each song** (`spotify/SpotifyOriginals`, pref `SPOTIFY_SYNC_ORIGINALS`, in a backup's Library part): Spotify's title,
-  artists, album and length by video id, written with the playlist by import and sync, and carried to the new video by "Find alternatives".
+  hides Rename), and a sync of a playlist with that name reads Liked Songs (`SpotifyPlaylistSync`).
+  (then of at least as many songs as the playlist was given, so older ones it lost can come back; only the latest N count as new).
+- **What a sync adds** (`SpotifyPlaylistSync#find`): the Spotify tracks the local playlist doesn't have, whether new (`Found.NEW`) or removed
+  from it (`REMOVED`, brought back with the video it had last, `SpotifyOriginals#videoOf`). Whether a track is there is told by the songs' originals
+  (`SpotifyOriginals.Presence`), not by which keys were synced once. `sure` is false where a song of unknown origin may be it: then only the
+  user adds it. Two tracks with one video are `addTwin`s, or the second would count as removed for ever.
+- **Picking**: a sync the user started shows `SyncPickCard` before anything is searched (`Callback#onFound`; closing it adds nothing). An automatic
+  one adds everything and ends with one toast for all playlists, whose "Pick songs" opens the same card to take some out again
+  (`AutoSync#tellAdded`, `SpotifyPlaylistSync#leaveOut`). Songs not ticked are left out from then on (`SPOTIFY_SYNC_SKIP_<ref>`), until ticked under
+  "Left out before". `SpotifyMissingTest`, `SyncCardsTest`.
+- **The Auto Sync card** (`AutoSyncCard`) and `SyncPickCard` share `ModalCard` (dimmed screen, panel, header, main button, `Tick`): use it for new ones.
+- **The original of each song** (`spotify/SpotifyOriginals`, pref `SPOTIFY_SYNC_SONGS`, in a backup's Library part; read from the older
+  `SPOTIFY_SYNC_ORIGINALS` until first written): Spotify's title, artists, album, length and cover by video id, written with the playlist by import and sync, and carried to the new video by "Find alternatives".
   Playlists from before it have none: `learn` tells them when the Spotify playlist is read again (any sync, or once per app start when "Find
   alternatives" opens on a song of it). `match` goes by title and artist, then the album kept in `VideoInfo` (only Spotify's writer sets it, so it
-  tells even a completely wrong video), and leaves out whatever is not clear. `SpotifyOriginalsTest`.
+  tells even a completely wrong video), and leaves out whatever is not clear. `SpotifyOriginalsTest`. The cover (`SpotifyArt`) is an address from the Web API, or for playlists read from
+  Spotify's public page the track's uri, whose cover Spotify's oEmbed tells when it is shown.
 - The Spotify import header uses chips (`ChipFlowLayout#chip`, Music-tab palette, the accent-filled one is the main
   action); `bindChips` rebuilds the row only when it would look different, since the header is rebound on every
   matched track and a rebuild under a finger drops the tap.

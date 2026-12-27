@@ -7,8 +7,14 @@ import static me.aap.utils.async.Completed.completedVoid;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Outline;
+import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
 import android.graphics.Rect;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
@@ -70,6 +76,7 @@ import me.aap.fermata.media.lib.MediaLib.Favorites;
 import me.aap.fermata.media.lib.MediaLib.Item;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
 import me.aap.fermata.media.lib.MediaLib.Playlist;
+import me.aap.fermata.spotify.SpotifyArt;
 import me.aap.fermata.spotify.SpotifyImportModel.Track;
 import me.aap.fermata.spotify.SpotifyImportModel.Video;
 import me.aap.fermata.spotify.SpotifyOriginals;
@@ -92,7 +99,8 @@ import me.aap.utils.ui.UiUtils;
  * A song that came from Spotify shows what it is called there ({@link SpotifyOriginals}) and is searched
  * for by that, since its video's title may be the very thing that is wrong; any other is searched for by
  * its video's title. The box holds what was searched for and takes the user's own words, with YouTube's
- * predictions as chips while typing; else the chips go back to the song's own titles.
+ * predictions as chips while typing; else the chips go back to the song's own titles. Every video can be
+ * added to a playlist as well, with the playlist picker over this card.
  * <p>
  * The video the item has now is always the first row (marked Current), the search results follow.
  * Two ways in, which differ in what a row does:
@@ -153,10 +161,15 @@ public final class YoutubeAlternativesPicker {
 	private int lookup = LOOKUP_NONE;
 	private View header;
 	private TextView hint;
-	private LinearLayout source;
+	private FrameLayout source;
+	private FadedArt sourceArt;
+	private LinearLayout sourceRow;
+	private View sourceBadge;
 	private TextView sourceTitle;
 	private TextView sourceDetail;
-	private TextView sourceTime;
+	/** The track whose cover is on the card, or on its way there. */
+	@Nullable
+	private Track artOf;
 	private LinearLayout field;
 	private EditText input;
 	private View clear;
@@ -437,24 +450,33 @@ public final class YoutubeAlternativesPicker {
 		return h;
 	}
 
-	/** What the song is on Spotify: title, artists and album, length. */
+	/** What the song is on Spotify: its title, length, artists and album, with the album's cover melting into the card. */
 	private View buildSource() {
-		source = new LinearLayout(ctx);
-		source.setOrientation(LinearLayout.HORIZONTAL);
-		source.setGravity(Gravity.CENTER_VERTICAL);
-		source.setPadding(dp(12), dp(10), dp(14), dp(10));
+		source = new FrameLayout(ctx);
 		source.setBackground(shape(ColorUtils.setAlphaComponent(accent, 0x1F), 20, 0, 0));
+		source.setClipToOutline(true);
+		sourceArt = new FadedArt(ctx);
+		sourceArt.setVisibility(View.GONE);
+		// As high as the words make the card, see FadedArt#onMeasure.
+		source.addView(sourceArt, new FrameLayout.LayoutParams(dp(ART_DP), MATCH_PARENT, Gravity.START));
+		sourceRow = new LinearLayout(ctx);
+		sourceRow.setOrientation(LinearLayout.HORIZONTAL);
+		sourceRow.setGravity(Gravity.CENTER_VERTICAL);
+		sourceRow.setMinimumHeight(dp(76));
+		source.addView(sourceRow, new FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
 		FrameLayout badge = new FrameLayout(ctx);
 		badge.setBackground(shape(accent, 18, 0, 0));
 		ImageView note = new ImageView(ctx);
 		note.setImageResource(R.drawable.music);
 		note.setImageTintList(ColorStateList.valueOf(onAccent));
 		badge.addView(note, new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER));
-		source.addView(badge, new LinearLayout.LayoutParams(dp(36), dp(36)));
+		LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(dp(36), dp(36));
+		blp.setMarginEnd(dp(12));
+		sourceRow.addView(badge, blp);
+		sourceBadge = badge;
 
 		LinearLayout texts = new LinearLayout(ctx);
 		texts.setOrientation(LinearLayout.VERTICAL);
-		texts.setPadding(dp(12), 0, dp(8), 0);
 		texts.addView(tag(R.string.youtube_alt_original));
 		sourceTitle = text("", 15, primary, true);
 		sourceTitle.setMaxLines(2);
@@ -464,11 +486,101 @@ public final class YoutubeAlternativesPicker {
 		sourceDetail.setSingleLine(true);
 		sourceDetail.setEllipsize(TextUtils.TruncateAt.END);
 		texts.addView(sourceDetail);
-		source.addView(texts, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
-
-		sourceTime = text("", 13, secondary, true);
-		source.addView(sourceTime, new LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT));
+		sourceRow.addView(texts, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
+		placeSource(false);
 		return source;
+	}
+
+	/** The words beside the cover, or beside the note where there is none. */
+	private void placeSource(boolean withArt) {
+		sourceBadge.setVisibility(withArt ? View.GONE : View.VISIBLE);
+		sourceArt.setVisibility(withArt ? View.VISIBLE : View.GONE);
+		sourceRow.setPaddingRelative(dp(withArt ? ART_DP - 18 : 12), dp(10), dp(14), dp(10));
+	}
+
+	/** Shows {@code t}'s album cover on the card, once it is here; its room is there from the start. */
+	private void showArt(@Nullable Track t) {
+		if (t == artOf) return;
+		artOf = t;
+		boolean has = SpotifyArt.has(t);
+		sourceArt.setImageDrawable(null);
+		placeSource(has);
+		if (!has) return;
+		SpotifyArt.load(ctx, t).main().onCompletion((bm, err) -> {
+			if (destroyed || (artOf != t)) return;
+			if (bm == null) placeSource(false);
+			else setArt(bm);
+		});
+	}
+
+	private void setArt(Bitmap bm) {
+		sourceArt.setImageBitmap(bm);
+		sourceArt.setAlpha(0f);
+		sourceArt.animate().alpha(1f).setDuration(420).start();
+		// The card takes the cover's own colour, so the one runs into the other.
+		int from = ColorUtils.setAlphaComponent(accent, 0x1F);
+		boolean light = ColorUtils.calculateLuminance(primary | 0xFF000000) < 0.5;
+		int to = ColorUtils.setAlphaComponent(averageColor(bm), light ? 0x48 : 0x78);
+		android.animation.ValueAnimator va = android.animation.ValueAnimator.ofFloat(0f, 1f);
+		va.setDuration(420);
+		va.addUpdateListener(x -> source.setBackground(shape(ColorUtils.blendARGB(from, to, (float) x.getAnimatedValue()), 20, 0, 0)));
+		va.start();
+	}
+
+	private static int averageColor(Bitmap bm) {
+		try {
+			Bitmap src = (bm.getConfig() == Bitmap.Config.HARDWARE) ? bm.copy(Bitmap.Config.ARGB_8888, false) : bm;
+			int r = 0;
+			int g = 0;
+			int b = 0;
+			int n = 12;
+			for (int i = 0; i < n * n; i++) {
+				int c = src.getPixel(((i % n) * 2 + 1) * src.getWidth() / (2 * n), ((i / n) * 2 + 1) * src.getHeight() / (2 * n));
+				r += (c >> 16) & 0xFF;
+				g += (c >> 8) & 0xFF;
+				b += c & 0xFF;
+			}
+			n *= n;
+			return 0xFF000000 | ((r / n) << 16) | ((g / n) << 8) | (b / n);
+		} catch (RuntimeException ex) {
+			return 0xFF808080;
+		}
+	}
+
+	private static final int ART_DP = 128;
+
+	/** A cover that fades out toward the words. */
+	private static final class FadedArt extends ImageView {
+		private final Paint mask = new Paint();
+
+		FadedArt(Context ctx) {
+			super(ctx);
+			setScaleType(ScaleType.CENTER_CROP);
+			mask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+		}
+
+		/** As high as it is told: it must not make the card higher than its words do. */
+		@Override
+		protected void onMeasure(int wSpec, int hSpec) {
+			setMeasuredDimension(MeasureSpec.getSize(wSpec), (MeasureSpec.getMode(hSpec) == MeasureSpec.EXACTLY) ? MeasureSpec.getSize(hSpec) : 0);
+		}
+
+		@Override
+		protected void onSizeChanged(int w, int h, int ow, int oh) {
+			super.onSizeChanged(w, h, ow, oh);
+			boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
+			mask.setShader(new LinearGradient(rtl ? w : 0, 0, rtl ? 0 : w, 0, new int[]{0xFF000000, 0xFF000000, 0x66000000, 0},
+					new float[]{0f, 0.42f, 0.74f, 1f}, Shader.TileMode.CLAMP));
+		}
+
+		@Override
+		protected void onDraw(Canvas c) {
+			if (getDrawable() == null) return;
+			int layer = c.saveLayer(0, 0, getWidth(), getHeight(), null);
+			super.onDraw(c);
+			c.drawRect(0, 0, getWidth(), getHeight(), mask);
+			c.restoreToCount(layer);
+		}
 	}
 
 	/** The box: what is searched for, a button that empties it and one that searches. */
@@ -570,8 +682,18 @@ public final class YoutubeAlternativesPicker {
 	private void findOriginal() {
 		String id = currentVideoId();
 		original = SpotifyOriginals.get(id);
-		if ((original != null) || id.isEmpty()) return;
+		if (id.isEmpty() || SpotifyArt.has(original)) return;
 		if (!(item.getParent() instanceof Playlist pl) || !SpotifyOriginals.canLookUp(pl)) return;
+
+		if (original != null) {
+			// Kept before the covers were: only that is missing.
+			SpotifyOriginals.lookUp(pl, id).main().onSuccess(t -> {
+				if (destroyed || !SpotifyArt.has(t)) return;
+				original = t;
+				showSource();
+			});
+			return;
+		}
 
 		lookup = LOOKUP_RUNNING;
 		SpotifyOriginals.lookUp(pl, id).main().onCompletion((t, err) -> {
@@ -595,22 +717,24 @@ public final class YoutubeAlternativesPicker {
 		source.setVisibility(show ? View.VISIBLE : View.GONE);
 		if (!show) return;
 
+		showArt(t);
 		if (t == null) {
 			sourceTitle.setText((lookup == LOOKUP_RUNNING) ? R.string.youtube_alt_original_looking :
 					(lookup == LOOKUP_FAILED) ? R.string.youtube_alt_original_failed : R.string.youtube_alt_original_none);
 			// Its room is kept: the videos below must not move when the answer comes.
 			sourceDetail.setText(" ");
-			sourceTime.setText("");
 			return;
 		}
 
-		String d = t.artists;
-		if (t.album != null) d = d.isEmpty() ? t.album : (d + " • " + t.album);
+		List<String> d = new ArrayList<>(3);
+		// "3:36", as YouTube writes the videos' lengths, to compare them with: first, as on their rows.
+		if (t.durationMs > 0) {
+			d.add(me.aap.utils.text.TextUtils.timeToString(Math.round(t.durationMs / 1000f)).replaceFirst("^0(?=\\d:)", ""));
+		}
+		if (!t.artists.isEmpty()) d.add(t.artists);
+		if (t.album != null) d.add(t.album);
 		sourceTitle.setText(t.title);
-		sourceDetail.setText(d.isEmpty() ? " " : d);
-		// "3:36", as YouTube writes the videos' lengths, to compare them with.
-		sourceTime.setText((t.durationMs > 0) ? me.aap.utils.text.TextUtils.timeToString(
-				Math.round(t.durationMs / 1000f)).replaceFirst("^0(?=\\d:)", "") : "");
+		sourceDetail.setText(d.isEmpty() ? " " : String.join(" • ", d));
 	}
 
 	// ---- The box and its chips
@@ -1134,6 +1258,26 @@ public final class YoutubeAlternativesPicker {
 				});
 	}
 
+	/**
+	 * The playlist picker over this one, for a video of the list: another version of the song goes into any playlist, and this
+	 * stays as it is. It is a song of its own there, not the Spotify track the item is.
+	 */
+	private void addToPlaylist(Video v) {
+		if (replacing) return;
+		if (isKeyboardUp()) hideKeyboard();
+		AddonManager.get().getOrInstallAddon(VideoTitleCache.YOUTUBE_ADDON_CLASS).main().onCompletion((addon, err) -> {
+			if ((addon instanceof VideoTitleCache vc) && !isCurrent(v)) {
+				vc.cacheVideoTitles(Collections.singletonMap(v.videoId, v.title));
+				vc.cacheVideoInfo(Collections.singletonMap(v.videoId, SpotifyPlaylistWriter.videoInfo(v, null)));
+			}
+			a.getLib().getItem(YT_PREFIX + v.videoId).main().onCompletion((i, e) -> {
+				if (destroyed) return;
+				if (i instanceof PlayableItem pi) a.showAddToPlaylistDialog(Collections.singletonList(pi));
+				else Log.e((e != null) ? e : err, "No item for the YouTube video ", v.videoId);
+			});
+		});
+	}
+
 	/** New items go to the top of both Favorites and playlists, so it's moved back into place. */
 	private static FutureSupplier<Void> replaceIn(BrowsableItem parent, PlayableItem old,
 																								PlayableItem np, int idx, boolean present) {
@@ -1196,6 +1340,7 @@ public final class YoutubeAlternativesPicker {
 		final TextView title;
 		final TextView detail;
 		final TextView tag;
+		final FrameLayout add;
 		final FrameLayout action;
 		final ImageView actionIcon;
 
@@ -1221,12 +1366,15 @@ public final class YoutubeAlternativesPicker {
 				}
 			});
 			// Where there is little room, more of it for the titles.
-			boolean narrow = (wide ? fullW * 5 / 9 : fullW) < dp(340);
-			row.addView(thumb, new LinearLayout.LayoutParams(dp(narrow ? 72 : 96), dp(narrow ? 41 : 54)));
+			int room = wide ? fullW * 5 / 9 : fullW;
+			boolean small = room < dp(340);
+			int tw = small ? 56 : (room < dp(410)) ? 80 : 96;
+			int bw = small ? 34 : 38;
+			row.addView(thumb, new LinearLayout.LayoutParams(dp(tw), dp(tw * 9 / 16f)));
 
 			LinearLayout texts = new LinearLayout(ctx);
 			texts.setOrientation(LinearLayout.VERTICAL);
-			texts.setPadding(dp(12), 0, dp(8), 0);
+			texts.setPadding(dp(small ? 8 : 10), 0, dp(small ? 4 : 6), 0);
 			tag = tag(R.string.youtube_alt_current);
 			title = text("", 14, primary, true);
 			title.setMaxLines(2);
@@ -1239,12 +1387,18 @@ public final class YoutubeAlternativesPicker {
 			texts.addView(detail);
 			row.addView(texts, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
 
+			add = (FrameLayout) iconButton(R.drawable.playlist_add, chipFill, primary, 20, R.string.playlist_add);
+			// The steering wheel goes from video to video.
+			CarNav.skip(add);
+			row.addView(add, new LinearLayout.LayoutParams(dp(bw), dp(40)));
 			action = new FrameLayout(ctx);
 			actionIcon = new ImageView(ctx);
-			action.addView(actionIcon, new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
+			action.addView(actionIcon, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
 			action.setClickable(true);
 			action.setFocusable(true);
-			row.addView(action, new LinearLayout.LayoutParams(dp(44), dp(44)));
+			LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(dp(bw), dp(40));
+			alp.setMarginStart(dp(4));
+			row.addView(action, alp);
 		}
 
 		void bind(Video v) {
@@ -1261,6 +1415,7 @@ public final class YoutubeAlternativesPicker {
 			loadImage(thumb, v.thumbnailUrl());
 
 			row.setOnClickListener(x -> onRowTap(v));
+			add.setOnClickListener(x -> addToPlaylist(v));
 			// The button: ▶ (the first tap replaces) when opened from the item's menu, ✓ (the first
 			// tap only plays) when opened for what plays. The steering wheel has neither; nothing to
 			// replace where the item is in no list.
@@ -1274,7 +1429,7 @@ public final class YoutubeAlternativesPicker {
 				return;
 			}
 			if (preview) {
-				action.setBackground(pressable(chipFill, 22));
+				action.setBackground(pressable(chipFill, 20));
 				actionIcon.setImageResource(R.drawable.play);
 				actionIcon.setImageTintList(ColorStateList.valueOf(primary));
 				action.setContentDescription(ctx.getString(R.string.youtube_alt_play));
@@ -1284,7 +1439,7 @@ public final class YoutubeAlternativesPicker {
 					return true;
 				});
 			} else {
-				action.setBackground(pressable(accent, 22));
+				action.setBackground(pressable(accent, 20));
 				actionIcon.setImageResource(me.aap.utils.R.drawable.check);
 				actionIcon.setImageTintList(ColorStateList.valueOf(onAccent));
 				action.setContentDescription(ctx.getString(R.string.youtube_alt_set));

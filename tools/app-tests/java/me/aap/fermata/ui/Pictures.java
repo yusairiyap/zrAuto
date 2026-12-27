@@ -183,7 +183,7 @@ abstract class Pictures extends ScreenTest {
 	}
 
 	/** The small copy of a cover that the lists show, as if it had been downloaded before. */
-	private void listCover(String uri, File cover) throws Exception {
+	void listCover(String uri, File cover) throws Exception {
 		BitmapCache c = FermataApplication.get().getBitmapCache();
 		int size = ReflectionHelpers.callStaticMethod(BitmapCache.class, "getIconSize", ReflectionHelpers.ClassParameter.from(Context.class, a.getContext()));
 		String icon = ReflectionHelpers.callInstanceMethod(c, "toIconUri", ReflectionHelpers.ClassParameter.from(String.class, uri),

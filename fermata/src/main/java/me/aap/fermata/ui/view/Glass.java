@@ -480,6 +480,43 @@ public final class Glass {
 		}
 	}
 
+	/**
+	 * Marks {@code v} as drawing nothing outside its bounds, for a small thing that moves all the time (a player's wave, its time):
+	 * the surfaces it isn't under are then left as they are, see {@link #contentChanged}. Not for anything with a shadow, or a
+	 * background that reaches under the bars.
+	 */
+	public static void drawsInside(View v) {
+		v.setTag(me.aap.fermata.R.id.glass_draws_inside, Boolean.TRUE);
+	}
+
+	/**
+	 * {@code target} in the tab asked to be drawn again: so are the surfaces that show it. All of them, unless it is marked by
+	 * {@link #drawsInside}. A surface drawn anew costs far more than what moved: the whole tab is drawn into its blur, and with
+	 * a bar at the far side of the screen from it, everything between the two is drawn again as well. Home, with a dozen glass
+	 * cards on it, drew twice the current of the Music tab while a song played, for the wave on its player card.
+	 */
+	public static void contentChanged(View target) {
+		if (surfaces.isEmpty()) return;
+		if (target.getTag(me.aap.fermata.R.id.glass_draws_inside) == null) {
+			invalidateSurfaces();
+			return;
+		}
+		target.getLocationInWindow(loc);
+		int l = loc[0];
+		int t = loc[1];
+		int r = l + target.getWidth();
+		int b = t + target.getHeight();
+		// How far a surface's blur reads past its edges (GlassLens#draw), and a little for how it is drawn.
+		int m = Math.round((look().blurDp * 1.5f + 16) * target.getResources().getDisplayMetrics().density);
+		for (View v : new ArrayList<>(surfaces.keySet())) {
+			if (!v.isAttachedToWindow() || (v.getVisibility() != View.VISIBLE)) continue;
+			v.getLocationInWindow(loc);
+			if ((r > loc[0] - m) && (l < loc[0] + v.getWidth() + m) && (b > loc[1] - m) && (t < loc[1] + v.getHeight() + m)) {
+				v.invalidate();
+			}
+		}
+	}
+
 	/** Before a frame: a surface that moved (a bar sliding, a menu rising) is drawn again at its new place. */
 	public static void syncSurfaces() {
 		if (surfaces.isEmpty()) return;

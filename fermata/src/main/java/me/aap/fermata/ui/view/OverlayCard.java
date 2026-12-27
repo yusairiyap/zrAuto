@@ -14,7 +14,7 @@ import me.aap.utils.ui.UiUtils;
  * side navigation bar's pill sits -- and vertically in the room the tab has, between the bars.
  */
 public final class OverlayCard {
-	private static final int MAX_WIDTH_DP = 420;
+	static final int MAX_WIDTH_DP = 420;
 
 	private OverlayCard() {
 	}
@@ -24,6 +24,11 @@ public final class OverlayCard {
 	 * @param rowsH   the height the card's rows need, in pixels; capped to most of the room it has
 	 */
 	public static FrameLayout.LayoutParams params(MainActivityDelegate a, ViewGroup host, int rowsH) {
+		return params(a, host, rowsH, MAX_WIDTH_DP);
+	}
+
+	/** As {@link #params(MainActivityDelegate, ViewGroup, int)}, for a card that is at most {@code maxWidthDp} wide. */
+	public static FrameLayout.LayoutParams params(MainActivityDelegate a, ViewGroup host, int rowsH, int maxWidthDp) {
 		int hostW = host.getWidth();
 		int hostH = host.getHeight();
 		int[] side = new int[2];
@@ -45,7 +50,7 @@ public final class OverlayCard {
 
 		// The same on both sides, so the card is centered on the screen and still clear of the pill.
 		int m = Math.max(side[0], side[1]);
-		int w = Math.min(UiUtils.toIntPx(host.getContext(), MAX_WIDTH_DP),
+		int w = Math.min(UiUtils.toIntPx(host.getContext(), maxWidthDp),
 				hostW - UiUtils.toIntPx(host.getContext(), 32) - 2 * m);
 		int h = Math.min(rowsH, Math.round((hostH - top - bottom) * 0.86f));
 		FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h, Gravity.CENTER);

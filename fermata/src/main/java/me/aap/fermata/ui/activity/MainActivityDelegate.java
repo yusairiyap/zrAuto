@@ -2995,9 +2995,11 @@ public class MainActivityDelegate extends ActivityDelegate
 		if (me.aap.fermata.ui.view.WebLoginCard.dismissOpen()) return;
 		if (me.aap.fermata.ui.transition.TransitionController.dismissOpen(this)) return;
 		if (PlaylistPicker.dismissOpen()) return;
+		if (me.aap.fermata.ui.view.SyncPickCard.dismissOpen()) return;
 		if (me.aap.fermata.ui.view.AutoSyncCard.dismissOpen()) return;
 		if (me.aap.fermata.ui.view.SleepGuide.dismissOpen()) return;
-		if (me.aap.fermata.ui.view.YoutubeAlternativesPicker.dismissOpen()) return;
+		// A menu or a dialog over it (a new playlist's name) goes first.
+		if ((getActiveMenu() == null) && me.aap.fermata.ui.view.YoutubeAlternativesPicker.dismissOpen()) return;
 		if (me.aap.fermata.ui.view.SidePanel.dismissOpen()) return;
 		if (me.aap.fermata.ui.view.YoutubeCommentsView.dismissOpen()) return;
 		if (me.aap.fermata.ui.view.LyricsCard.dismissOpen()) return;

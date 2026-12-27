@@ -259,12 +259,13 @@ public class BodyLayout extends SplitLayout
 
 	/**
 	 * Something in the tab asked to be drawn again: the glass surfaces showing it blurred are drawn
-	 * again too (in the same frame; nothing changed, nothing is redrawn).
+	 * again too (in the same frame; nothing changed, nothing is redrawn). Not for a small thing that isn't
+	 * under them, see {@link Glass#contentChanged}.
 	 */
 	@Override
 	public void onDescendantInvalidated(@NonNull View child, @NonNull View target) {
 		super.onDescendantInvalidated(child, target);
-		if (glassActive) Glass.invalidateSurfaces();
+		if (glassActive) Glass.contentChanged(target);
 	}
 
 	/** {@link #statusBarInside()}, asked again at most once a second (window insets cost). */

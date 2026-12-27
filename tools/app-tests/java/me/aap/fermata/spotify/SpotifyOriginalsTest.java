@@ -94,6 +94,28 @@ public class SpotifyOriginalsTest {
 		assertEquals("B", SpotifyOriginals.get("b").searchQuery());
 		SpotifyOriginals.set("a", track("Chosen", "By the user", null));
 		assertEquals("Chosen", SpotifyOriginals.get("a").title);
-		assertTrue(SpotifyPrefs.store().getStringArrayPref(me.aap.utils.pref.PreferenceStore.Pref.sa("SPOTIFY_SYNC_ORIGINALS")).length == 10);
+		assertTrue(SpotifyPrefs.store().getStringArrayPref(me.aap.utils.pref.PreferenceStore.Pref.sa("SPOTIFY_SYNC_SONGS")).length == 14);
+	}
+
+	/** Songs kept by a build from before the covers were kept with them, which then come with the next sync. */
+	@Test
+	public void coversForOldOnes() {
+		SpotifyPrefs.store().applyStringArrayPref(me.aap.utils.pref.PreferenceStore.Pref.sa("SPOTIFY_SYNC_ORIGINALS"),
+				new String[]{"a", "Greenhouse", "Fern", "Plants", "200000"});
+		SpotifyOriginals.forget();
+		assertEquals("Plants", SpotifyOriginals.get("a").album);
+		assertNull(SpotifyOriginals.get("a").imageUrl);
+		Track t = track("Greenhouse", "Fern", "Plants");
+		t.imageUrl = "https://i.scdn.co/image/x";
+		SpotifyOriginals.learn(List.of(t), Set.of("greenhouse|fern"), List.of(new Song("a", "Whatever", null, null)));
+		SpotifyOriginals.forget();
+		assertEquals("https://i.scdn.co/image/x", SpotifyOriginals.get("a").imageUrl);
+	}
+
+	@Test
+	public void coverAddresses() {
+		assertEquals("https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC", SpotifyArt.trackUrl("spotify:track:4uLU6hMCjMI75M1A2tKUQC"));
+		assertNull(SpotifyArt.trackUrl("spotify:local:Someone::Song:200"));
+		assertNull(SpotifyArt.trackUrl(null));
 	}
 }

@@ -269,6 +269,8 @@ final class MediaWidget extends HomeWidgetView {
 		timeAll.setGravity(Gravity.END);
 		timesRow.addView(timeNow, new LinearLayout.LayoutParams(0, -2, 1f));
 		timesRow.addView(timeAll, new LinearLayout.LayoutParams(0, -2, 1f));
+		me.aap.fermata.ui.view.Glass.drawsInside(timeNow);
+		me.aap.fermata.ui.view.Glass.drawsInside(timeAll);
 		seekBlock.addView(timesRow, new LinearLayout.LayoutParams(-1, -2));
 		content.addView(seekBlock);
 
@@ -1180,6 +1182,11 @@ final class MediaWidget extends HomeWidgetView {
 		}
 	}
 
+	/** Only when it reads differently: setting the same text draws it again. */
+	private static void setTime(TextView v, CharSequence s) {
+		if (!android.text.TextUtils.equals(v.getText(), s)) v.setText(s);
+	}
+
 	private void tick() {
 		if (seek == null) return;
 		removeCallbacks(ticker);
@@ -1191,8 +1198,8 @@ final class MediaWidget extends HomeWidgetView {
 			long pos = position();
 			if (duration > 0) pos = Math.min(pos, duration);
 			if (!seek.isTouching()) seek.setFraction((duration > 0) ? (float) pos / duration : 0f);
-			timeNow.setText(DateUtils.formatElapsedTime(pos / 1000));
-			timeAll.setText((duration > 0) ? DateUtils.formatElapsedTime(duration / 1000) : "");
+			setTime(timeNow, DateUtils.formatElapsedTime(pos / 1000));
+			setTime(timeAll, (duration > 0) ? DateUtils.formatElapsedTime(duration / 1000) : "");
 		}
 		if (isActive() && playing && large) postDelayed(ticker, TICK_MS);
 	}
@@ -1412,7 +1419,15 @@ final class MediaWidget extends HomeWidgetView {
 
 		Seek() {
 			super(MediaWidget.this.ctx);
+			me.aap.fermata.ui.view.Glass.drawsInside(this);
 		}
+
+		/** Some of it is on the screen: the page scrolls, and a card scrolled away still counts as shown. */
+		boolean isInView() {
+			return getLocalVisibleRect(visible);
+		}
+
+		private final android.graphics.Rect visible = new android.graphics.Rect();
 
 		boolean isTouching() {
 			return touching;
@@ -1451,7 +1466,8 @@ final class MediaWidget extends HomeWidgetView {
 			}
 			float hh = Math.min(h / 2f, px(9));
 			c.drawRoundRect(x - hw, cy - hh, x + hw, cy + hh, hw, hw, p);
-			if (moves) postInvalidateDelayed(ExpressiveSlider.frameMs());
+			// Scrolled out of view it stops; the next tick in view starts it again.
+			if (moves && isInView()) postInvalidateDelayed(ExpressiveSlider.frameMs());
 		}
 
 		private final android.graphics.Path path = new android.graphics.Path();

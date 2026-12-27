@@ -7,8 +7,10 @@ import androidx.annotation.Nullable;
 
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -18,8 +20,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.BiPredicate;
 
-import me.aap.fermata.addon.AddonManager;
-import me.aap.fermata.addon.FermataAddon;
 import me.aap.fermata.addon.VideoTitleCache;
 import me.aap.fermata.addon.VideoTitleCache.VideoInfo;
 import me.aap.fermata.media.lib.MediaLib.Item;
@@ -44,9 +44,14 @@ import me.aap.utils.pref.PreferenceStore.Pref;
  * or by {@link #lookUp}), see {@link #match}: only where it is clear which track a video stands for, never a guess.
  */
 public final class SpotifyOriginals {
-	/** Flat {videoId, title, artists, album, durationMs} groups. The name's start puts it in a backup's Library part. */
-	private static final Pref<Supplier<String[]>> STORE = Pref.sa("SPOTIFY_SYNC_ORIGINALS");
-	private static final int FIELDS = 5;
+	/** Flat {videoId, title, artists, album, durationMs, cover, uri} groups. The name's start puts it in a backup's Library part. */
+	private static final Pref<Supplier<String[]>> STORE = Pref.sa("SPOTIFY_SYNC_SONGS");
+	private static final int FIELDS = 7;
+	/** The same without cover and uri, as a test build of 1.0.0 kept them. */
+	private static final Pref<Supplier<String[]>> OLD_STORE = Pref.sa("SPOTIFY_SYNC_ORIGINALS");
+	private static final int OLD_FIELDS = 5;
+	/** Flat {videoId, key} pairs: tracks whose video is another track's too: one search found it for both. */
+	private static final Pref<Supplier<String[]>> TWINS = Pref.sa("SPOTIFY_SYNC_TWINS");
 	/** Never changed, only replaced. */
 	@Nullable
 	private static volatile Map<String, Track> originals;
@@ -64,12 +69,21 @@ public final class SpotifyOriginals {
 
 	/** {@code videoId} was chosen by the user as the video of {@code t}. */
 	public static void set(String videoId, Track t) {
+		Track known = get(videoId);
+		// Still another one's too, in another playlist maybe.
+		if ((known != null) && !SpotifyPlaylistSync.key(known).equals(SpotifyPlaylistSync.key(t))) {
+			addTwin(videoId, SpotifyPlaylistSync.key(known));
+		}
 		save(Collections.singletonMap(videoId, t), true);
 	}
 
 	/** videoId to its track; what is known already stays. */
 	static void add(Map<String, Track> found) {
 		save(found, false);
+		found.forEach((id, t) -> {
+			String key = SpotifyPlaylistSync.key(t);
+			if (!key.equals(SpotifyPlaylistSync.key(get(id)))) addTwin(id, key);
+		});
 	}
 
 	private static Map<String, Track> all() {
@@ -78,8 +92,13 @@ public final class SpotifyOriginals {
 		synchronized (SpotifyOriginals.class) {
 			if ((m = originals) != null) return m;
 			String[] a = SpotifyPrefs.store().getStringArrayPref(STORE);
+			int fields = FIELDS;
+			if (a.length == 0) {
+				a = SpotifyPrefs.store().getStringArrayPref(OLD_STORE);
+				fields = OLD_FIELDS;
+			}
 			m = new LinkedHashMap<>(a.length / 2);
-			for (int i = 0; i <= a.length - FIELDS; i += FIELDS) {
+			for (int i = 0; i <= a.length - fields; i += fields) {
 				long dur;
 				try {
 					dur = Long.parseLong(a[i + 4]);
@@ -88,6 +107,10 @@ public final class SpotifyOriginals {
 				}
 				Track t = new Track(a[i + 1], a[i + 2], dur);
 				t.album = a[i + 3].isEmpty() ? null : a[i + 3];
+				if (fields == FIELDS) {
+					t.imageUrl = a[i + 5].isEmpty() ? null : a[i + 5];
+					t.uri = a[i + 6].isEmpty() ? null : a[i + 6];
+				}
 				m.put(a[i], t);
 			}
 			return originals = m;
@@ -99,6 +122,8 @@ public final class SpotifyOriginals {
 		for (Map.Entry<String, Track> e : found.entrySet()) {
 			if (!replace && all().containsKey(e.getKey())) continue;
 			if (m == null) m = new LinkedHashMap<>(all());
+			// The last one is the video a track has now, see videoOf().
+			m.remove(e.getKey());
 			m.put(e.getKey(), e.getValue());
 		}
 		if (m == null) return;
@@ -112,6 +137,8 @@ public final class SpotifyOriginals {
 			a[i++] = t.artists;
 			a[i++] = (t.album == null) ? "" : t.album;
 			a[i++] = String.valueOf(t.durationMs);
+			a[i++] = (t.imageUrl == null) ? "" : t.imageUrl;
+			a[i++] = (t.uri == null) ? "" : t.uri;
 		}
 		originals = m;
 		SpotifyPrefs.store().applyStringArrayPref(STORE, a);
@@ -123,23 +150,96 @@ public final class SpotifyOriginals {
 		asked.clear();
 	}
 
+	/** The video a track had last (the one the user chose for it, if they did); null if it never had one. */
+	@Nullable
+	static String videoOf(String key) {
+		String id = null;
+		for (Map.Entry<String, Track> e : all().entrySet()) {
+			if (key.equals(SpotifyPlaylistSync.key(e.getValue()))) id = e.getKey();
+		}
+		return id;
+	}
+
+	/** {@code videoId} is the video of the track {@code key} as well. */
+	static synchronized void addTwin(String videoId, String key) {
+		String[] a = SpotifyPrefs.store().getStringArrayPref(TWINS);
+		for (int i = 0; i < a.length - 1; i += 2) if (a[i].equals(videoId) && a[i + 1].equals(key)) return;
+		String[] b = Arrays.copyOf(a, a.length + 2);
+		b[a.length] = videoId;
+		b[a.length + 1] = key;
+		SpotifyPrefs.store().applyStringArrayPref(TWINS, b);
+	}
+
+	/** The keys of the tracks {@link #addTwin} was called with for {@code videoId}. */
+	static List<String> twinsOf(String videoId) {
+		String[] a = SpotifyPrefs.store().getStringArrayPref(TWINS);
+		List<String> keys = new ArrayList<>(1);
+		for (int i = 0; i < a.length - 1; i += 2) if (a[i].equals(videoId)) keys.add(a[i + 1]);
+		return keys;
+	}
+
+	/** Which tracks a local playlist has now, as far as its songs tell. */
+	static final class Presence {
+		private final Set<String> here = new HashSet<>();
+		/** Tracks that had a video once, in this playlist or another. */
+		private final Set<String> stored = new HashSet<>();
+		/** Songs whose track isn't known. */
+		private final List<S> open = new ArrayList<>();
+
+		/** Call after {@link #learn}. */
+		Presence(List<Song> songs) {
+			Set<String> ids = new HashSet<>();
+			for (Song s : songs) {
+				ids.add(s.videoId());
+				Track t = get(s.videoId());
+				if (t == null) open.add(new S(s));
+				else here.add(SpotifyPlaylistSync.key(t));
+			}
+			for (Track t : all().values()) stored.add(SpotifyPlaylistSync.key(t));
+			String[] a = SpotifyPrefs.store().getStringArrayPref(TWINS);
+			for (int i = 0; i < a.length - 1; i += 2) if (ids.contains(a[i])) here.add(a[i + 1]);
+		}
+
+		/** Whether the track with this {@link SpotifyPlaylistSync#key} is in the playlist for certain. */
+		boolean isKnown(String key) {
+			return here.contains(key);
+		}
+
+		/** Whether one of the playlist's unknown songs may well be {@code track}. */
+		boolean mayHave(Track track) {
+			if (open.isEmpty()) return false;
+			T t = new T(track, false);
+			for (S s : open) if (contains(s.title, t.core) || t.sameAlbum(s)) return true;
+			return false;
+		}
+
+		/** For one that isn't: whether that is certain, with no unknown song left that could be it under quite another name. */
+		boolean isSurelyGone(String key) {
+			return open.isEmpty() || stored.contains(key);
+		}
+	}
+
 	// ---- Songs from before the originals were kept ----
 
 	/** A video of a local playlist, with what may tell its track. */
 	record Song(String videoId, String title, @Nullable String channel, @Nullable String album) {
 	}
 
+	/** The YouTube video an entry of a playlist is; null for anything else. */
+	@Nullable
+	static String videoIdOf(Item i) {
+		String id = (i instanceof PlayableItem pi) ? pi.getOrigId() : null;
+		return ((id == null) || !id.startsWith(VideoTitleCache.YOUTUBE_ID_PREFIX)) ? null :
+				id.substring(VideoTitleCache.YOUTUBE_ID_PREFIX.length());
+	}
+
 	/** Main thread: the YouTube videos among a playlist's {@code children}. */
 	static List<Song> songsOf(Collection<? extends Item> children) {
-		VideoTitleCache cache = null;
-		for (FermataAddon a : AddonManager.get().getAddons()) {
-			if (a instanceof VideoTitleCache c) cache = c;
-		}
+		VideoTitleCache cache = VideoTitleCache.get();
 		List<Song> songs = new ArrayList<>(children.size());
 		for (Item i : children) {
-			String id = (i instanceof PlayableItem pi) ? pi.getOrigId() : null;
-			if ((id == null) || !id.startsWith(VideoTitleCache.YOUTUBE_ID_PREFIX)) continue;
-			id = id.substring(VideoTitleCache.YOUTUBE_ID_PREFIX.length());
+			String id = videoIdOf(i);
+			if (id == null) continue;
 			// The album is only ever Spotify's: YouTube doesn't tell one.
 			VideoInfo vi = (cache == null) ? null : cache.getCachedVideoInfo(id);
 			songs.add(new Song(id, i.getName(), (vi == null) ? null : vi.artist, (vi == null) ? null : vi.album));
@@ -188,10 +288,25 @@ public final class SpotifyOriginals {
 	static void learn(List<Track> tracks, Set<String> keys, List<Song> songs) {
 		List<Song> open = new ArrayList<>();
 		Set<String> seen = new HashSet<>();
+		Map<String, String> noCover = new HashMap<>();
 		for (Song s : songs) {
 			Track t = get(s.videoId());
-			if (t == null) open.add(s);
-			else seen.add(SpotifyPlaylistSync.key(t));
+			if (t == null) {
+				open.add(s);
+				continue;
+			}
+			String k = SpotifyPlaylistSync.key(t);
+			seen.add(k);
+			if ((t.imageUrl == null) && (t.uri == null)) noCover.put(k, s.videoId());
+		}
+		// Known from before the covers were kept.
+		if (!noCover.isEmpty()) {
+			Map<String, Track> covers = new LinkedHashMap<>();
+			for (Track t : tracks) {
+				String id = noCover.get(SpotifyPlaylistSync.key(t));
+				if ((id != null) && ((t.imageUrl != null) || (t.uri != null))) covers.put(id, t);
+			}
+			save(covers, true);
 		}
 		if (open.isEmpty()) return;
 

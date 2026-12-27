@@ -51,7 +51,8 @@ public final class TopPopup {
 		lp.matchConstraintMaxWidth = UiUtils.toIntPx(ctx, 600) + 2 * pad;
 		lp.topMargin = topInset(root) + pad;
 		h.setLayoutParams(lp);
-		h.setElevation(UiUtils.toIntPx(ctx, 26));
+		// Over the cards that cover the app (30dp): what a tap on one of them did is told here.
+		h.setElevation(UiUtils.toIntPx(ctx, 36));
 		return h;
 	}
 

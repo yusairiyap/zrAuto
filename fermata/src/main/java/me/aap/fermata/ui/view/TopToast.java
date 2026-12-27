@@ -51,21 +51,28 @@ public final class TopToast {
 	public static void show(@DrawableRes int icon, @NonNull CharSequence title,
 													@Nullable CharSequence text, @StringRes int actionText,
 													@Nullable Runnable action) {
+		show(icon, title, text, actionText, action, (action == null) ? SHOW_MS : SHOW_WITH_ACTION_MS);
+	}
+
+	/** As above, gone after {@code ms}: longer for one that comes unasked, with a button worth reaching for. */
+	public static void show(@DrawableRes int icon, @NonNull CharSequence title,
+													@Nullable CharSequence text, @StringRes int actionText,
+													@Nullable Runnable action, long ms) {
 		// Any thread: everything below is UI work.
 		if (Looper.myLooper() != Looper.getMainLooper()) {
-			new Handler(Looper.getMainLooper()).post(() -> show(icon, title, text, actionText, action));
+			new Handler(Looper.getMainLooper()).post(() -> show(icon, title, text, actionText, action, ms));
 			return;
 		}
 
 		MainActivityDelegate a = MainActivityDelegate.getUiDelegate();
-		if ((a == null) || !showOn(a, icon, title, text, actionText, action)) {
+		if ((a == null) || !showOn(a, icon, title, text, actionText, action, ms)) {
 			UiUtils.showToast(App.get(), (text == null) ? title.toString() : title + "\n" + text);
 		}
 	}
 
 	private static boolean showOn(MainActivityDelegate a, @DrawableRes int icon, CharSequence title,
 																@Nullable CharSequence text, @StringRes int actionText,
-																@Nullable Runnable action) {
+																@Nullable Runnable action, long ms) {
 		Context ctx = a.getContext();
 		View b;
 		try {
@@ -108,7 +115,7 @@ public final class TopToast {
 		close.setOnClickListener(v -> TopPopup.dismiss(b));
 
 		if (!TopPopup.show(a, b, null)) return false;
-		b.postDelayed(() -> TopPopup.dismiss(b), (action == null) ? SHOW_MS : SHOW_WITH_ACTION_MS);
+		b.postDelayed(() -> TopPopup.dismiss(b), ms);
 		return true;
 	}
 }
