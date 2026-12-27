@@ -114,7 +114,7 @@ public class SyncCardsTest extends Pictures {
 		assertTrue(SyncPickCard.show(a, "Pick songs to add", "Rainy evening",
 				List.of(new SyncPickCard.Section(me.aap.fermata.R.drawable.playlist_import, "New on Spotify", fresh),
 						new SyncPickCard.Section(me.aap.fermata.R.drawable.history, "Removed here", gone)),
-				(on, of) -> on + "/" + of, l -> {
+				(on, of) -> on.equals(of) ? ("Add all " + of) : ("Add " + on), l -> {
 					for (SyncPickCard.Section s : l) for (SyncPickCard.Song g : s.songs()) if (g.on) picked.add(g.track.title);
 				}, () -> picked.add("closed")));
 		pick = ReflectionHelpers.getStaticField(SyncPickCard.class, "open");
@@ -137,18 +137,18 @@ public class SyncCardsTest extends Pictures {
 	public void picksSongs() throws Exception {
 		pick(MainActivity.class);
 		shot("sync-pick-phone");
-		assertEquals("7/7", button());
+		assertEquals("Add all 7", button());
 		row(2).performClick();
 		run(100);
-		assertEquals("6/7", button());
+		assertEquals("Add 6", button());
 		assertFalse("the section's tick goes with it", row(0).isSelected());
 		// The section's own tick: all of it, then none.
 		row(0).performClick();
 		run(100);
-		assertEquals("7/7", button());
+		assertEquals("Add all 7", button());
 		row(0).performClick();
 		run(100);
-		assertEquals("2/7", button());
+		assertEquals("Add 2", button());
 		shot("sync-pick-phone-some");
 		((View) field(pick, "done")).performClick();
 		run(500);

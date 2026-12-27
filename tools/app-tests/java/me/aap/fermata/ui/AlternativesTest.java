@@ -246,27 +246,31 @@ public class AlternativesTest extends Pictures {
 		androidx.recyclerview.widget.RecyclerView list = field("list");
 		View row = list.findViewHolderForAdapterPosition(1).itemView;
 		View add = find(row, a.getContext().getString(me.aap.fermata.R.string.playlist_add));
-		add.performClick();
-		run(1000);
+		press(add);
 		if (System.getenv("SHOTS") != null) draw("alternatives-add");
 		assertTrue("the playlist picker is up", PlaylistPicker.dismissOpen());
 		run(500);
 		assertTrue("and gone, with this one still there", field("list").isShown());
-		add.performClick();
-		run(1000);
+		press(add);
 		a.onBackPressed();
 		run(500);
 		assertFalse(PlaylistPicker.dismissOpen());
 		assertTrue(field("list").isShown());
 		assertEquals("nothing changed", before, ids());
-		add.performClick();
-		run(1000);
+		press(add);
 		TextView name = (TextView) find(a.findViewById(me.aap.fermata.R.id.main_activity), "Acoustic");
 		((View) name.getParent().getParent()).performClick();
 		run(1000);
 		assertEquals("youtube:goodvideo01", ((PlayableItem) get(other.getUnsortedChildren()).get(0)).getOrigId());
 		assertEquals("Not the Spotify track there", null, SpotifyOriginals.get("goodvideo01"));
 		assertTrue(field("list").isShown());
+	}
+
+	/** What it opens reads the library on another thread, in real time. */
+	private void press(View add) {
+		add.performClick();
+		for (int i = 0; (i < 50) && (ReflectionHelpers.getStaticField(PlaylistPicker.class, "open") == null); i++) run(100);
+		run(400);
 	}
 
 	/** The view with this text or description. */

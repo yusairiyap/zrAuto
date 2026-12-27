@@ -7,6 +7,14 @@ permissions:
 jobs:
   tests:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: cards
+            filter: --tests "*SyncCardsTest" --tests "*AlternativesTest" --tests "*SpotifyMissingTest" --tests "*SpotifyOriginalsTest"
+          - part: rest
+            filter: --tests "*BackupTest" --tests "*BackupCardTest" --tests "*MenusTest" --tests "*BackAndCardsTest" --tests "*StartTest" --tests "*YoutubeMusicTest" --tests "*YoutubeChannelTest" --tests "*FitTest"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -17,10 +25,13 @@ jobs:
           chmod +x gradlew tools/gw tools/setup.sh
           export SHOTS=$PWD/build/pictures; mkdir -p "$SHOTS"
           r=0
-          tools/gw app-tests --tests "*SpotifyOriginalsTest" --tests "*SpotifyMissingTest" --tests "*SyncCardsTest" --tests "*FitTest" --tests "*AlternativesTest" --tests "*BackupTest" --tests "*BackupCardTest" --tests "*MenusTest" --tests "*BackAndCardsTest" --tests "*StartTest" --tests "*YoutubeMusicTest" --tests "*YoutubeChannelTest" || r=$?
-          git fetch origin
-          git checkout --orphan scratch/alternatives-pictures; git rm -rqf --cached . 
-          git -c user.name=ci -c user.email=ci@localhost add -f build/gw.log build/pictures
-          git -c user.name=ci -c user.email=ci@localhost commit -qm "Pictures of a test run"
-          git push -f origin scratch/alternatives-pictures
+          tools/gw app-tests ${{ matrix.filter }} || r=$?
+          if [ $r != 0 ]; then grep -E "error:|FAILED|AssertionError|Exception|expected" build/gw.log | head -40 | while read -r l; do echo "::error::$l"; done; fi
+          if [ "${{ matrix.part }}" = cards ]; then
+            git fetch origin
+            git checkout --orphan scratch/alternatives-pictures; git rm -rqf --cached .
+            git -c user.name=ci -c user.email=ci@localhost add -f build/gw.log build/pictures
+            git -c user.name=ci -c user.email=ci@localhost commit -qm "Pictures of a test run"
+            git push -f origin scratch/alternatives-pictures
+          fi
           exit $r

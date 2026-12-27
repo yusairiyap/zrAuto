@@ -38,7 +38,7 @@ import me.aap.fermata.ui.activity.MainActivityDelegate;
 /**
  * The Auto Sync card, told by pictures: Spotify and the phones nearby either side of the playlists, with dots running from
  * those that are on (tap one to switch it), how often as three tiles, and the playlists as covers to pick, each with when it was
- * last brought up to date. The switch in the title turns all of it on or off. On a low, wide screen the covers are beside the rest.
+ * last brought up to date. The switch in the title turns all of it on or off. On a screen on its side the covers are beside the rest.
  */
 public final class AutoSyncCard extends ModalCard {
 	private static final int[] PERIODS = {AutoSync.PERIOD_AUTO, AutoSync.PERIOD_HOUR, AutoSync.PERIOD_DAY};
@@ -116,8 +116,8 @@ public final class AutoSyncCard extends ModalCard {
 		}
 
 		int[] roomWide = room(WIDE_DP);
-		// A car's screen, a phone on its side: as the other cards do.
-		boolean wide = (roomWide[1] < c.dp(480)) && (roomWide[0] >= c.dp(540));
+		// A car's screen, a phone on its side, a tablet on its side.
+		boolean wide = (host.getWidth() > host.getHeight()) && (roomWide[0] >= c.dp(540));
 		int width = (wide ? roomWide : room(OverlayCard.MAX_WIDTH_DP))[0] - c.dp(32);
 
 		LinearLayout head = header(R.drawable.refresh, ctx.getString(R.string.auto_sync_title), null);

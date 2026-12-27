@@ -45,13 +45,15 @@ Moved verbatim out of CLAUDE.md so it is only read when a task touches this area
   button previews; from the `YOUTUBE_ALTERNATIVES` action (FAB / All in One / key) a tap plays and the check
   button sets. Car mode never replaces (tap = play; long next taps, long previous goes back to now playing).
 - **What it searches by**: the song's Spotify title when it has one (`SpotifyOriginals`, see `share-transition-backup.md`), shown on a card
-  over the box with artists, album and length, and ordered by `YoutubeSearch#searchTrack`; else the video's own title. The box takes any
+  over the box with length, artists and album and the album's cover fading into it (`FadedArt`), and ordered by `YoutubeSearch#searchTrack`; else the video's own title. The box takes any
   words (`search`): YouTube's predictions are the chips while typing, else "Spotify title" / "Video title", the one in use lit. On the car
   screen the box is `createEditText`'s, so the car's own keyboard comes up. If the original is found late (`findOriginal`), the search is
   only started again when no video is shown yet and nothing was typed: rows never move under a finger that is about to replace a video.
 - **Its shape**: one column, or with less than 480dp of height and at least 540dp of width (car, phone on its side) the controls on the left and the
   videos on the right (`wide`). The keyboard doesn't resize the window: `onLayoutChanged` moves the card to the top and shortens it.
   `AlternativesTest` checks each screen size, and draws them with `SHOTS` set.
+- **Add to playlist on each row** opens `PlaylistPicker` over the card (added later, same elevation), so Back closes that first; a dialog on top
+  (a new playlist's name) goes before both. The video is added without the Spotify original: it is another version. `TopPopup` is above both (36dp).
 - **Floating button settings** are `FabSettingsFragment` (rows for FAB2 to FAB6; dragging swaps each slot's
   shown/action prefs; the pill, draggable and size options sit above, via `ReorderListFragment#addSwitchRow` /
   `addSliderRow`). Sliders there use the control panel's own `appSeekBarStyle` (`newSeekBar`); switches built in
@@ -98,7 +100,9 @@ Moved verbatim out of CLAUDE.md so it is only read when a task touches this area
   next frame whenever the traversal didn't relayout, so the first version redrew (and blurred) 60 times a second on an
   idle screen (~400 mA). Surfaces are registered (`Glass.register`, done by `GlassLens.behindBars`) and drawn again only
   from `BodyLayout#onDescendantInvalidated` (something in the tab changed), `BodyLayout#draw`, and `Glass.syncSurfaces`
-  (the surface moved). Home's glass cards: `HomeWidgetView#glassSync` only when the card moved,
+  (the surface moved). One small thing that moves all the time (a player's wave and time) is marked with `Glass.drawsInside` and
+  only has the surfaces it is under drawn again (`Glass.contentChanged`): the wave on Home's player card had the side bar blur the whole page
+  ten times a second, also when scrolled out of view, ~1100 mA on a tablet where the Music tab drew ~600. Home's glass cards: `HomeWidgetView#glassSync` only when the card moved,
   `HomeBackgroundView#setOnRedraw` when the background changed.
 - **Quality** (`GLASS_QUALITY`): the lens renders at 1, 1/2 or 1/4 size (`Glass.renderScale`, 1/4 with the power saver)
   as its own compositing layer and is stretched back up.

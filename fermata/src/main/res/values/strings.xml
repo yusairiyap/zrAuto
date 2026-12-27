@@ -1896,7 +1896,7 @@
     <string name="auto_sync">Auto Sync</string>
     <string name="auto_sync_title">Auto Sync</string>
     <string name="auto_sync_source_spotify">Spotify</string>
-    <string name="auto_sync_source_devices">Phones nearby</string>
+    <string name="auto_sync_source_devices">Phones</string>
     <string name="auto_sync_never">Not synced yet</string>
     <string name="auto_sync_just_now">Just now</string>
     <string name="auto_sync_save">Save</string>

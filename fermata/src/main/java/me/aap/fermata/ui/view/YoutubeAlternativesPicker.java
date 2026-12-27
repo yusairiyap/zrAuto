@@ -1367,12 +1367,14 @@ public final class YoutubeAlternativesPicker {
 			});
 			// Where there is little room, more of it for the titles.
 			int room = wide ? fullW * 5 / 9 : fullW;
-			int tw = (room < dp(340)) ? 64 : (room < dp(410)) ? 80 : 96;
+			boolean small = room < dp(340);
+			int tw = small ? 56 : (room < dp(410)) ? 80 : 96;
+			int bw = small ? 34 : 38;
 			row.addView(thumb, new LinearLayout.LayoutParams(dp(tw), dp(tw * 9 / 16f)));
 
 			LinearLayout texts = new LinearLayout(ctx);
 			texts.setOrientation(LinearLayout.VERTICAL);
-			texts.setPadding(dp(10), 0, dp(6), 0);
+			texts.setPadding(dp(small ? 8 : 10), 0, dp(small ? 4 : 6), 0);
 			tag = tag(R.string.youtube_alt_current);
 			title = text("", 14, primary, true);
 			title.setMaxLines(2);
@@ -1388,13 +1390,13 @@ public final class YoutubeAlternativesPicker {
 			add = (FrameLayout) iconButton(R.drawable.playlist_add, chipFill, primary, 20, R.string.playlist_add);
 			// The steering wheel goes from video to video.
 			CarNav.skip(add);
-			row.addView(add, new LinearLayout.LayoutParams(dp(38), dp(40)));
+			row.addView(add, new LinearLayout.LayoutParams(dp(bw), dp(40)));
 			action = new FrameLayout(ctx);
 			actionIcon = new ImageView(ctx);
 			action.addView(actionIcon, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
 			action.setClickable(true);
 			action.setFocusable(true);
-			LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(dp(38), dp(40));
+			LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(dp(bw), dp(40));
 			alp.setMarginStart(dp(4));
 			row.addView(action, alp);
 		}
