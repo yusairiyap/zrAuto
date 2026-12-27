@@ -530,6 +530,35 @@ public final class MusicPlayer {
 	}
 
 	/**
+	 * Whether {@code item}, a YouTube song downloaded as sound only, goes on as a video, streamed: one is being watched now (or
+	 * this one was asked for as a video), so the next one is watched too instead of falling back to the Music tab. Its file has
+	 * no picture. With no connection, or the app out of sight (nobody watches), it plays from its file as music.
+	 */
+	public static boolean goesOnAsVideo(@Nullable PlayableItem item, @Nullable MediaEngine current) {
+		String id = YtDownloads.videoIdOf(item);
+		if ((id == null) || (youtube == null) || !YtOffline.useLocal(id) || YtDownloads.get().isVideoDownloaded(id)) return false;
+		if (!me.aap.fermata.util.NetworkState.isOnline()) return false;
+		MainActivityDelegate a = playbackActivity();
+		if ((a == null) || a.getSupportFragmentManager().isStateSaved()) return false;
+		StartRequest r = startRequest;
+		if ((r != null) && r.track.equals(item)) return r.watch;
+		// Tapped in the Music tab: music, whatever was watched before.
+		ActivityFragment f = a.getActiveFragment();
+		if ((f != null) && (f.getFragmentId() == R.id.music_addon)) return false;
+		if (current == null) return false;
+		return (current.getId() == MediaPrefs.MEDIA_ENG_YT) ? isWatchingVideo(current) : isShowingDownloadedVideo(current);
+	}
+
+	/** Has {@code item} streamed if it {@link #goesOnAsVideo}; true when it is. */
+	public static boolean streamIfWatching(PlayableItem item, @Nullable MediaEngine current) {
+		if (!goesOnAsVideo(item, current)) return false;
+		String id = YtDownloads.videoIdOf(item);
+		DiagnosticLog.log(LogCat.MUSIC, "goes on as video (streamed: the download is sound only)", "id=" + id);
+		YtOffline.forceStream(id);
+		return true;
+	}
+
+	/**
 	 * The UI playback happens on: the car's while Android Auto runs the app (see
 	 * {@link MainActivityDelegate#getPlaybackDelegate()}), whichever activity was created last. The
 	 * phone's YouTube page silences anything it plays while the car's is the player, so a track

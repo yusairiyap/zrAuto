@@ -361,6 +361,13 @@ it). After the first refusal in a process the tap comes first (`fullScreenNeedsT
 The Fullscreen action (`Action.FULLSCREEN_TOGGLE`) goes to the video of a song playing as music (`MusicPlayer#watchCurrent`, shared with
 Play as music / video) and asks YouTube from any tab; Play as video of a song downloaded as sound only streams it (`MusicPlayer#prepareWatch`).
 
+**Watched stays watched** (`MusicPlayer#goesOnAsVideo` / `streamIfWatching`): while a YouTube video is on screen (streamed, or a downloaded one with
+its picture), a next/previous song downloaded as sound only is streamed too (`YtOffline#forceStream`), on the same page, so the fullscreen stays. It used to
+give way to the file and open the Music tab. Asked in `MusicTrackItem#getMediaEngine` (Music queue) and `MediaSessionCallback#handOverYoutube`
+(Favorites, playlists). Still from the file as music: offline, the app out of sight, music mode, or tapped in the Music tab. Only one id is streamed
+on purpose at a time, so the video being left may report `playing` once it is no longer the one: `YoutubeMediaEngine#playing` ignores that (`leaving`).
+Log: `MUSIC goes on as video (streamed: the download is sound only)`. `WatchOnTest`. Not confirmed on a device.
+
 ## PLAY log: a song ending and what follows (`util/PlayLog`, category `PLAY`)
 
 One trail for "a song ended, what played next", one `seq` per transition and `after=` ms since the end on every line:

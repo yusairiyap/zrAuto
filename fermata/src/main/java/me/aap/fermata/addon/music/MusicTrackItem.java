@@ -355,7 +355,7 @@ public class MusicTrackItem extends ExtPlayable {
 	@Nullable
 	@Override
 	public MediaEngine getMediaEngine(@Nullable MediaEngine current, MediaEngine.Listener listener) {
-		if (isDownloaded()) {
+		if (isDownloaded() && !MusicPlayer.streamIfWatching(this, current)) {
 			// The usual engines play the file; the YouTube page's player, whose close() leaves it
 			// playing, has to be silenced by hand (and its fullscreen view taken down).
 			if ((current != null) && (current.getId() == MediaPrefs.MEDIA_ENG_YT)) current.yieldToLocal();

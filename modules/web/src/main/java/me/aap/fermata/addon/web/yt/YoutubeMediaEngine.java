@@ -433,7 +433,11 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 		// A downloaded video never streams: the file plays instead, from where the page just started. Unless it is
 		// streamed on purpose (YtOffline#forceStream: a sound-only download watched, the current video picked in
 		// the alternatives); a quality change used to send it back to the file here, and the file was refused.
-		if ((actualId != null) && YtOffline.useLocal(actualId) && (cb.getEngine() == this)) {
+		// Nor the video being left for another one: the streaming was for as long as it was watched, and it may still
+		// report 'playing' while it fades out.
+		String going = addon.getPendingVideoId();
+		boolean leaving = (going != null) && !going.equals(actualId) && Objects.equals(actualId, currentVideoId);
+		if ((actualId != null) && !leaving && YtOffline.useLocal(actualId) && (cb.getEngine() == this)) {
 			switchPageToDownload(actualId);
 			return;
 		}
@@ -689,7 +693,10 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 	private void preloadNext() {
 		if ((cb.getEngine() != this) || !cb.isPlaying() || switching || (waitingSince != 0)) return;
 		String id = nextQueueVideoId();
-		if ((id == null) || id.equals(currentVideoId) || YtOffline.useLocal(id)) return;
+		if ((id == null) || id.equals(currentVideoId)) return;
+		// A song on the phone plays from its file, unless it goes on as a video (see MusicPlayer#goesOnAsVideo).
+		if (YtOffline.useLocal(id) && !MusicPlayer.goesOnAsVideo(new YoutubeVideoItem(id,
+				web.getAddon().getRootItem((DefaultMediaLib) cb.getMediaLib())), this)) return;
 		web.preloadVideo(id, r -> DiagnosticLog.log(LogCat.YT, "next song loaded ahead", "id=" + id, "result=" + r));
 	}
 

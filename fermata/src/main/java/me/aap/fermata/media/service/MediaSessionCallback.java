@@ -1254,6 +1254,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		if (a == this) return false;
 		MediaEngine eng = getEngine();
 		boolean onYoutube = (eng != null) && (eng.getId() == MediaPrefs.MEDIA_ENG_YT);
+		me.aap.fermata.addon.music.MusicPlayer.streamIfWatching(i, eng);
 		if (onYoutube && !YtOffline.isDownloadedYoutube(i)) return false;
 		DiagnosticLog.log(LogCat.TRANSPORT, "next is a YouTube video: handed to the UI", "item=" + i, "downloaded=" + YtOffline.isDownloadedYoutube(i), "fromYoutube=" + onYoutube);
 		if (!a.playExternal(i, pos)) return false;
