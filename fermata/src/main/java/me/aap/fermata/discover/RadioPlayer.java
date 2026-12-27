@@ -240,7 +240,7 @@ public final class RadioPlayer extends SongStore {
 	void forgetTaste() {
 		taste = null;
 		SharedPreferences.Editor e = prefs().edit();
-		for (String k : prefs().getAll().keySet()) if (k.startsWith(KEY_KIND)) e.remove(k);
+		for (String k : prefs().getAll().keySet()) if (k.startsWith(KEY_KIND) || k.startsWith(KEY_ART)) e.remove(k);
 		e.apply();
 	}
 
@@ -323,7 +323,7 @@ public final class RadioPlayer extends SongStore {
 		liked.then(t -> App.get().getExecutor().submitTask(() -> {
 			if (mood != null) return moodStation(mood, t);
 			YoutubeMusic.Station s = YoutubeMusic.radio(song.videoId);
-			setKinds(song.videoId, s.tags);
+			if (!isPrivate()) setKinds(song.videoId, s.tags);
 			return new Loaded(song, s);
 		})).main().onCompletion((l, err) -> {
 			if (gen != generation) return;
@@ -338,7 +338,7 @@ public final class RadioPlayer extends SongStore {
 			List<Video> videos = fromSeed(l.seed, l.station.videos);
 			DiagnosticLog.log(LogCat.MUSIC, "radio: loaded", "songs=" + videos.size(), "watching=" + watching, "more=" + (l.station.more != null));
 			if (mood != null) setArt(mood, videos);
-			else if (DiscoverPrefs.is(DiscoverPrefs.KEEP_STATIONS)) remember(station);
+			else if (DiscoverPrefs.is(DiscoverPrefs.KEEP_STATIONS) && !isPrivate()) remember(station);
 			if (watching && watch(cb, videos, l.station.more, station)) {
 				changed();
 				return;
@@ -558,6 +558,11 @@ public final class RadioPlayer extends SongStore {
 		// Something else was played meanwhile.
 		if ((q == null) || !prefs().getBoolean(KEY_ACTIVE, false)) return;
 		q.add(VideoItem.list(lib, fresh(videos, idsOf(q)), name, true));
+	}
+
+	/** Nothing of what is played is kept then. */
+	private static boolean isPrivate() {
+		return me.aap.fermata.ui.activity.MainActivityPrefs.get().isPrivateModeEnabled();
 	}
 
 	private void remember(Song s) {

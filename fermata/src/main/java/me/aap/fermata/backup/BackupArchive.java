@@ -461,6 +461,11 @@ public final class BackupArchive {
 		File to = new File(ext, path);
 		// A path that leads out of the folder is none of ours.
 		if (!known || !to.getCanonicalPath().startsWith(ext.getCanonicalPath() + File.separator)) return;
+		// Files are added: one that is here may have been worked on since (a dictionary).
+		if (to.isFile()) {
+			copier.skip(in);
+			return;
+		}
 		File f = new File(tmp, "file");
 		copier.copy(in, f);
 		move(f, to);

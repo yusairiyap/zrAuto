@@ -132,6 +132,7 @@ final class CarBrowser {
 	private final Runnable historyListener = () -> changed(HOME, RECENT);
 	private final Runnable stationsListener = () -> changed(HOME, BROWSE);
 	private final Runnable libraryListener = () -> changed(HOME, LIBRARY);
+	private int playGen;
 	private final Runnable playedListener = () -> changed(HOME, RECENT, LIBRARY, NEW, TRENDING, DOWNLOADS);
 	private final YtDownloads.Listener downloadsListener = this::downloadsChanged;
 	private int downloads = -1;
@@ -718,6 +719,7 @@ final class CarBrowser {
 
 	/** Plays what was tapped (its {@code id} is one of this class's). */
 	void play(String id) {
+		int gen = ++playGen;
 		DiagnosticLog.log(LogCat.HOST, "media screen play", "id=" + id);
 		if (CONTINUE.equals(id)) {
 			continueQueue();
@@ -728,7 +730,7 @@ final class CarBrowser {
 		} else if (id.startsWith(SHUFFLE)) {
 			String list = decode(id, SHUFFLE);
 			itemsOf(list).main().onSuccess(l -> {
-				if (l.isEmpty()) return;
+				if (l.isEmpty() || (gen != playGen)) return;
 				MusicQueue q = queueOf();
 				if (q != null) q.getPrefs().setShufflePref(true);
 				playList(l, random.nextInt(l.size()), 0);
@@ -785,7 +787,10 @@ final class CarBrowser {
 				return;
 			}
 		}
+		int gen = playGen;
 		itemsOf(list).main().onCompletion((l, err) -> {
+			// Something else was tapped while this list was looked up.
+			if (gen != playGen) return;
 			int idx = -1;
 			for (int i = 0; (l != null) && (i < l.size()); i++) {
 				PlayableItem p = l.get(i);

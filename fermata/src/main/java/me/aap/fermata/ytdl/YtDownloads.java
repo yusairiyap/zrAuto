@@ -488,6 +488,12 @@ public final class YtDownloads {
 	 */
 	public boolean importFile(String videoId, @Nullable String title, @Nullable String artist,
 														long durationMs, int height, int gotHeight, File file) {
+		// It becomes a file's name, and may come from another device.
+		if ((videoId == null) || !videoId.matches("[A-Za-z0-9_-]{1,64}")) {
+			//noinspection ResultOfMethodCallIgnored
+			file.delete();
+			return false;
+		}
 		synchronized (lock) {
 			ensureLoadedLocked();
 			Entry old = entries.get(videoId);

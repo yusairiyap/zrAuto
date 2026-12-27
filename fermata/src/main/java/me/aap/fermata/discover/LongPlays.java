@@ -159,6 +159,9 @@ public final class LongPlays {
 	}
 
 	void clear() {
+		// What is paused now is part of it.
+		item = null;
+		id = null;
 		prefs().edit().clear().apply();
 		changed();
 	}
