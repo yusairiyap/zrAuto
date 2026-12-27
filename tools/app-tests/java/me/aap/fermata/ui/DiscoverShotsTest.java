@@ -86,6 +86,45 @@ public class DiscoverShotsTest extends Pictures {
 		if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) rows(g.getChildAt(i));
 	}
 
+	/** New releases looked for by itself, which can take minutes, stays as it is; asked for with its button, the old ones step back. */
+	@Test
+	@Config(qualifiers = "w411dp-h891dp-xhdpi")
+	public void onlyAskedForIsDimmed() throws Exception {
+		start(MainActivity.class, "new 4 2");
+		fill();
+		a.showFragment(R.id.home_fragment);
+		run(3000);
+		android.view.View w = named(a.getActiveFragment().getView(), "NewReleasesWidget");
+		Class<?> songs = w.getClass().getSuperclass();
+		android.view.View list = ReflectionHelpers.getField(w, "list");
+		looking(true);
+		org.junit.Assert.assertEquals("greyed out by itself", 1f, list.getAlpha(), 0.01f);
+		ReflectionHelpers.setField(w, "asked", true);
+		ReflectionHelpers.callInstanceMethod(songs, w, "render");
+		run(600);
+		org.junit.Assert.assertEquals(0.45f, list.getAlpha(), 0.01f);
+		looking(false);
+		org.junit.Assert.assertEquals("left dimmed", 1f, list.getAlpha(), 0.01f);
+		looking(true);
+		org.junit.Assert.assertEquals("the next look by itself", 1f, list.getAlpha(), 0.01f);
+		looking(false);
+	}
+
+	private static void looking(boolean on) {
+		ReflectionHelpers.setField(NewReleases.get(), "loading", on);
+		ReflectionHelpers.callInstanceMethod(NewReleases.get(), "changed");
+		run(600);
+	}
+
+	private static android.view.View named(android.view.View v, String name) {
+		if (v.getClass().getSimpleName().equals(name)) return v;
+		if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) {
+			android.view.View f = named(g.getChildAt(i), name);
+			if (f != null) return f;
+		}
+		return null;
+	}
+
 	/** Every small size: one cell high in three widths, and one cell. */
 	@Test
 	@Config(qualifiers = "w411dp-h891dp-night-xhdpi")

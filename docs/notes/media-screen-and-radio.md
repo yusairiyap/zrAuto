@@ -82,6 +82,8 @@ Built December 2026. The parts that only a car can show are listed at the end: n
   art under the radio sign. Drawn once per set of pictures, then a file. The veil is light on purpose (the user asked to see more of the art).
 - **States**: `RadioPlayer#getLoading` / `getPlaying`; `TileGlow` draws the ring that turns while a station loads and the lit edge while it plays. It only
   animates while loading. New releases: `refresh` tells how many songs are new, for the message.
+  Its covers are dimmed (`SongsWidget#isAsked`) only while the user's own tap on refresh is being answered: the look every 12 h gives way to songs
+  being started and can take minutes, and the row just looked greyed out.
 - **Switched off**: the Radio widget has a switch for each (`moods`, `genres`); in the car the rows `MOODS` and `GENRES` (`CarRow`), off, leave Home and Browse.
 - **`KEEP_STATIONS`** (`radio_keep`): whether a song a radio was started from stays among the stations.
 - **Widgets** `new`, `radio`, `recent`, `most` go down to 1x1; one cell high they are a strip (`SongsWidget`). `most` is `PlayHistory#most` with the counts; an old

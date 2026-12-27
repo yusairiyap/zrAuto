@@ -28,6 +28,7 @@ final class NewReleasesWidget extends SongsWidget {
 	private boolean loadingTrending;
 	private ImageView refresh;
 	private ObjectAnimator turning;
+	private boolean asked;
 
 	NewReleasesWidget(HomeHost host, HomeWidgetType type) {
 		super(host, type);
@@ -85,6 +86,11 @@ final class NewReleasesWidget extends SongsWidget {
 	}
 
 	@Override
+	protected boolean isAsked() {
+		return asked;
+	}
+
+	@Override
 	protected void listen(Runnable r, boolean on) {
 		if (on) NewReleases.get().addListener(r);
 		else NewReleases.get().removeListener(r);
@@ -98,6 +104,7 @@ final class NewReleasesWidget extends SongsWidget {
 	/** The refresh button turns for as long as it is being looked for, and then comes to rest. */
 	@Override
 	protected void onWaiting(boolean on) {
+		if (!on) asked = false;
 		if (refresh == null) return;
 		if (turning != null) turning.cancel();
 		turning = null;
@@ -131,6 +138,11 @@ final class NewReleasesWidget extends SongsWidget {
 		if (force && !NetworkState.isOnline()) {
 			TopToast.show(R.drawable.network_off, R.string.no_network_now);
 			return;
+		}
+		if (force) {
+			asked = true;
+			// Already being looked for by itself: seen as asked for from now on.
+			if (isLoading()) render();
 		}
 		if (!isTrending()) {
 			FutureSupplier<Integer> f = NewReleases.get().refresh(act().getLib(), force);

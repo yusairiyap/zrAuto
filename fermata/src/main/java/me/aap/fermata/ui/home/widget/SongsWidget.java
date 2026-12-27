@@ -85,6 +85,7 @@ abstract class SongsWidget extends HomeWidgetView {
 	@Nullable
 	private String pending;
 	private boolean waiting;
+	private boolean dimmed;
 	private final Runnable forgetPending = () -> setPending(null);
 	private Set<String> playing = Set.of();
 	private final Runnable changed = this::render;
@@ -321,13 +322,19 @@ abstract class SongsWidget extends HomeWidgetView {
 		show(skeleton, none && wait);
 		show(message, none && !wait);
 		if (none && !wait) message.setText(emptyText());
-		// Looked for again with the old ones still there: they step back until the others come.
 		boolean came = waiting && !wait;
 		if (wait != waiting) {
 			waiting = wait;
-			if (!none) list.animate().alpha(wait ? 0.45f : 1f).setDuration(wait ? 200 : 320).start();
-			else list.setAlpha(1f);
 			onWaiting(wait);
+		}
+		// Asked for again with the old ones still there: they step back until the others come. Not when the card looks by
+		// itself: that can take minutes, and the covers just looked greyed out.
+		boolean dim = wait && !none && isAsked();
+		if (dim != dimmed) {
+			dimmed = dim;
+			list.animate().cancel();
+			if (none || !isAttachedToWindow()) list.setAlpha(dim ? 0.45f : 1f);
+			else list.animate().alpha(dim ? 0.45f : 1f).setDuration(dim ? 200 : 320).start();
 		}
 		Set<String> now = LibraryWidget.playingIds(act());
 		boolean same = l.size() == adapter.tiles.size();
@@ -346,6 +353,11 @@ abstract class SongsWidget extends HomeWidgetView {
 			restate();
 		}
 		checkBlank();
+	}
+
+	/** Whether the user asked for what is being looked for (the refresh button), rather than the card by itself. */
+	protected boolean isAsked() {
+		return false;
 	}
 
 	/** It starts or stops being looked for again. */
