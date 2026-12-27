@@ -704,6 +704,10 @@ The stutter turned out to be the sound output starting up; see open issue 6 (the
   drawn. It happened by itself: gone back from a playlist, the card opened the one of the playing song again (`openLast`). `drill` ends `backing`
   now, going back stops `openLast` for that card, and `LibraryWidget#fillEmpty` (from `checkBlank`) draws rows that were read and are not on the
   card, with `W/HOME card without its rows, drawn again`.
+- **The Pages card empty** (the user's picture, build a6957c8; not reproduced as it happened): `TileWidget` makes its icons again each time it comes on
+  screen, and they waited for a layout from above, which is lost when a view on the way has an unanswered request of its own. `TileFlow#placeNow` places
+  them at once now. `checkBlank` only looked at lists; `TileWidget#fillEmpty` looks at icons (`card found without its tiles, laid out again`, or
+  `card has nothing to show` when there are none to make).
 
 **The now-playing card's cover beside the words** (`MediaWidget`, wide card): it is all but gone (about 10%) where the words start and ends 28dp later
 (`COVER_PAST_DP`, `FadeImageView#setFade(side, words)`); it used to run far under them, and a cover with a track list made the name unreadable. The view is

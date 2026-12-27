@@ -463,10 +463,19 @@ public abstract class HomeWidgetView extends FrameLayout {
 		v.animate().cancel();
 		v.setAlpha(1f);
 		v.setAdapter(v.getAdapter());
+		layOutAnew(v);
+	}
+
+	/** Has the card laid out from {@code v} up, whatever was asked for before and not answered. */
+	protected final void layOutAnew(View v) {
+		v.forceLayout();
 		// Every view on the way marked, or the request stops at the first that still has one nobody answered.
 		for (android.view.ViewParent p = v.getParent(); (p instanceof View pv) && (pv != this); p = pv.getParent()) pv.forceLayout();
 		forceLayout();
-		if (getParent() != null) getParent().requestLayout();
+		for (android.view.ViewParent p = getParent(); p instanceof View pv; p = pv.getParent()) {
+			if (pv.getParent() instanceof View) pv.forceLayout();
+			else pv.requestLayout();
+		}
 		invalidate();
 	}
 

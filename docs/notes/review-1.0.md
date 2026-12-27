@@ -60,6 +60,8 @@ Six read-only reviews of the whole branch. Read from the code, not reproduced on
 
 ## Open
 
+- [ ] A song after an advert starts late (log of a6957c8: 9 to 25 s, five times): the ad check seeks the ad to its end (`attachAdObserver`), the page
+  pauses there and the song comes that much later; once it never came. With "Try to skip advertising" off the ad plays instead. For the user to decide.
 - [ ] Videos made for children do not play with only Android Auto's own screen open. YouTube's page without a window (a WebView kept by the service)
   might do it; not tried.
 - [ ] Music going on by itself when the connection is back (it waits, paused, for Play now).

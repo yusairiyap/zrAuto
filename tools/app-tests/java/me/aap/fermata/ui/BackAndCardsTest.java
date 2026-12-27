@@ -222,4 +222,27 @@ public class BackAndCardsTest extends ScreenTest {
 		assertEquals(6, l.getAdapter().getItemCount());
 		assertEquals(1f, l.getAlpha(), 0f);
 	}
+
+	/** A layout request is lost on the way up (a view above has an unanswered one): the Pages card has its icons all the same. */
+	@Test
+	public void thePagesCardKeepsItsIcons() {
+		home(3, "{\"id\":\"g\",\"type\":\"pages\",\"o\":{}}");
+		HomeWidgetView w = find(a.getActiveFragment().getView(), HomeWidgetView.class);
+		ViewGroup flow = ReflectionHelpers.getField(w, "flow");
+		assertTrue(flow.getChildAt(0).getWidth() > 0);
+		View cell = (View) w.getParent().getParent();
+		cell.forceLayout();
+		call(w, w.getClass().getSuperclass(), "rebuild");
+		assertTrue(flow.getChildCount() > 3);
+		assertTrue(flow.getChildAt(0).getWidth() > 0);
+
+		// And should they be without a size again, that is seen and put right.
+		flow.removeAllViews();
+		call(w, w.getClass(), "fill");
+		assertEquals(0, flow.getChildAt(0).getWidth());
+		cell.forceLayout();
+		ReflectionHelpers.callInstanceMethod(HomeWidgetView.class, w, "checkBlank");
+		run(1500);
+		assertTrue(flow.getChildAt(0).getWidth() > 0);
+	}
 }
