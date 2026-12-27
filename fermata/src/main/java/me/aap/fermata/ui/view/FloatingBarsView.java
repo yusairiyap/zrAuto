@@ -308,6 +308,7 @@ public class FloatingBarsView extends View implements ViewTreeObserver.OnPreDraw
 			Glass.paintBar(canvas, r, radius, pillColor, alpha, l.rimFor(Glass.RIM_NAV),
 					androidx.core.graphics.ColorUtils.calculateLuminance(pillColor | 0xFF000000) > 0.5,
 					getResources().getDisplayMetrics().density, glassPaint, blurred);
+			if (AutoLook.on(this)) AutoLook.paintOver(canvas, r, radius, pillColor, alpha, getResources().getDisplayMetrics().density, glassPaint);
 			return;
 		}
 		pillPaint.setColor(pillColor);

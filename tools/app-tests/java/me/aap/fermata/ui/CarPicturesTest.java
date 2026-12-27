@@ -32,10 +32,7 @@ public class CarPicturesTest extends Pictures {
 		shadowOf(RuntimeEnvironment.getApplication().getPackageManager()).addOrUpdateActivity(i);
 	}
 
-	@Test
-	// Wide and low, as in many a dashboard (1920 x 720): nobody takes it for the tablet.
-	@Config(qualifiers = "w1280dp-h480dp-land-night-xhdpi")
-	public void car() throws Exception {
+	private void car(String name) throws Exception {
 		addActivity();
 		looks(me.aap.fermata.ui.view.Glass.FROSTED, 1);
 		// Three rows, sideways: the cards of two and three rows stand beside each other.
@@ -46,6 +43,22 @@ public class CarPicturesTest extends Pictures {
 		a.showFragment(R.id.favorites_fragment);
 		run(600);
 		a.showFragment(R.id.home_fragment);
-		picture("car-home");
+		picture(name);
+	}
+
+	/** The bars and the window's edge on a light screen, where a white line is not to be seen. */
+	@Test
+	@Config(qualifiers = "w1280dp-h480dp-land-notnight-xhdpi")
+	public void light() throws Exception {
+		MainActivityPrefs.get().applyIntPref(MainActivityPrefs.THEME_MAIN, MainActivityPrefs.THEME_LIGHT);
+		MainActivityPrefs.get().applyIntPref(MainActivityPrefs.THEME_AA, MainActivityPrefs.THEME_LIGHT);
+		car("car-light");
+	}
+
+	@Test
+	// Wide and low, as in many a dashboard (1920 x 720): nobody takes it for the tablet.
+	@Config(qualifiers = "w1280dp-h480dp-land-night-xhdpi")
+	public void car() throws Exception {
+		car("car-home");
 	}
 }

@@ -198,7 +198,7 @@ Moved verbatim out of CLAUDE.md so it is only read when a task touches this area
 
 ## Material 3 Expressive look (Android Auto rim light, rounded window, lit bars)
 
-- **Switch**: Settings > Layout > Car screen > "Material 3 Expressive" (`AA_GOOGLE_STYLE`, on by default, car screen only; `AutoLook.on(..)` is false
+- **Switch**: Settings > Layout > Car screen > "Match Android Auto's bars" (called "Material 3 Expressive" until the whole app had that look; `AA_GOOGLE_STYLE`, on by default, car screen only; `AutoLook.on(..)` is false
   on the phone whatever the pref says). `ui/view/AutoLook` holds everything: `sync(delegate)` (from `MainActivityDelegate#init` and the pref
   listener) adds/removes the `Frame` view (the rim light round the window, elevation 20dp, takes no touches) and turns the rounded clip of
   `main_activity` (`CLIP_RADIUS_DP`, an outline provider with `clipToOutline`) on or off.
@@ -209,7 +209,9 @@ Moved verbatim out of CLAUDE.md so it is only read when a task touches this area
 - **The window's corner**: Android Auto rounds our window itself where it meets its bar, about 23dp in a photo of the user's car. The window is opaque
   black behind our own cut, so **our cut must be the smaller one** (`CLIP_RADIUS_DP`, 20): at 26 a thin black line showed round the corner between the
   two. The rim light runs at `WINDOW_RADIUS_DP` (24). The same black is why the window is not inset from the screen's edges (tried, taken back).
-- The colours (`AutoLook#rim`) are guesses from a photo of the new Android Auto screen.
+- **Colours, measured from a photo of the user's car (light theme)**: Android Auto's bar is about 7% darker than the page, with a thin grey line all round. So `GREY`
+  goes into the bars (over glass too: `paintOver`, after `Glass.paintBar`), and `rim` is even and grey on a light screen. The window's `Frame` was always drawn lit, white on
+  white; it now asks the theme. On a dark screen the edge stays lit, with a higher least (0.30). The dark one is still a guess.
 - **Reaching under Android Auto's floating bar** is not possible for our window (its display ends at the bar, see `media-screen-and-radio.md`).
   `HOST window shape` (`MainCarActivity#logWindowShape`) says what Android Auto really gives us.
 

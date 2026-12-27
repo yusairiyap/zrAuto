@@ -149,6 +149,7 @@ public final class ToolBarPill {
 				Glass.paintBar(canvas, rect, radius, color, a, l.rimFor(Glass.RIM_TOOLBAR),
 						androidx.core.graphics.ColorUtils.calculateLuminance(color | 0xFF000000) > 0.5,
 						view.getResources().getDisplayMetrics().density, glassPaint, blurred);
+				if (AutoLook.on(view)) AutoLook.paintOver(canvas, rect, radius, color, a, view.getResources().getDisplayMetrics().density, glassPaint);
 				return;
 			}
 			paint.setColor(color);
