@@ -535,6 +535,11 @@ public abstract class ActivityDelegate implements EventBroadcaster<ActivityListe
 	 * alone don't always report it: the window's own insets, or a text field still being typed
 	 * into -- whose focus is then dropped, so that the next Back goes on to what's behind it.
 	 */
+	public boolean isKeyboardShown() {
+		androidx.core.view.WindowInsetsCompat wi = androidx.core.view.ViewCompat.getRootWindowInsets(getWindow().getDecorView());
+		return (wi != null) && wi.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime());
+	}
+
 	public boolean hideKeyboardIfShown() {
 		View decor = getWindow().getDecorView();
 		android.view.inputmethod.InputMethodManager imm = decor.getContext()

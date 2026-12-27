@@ -292,7 +292,7 @@ public final class WelcomeWizard {
 	}
 
 	/** Whether the wizard is on screen; one left over from a screen that has gone is forgotten. */
-	private static boolean isOpen() {
+	public static boolean isOpen() {
 		WelcomeWizard w = open;
 		if (w == null) return false;
 		if ((w.overlay != null) && (w.overlay.getParent() != null) && !w.closing) return true;

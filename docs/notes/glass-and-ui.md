@@ -280,3 +280,13 @@ One mark for all of it: "zr" over a play sign of frosted glass, blue to teal (#0
 shape and writes `launcher_fg` and `launcher_bg` (adaptive icon, also Android Auto's `media_service`), `launcher_mono` (themed icons), `zr_mark` (status bar, one
 colour), `fermata_bg` (the gradient elsewhere) and `docs/logo.svg`; `tools/pictures/banner.sh banner` then draws the README's banner and Android TV's
 (`drawable-nodpi/banner.png`) from the logo. Change the script, not the files.
+
+## Solid bars over web pages, the back gesture
+
+- **With "Blur over web pages" off, bars, menus and cards are solid over the YouTube tab and the browser** (they were see-through with the page sharp
+  behind them): `Glass.setOverWebPage`, told before each frame by `BodyLayout#syncGlass`, glides `solid()`; draw what is over the tab with
+  `Glass.paintBar` (not `paintOver`), a plain fill through `Glass.solidAlpha`. Fullscreen video keeps the frosted look.
+- With it on, the blur boxes were drawn above their bars when the page was scrolled inside its window: they follow `visualViewport.offsetTop` now.
+- **`PredictiveBack`**: the card, menu or page that Back would close follows the finger (Android 14+), through the activity's `OnBackPressedCallback`.
+  Cards are found by what they all are: a clickable, full size `FrameLayout` without an id on `main_activity`. Not for tabs, web pages, video or the
+  welcome pages. It moves scale and translation only, with its own animator: the pages' fades use the view's `animate()`, and one would cancel the other.

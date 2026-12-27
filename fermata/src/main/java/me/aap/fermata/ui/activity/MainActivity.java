@@ -34,6 +34,7 @@ import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 
+import androidx.activity.BackEventCompat;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -57,6 +58,7 @@ import me.aap.fermata.addon.AddonInfo;
 import me.aap.fermata.addon.AddonManager;
 import me.aap.fermata.media.engine.MediaEngine;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
+import me.aap.fermata.ui.view.PredictiveBack;
 import me.aap.fermata.media.pref.MediaPrefs;
 import me.aap.fermata.media.service.FermataMediaServiceConnection;
 import me.aap.fermata.ui.view.VideoView;
@@ -137,9 +139,26 @@ public class MainActivity extends SplitCompatActivityBase
 		nightMode = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
 		AddonManager.get().addBroadcastListener(this);
 		getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+			private final PredictiveBack preview = new PredictiveBack();
+
+			@Override
+			public void handleOnBackStarted(@NonNull BackEventCompat e) {
+				getActivityDelegate().onSuccess(preview::started);
+			}
+
+			@Override
+			public void handleOnBackProgressed(@NonNull BackEventCompat e) {
+				preview.progressed(e.getProgress(), PredictiveBack.isFromLeft(e));
+			}
+
+			@Override
+			public void handleOnBackCancelled() {
+				preview.cancelled();
+			}
+
 			@Override
 			public void handleOnBackPressed() {
-				getActivityDelegate().onSuccess(MainActivityDelegate::onBackPressed);
+				getActivityDelegate().onSuccess(a -> preview.done(a, a::onBackPressed));
 			}
 		});
 		// Every screen's fragment needs the activity delegate, which is only ready once the media

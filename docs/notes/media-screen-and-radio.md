@@ -130,3 +130,8 @@ https://developer.android.com/training/cars/media/enable-playback
   library item of the video, and the YouTube addon had never heard of a radio's song. The title came with the page, but the card took it for the same song and kept the id.
   Now: `MusicTrackItem#getFavoritableItem` tells the addon what the queue knows (`VideoTitleCache.fill`), `YoutubeVideoItem#isMediaDataValid` drops metadata read before the title or
   channel was known, and `MediaWidget#loadWords` looks again when the same song is reported again or the queue has found a channel. An id is never shown. `NowPlayingWordsTest`.
+
+## Two switches for what is played
+
+"Remember what I play" (`HISTORY`) is Recently played only; "Count my plays" (`COUNT_PLAYS`) is Most played and what genres, moods and New releases
+learn from. With the first off a song's time is kept as a negative number: never shown, but `Taste` still knows it was listened to lately.

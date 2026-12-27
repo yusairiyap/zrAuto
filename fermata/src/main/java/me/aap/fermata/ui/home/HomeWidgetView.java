@@ -19,6 +19,7 @@ import android.widget.TextView;
 
 import androidx.annotation.DrawableRes;
 import androidx.annotation.Nullable;
+import androidx.recyclerview.widget.RecyclerView;
 import androidx.annotation.StringRes;
 
 import org.json.JSONObject;
@@ -27,6 +28,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import me.aap.fermata.R;
+import me.aap.fermata.util.DiagnosticLog;
+import me.aap.fermata.util.LogCat;
 
 /**
  * The base of every Home widget: a rounded card with no outline that fills itself in one of three
@@ -412,6 +415,12 @@ public abstract class HomeWidgetView extends FrameLayout {
 	@Override
 	public void onVisibilityAggregated(boolean visible) {
 		super.onVisibilityAggregated(visible);
+		if (visible && isInLayout()) {
+			// Shown in the middle of a layout (a stack given another size): what the widget changes now would be placed without
+			// having been measured, and its list stayed empty until something else asked for a layout.
+			post(() -> setActive(isShown() && isAttachedToWindow()));
+			return;
+		}
 		setActive(visible && isAttachedToWindow());
 	}
 
@@ -419,8 +428,68 @@ public abstract class HomeWidgetView extends FrameLayout {
 		if (active == a) return;
 		active = a;
 		if (!created) return;
-		if (a) onActive();
-		else onInactive();
+		if (a) {
+			onActive();
+			checkBlank();
+		} else {
+			removeCallbacks(blankCheck);
+			onInactive();
+		}
+	}
+
+	private static final long BLANK_CHECK_MS = 700;
+	private final Runnable blankCheck = this::fillBlank;
+
+	/**
+	 * A card was now and then seen empty, its list having rows and none of them on screen, until the app was opened again: looked
+	 * at a moment after the card comes on screen or its list changes, and laid out from anew if so.
+	 */
+	protected final void checkBlank() {
+		if (!active) return;
+		removeCallbacks(blankCheck);
+		postDelayed(blankCheck, BLANK_CHECK_MS);
+	}
+
+	private void fillBlank() {
+		if (!active || !isShown() || (getWidth() == 0)) return;
+		RecyclerView v = blankList(content);
+		if (v == null) return;
+		View box = (View) v.getParent();
+		DiagnosticLog.w(LogCat.HOME, "card found empty, laid out again", "widget=" + type.key, "rows=" + v.getAdapter().getItemCount(),
+				"views=" + v.getChildCount(), "size=" + v.getWidth() + "x" + v.getHeight(), "box=" + box.getWidth() + "x" + box.getHeight(),
+				"alpha=" + v.getAlpha(), "layoutPending=" + v.isLayoutRequested(), "boxPending=" + box.isLayoutRequested(),
+				"cardPending=" + isLayoutRequested(), "offset=" + v.computeHorizontalScrollOffset() + "/" + v.computeVerticalScrollOffset());
+		v.animate().cancel();
+		v.setAlpha(1f);
+		v.setAdapter(v.getAdapter());
+		// Every view on the way marked, or the request stops at the first that still has one nobody answered.
+		for (android.view.ViewParent p = v.getParent(); (p instanceof View pv) && (pv != this); p = pv.getParent()) pv.forceLayout();
+		forceLayout();
+		if (getParent() != null) getParent().requestLayout();
+		invalidate();
+	}
+
+	/** A list under {@code g} that should show rows and shows none. */
+	@Nullable
+	private static RecyclerView blankList(ViewGroup g) {
+		for (int i = 0; i < g.getChildCount(); i++) {
+			View c = g.getChildAt(i);
+			if (c.getVisibility() != VISIBLE) continue;
+			if (c instanceof RecyclerView r) {
+				if ((r.getAdapter() == null) || (r.getAdapter().getItemCount() == 0) || r.isComputingLayout()) continue;
+				boolean seen = false;
+				for (int k = 0; !seen && (k < r.getChildCount()); k++) {
+					View row = r.getChildAt(k);
+					seen = (row.getAlpha() > 0f) && (row.getRight() > 0) && (row.getLeft() < r.getWidth()) &&
+							(row.getBottom() > 0) && (row.getTop() < r.getHeight());
+				}
+				if (!seen || (r.getAlpha() <= 0f)) return r;
+			} else if (c instanceof ViewGroup cg) {
+				RecyclerView r = blankList(cg);
+				if (r != null) return r;
+			}
+		}
+		return null;
 	}
 
 	protected final boolean isActive() {

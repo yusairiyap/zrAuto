@@ -37,6 +37,6 @@ final class MostPlayedWidget extends RecentWidget {
 
 	@Override
 	protected int emptyRes() {
-		return R.string.home_most_empty;
+		return PlayHistory.isCounting() ? R.string.home_most_empty : R.string.home_most_off;
 	}
 }

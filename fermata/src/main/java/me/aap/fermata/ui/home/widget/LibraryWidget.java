@@ -69,6 +69,64 @@ abstract class LibraryWidget extends HomeWidgetView {
 		}
 	}
 
+	/** What was tapped has this long to start playing before its cover stops saying that it will. */
+	private static final long PENDING_MS = 12_000;
+	/** The song or playlist tapped that is not heard yet: a light runs around its cover (see {@link TileGlow}). */
+	@Nullable
+	private String pending;
+	private Set<String> playing = Set.of();
+	private final Runnable forgetPending = () -> setPending(null);
+	/** What was tapped is heard: its cover says so at once, the rows follow after the song's start. */
+	private final FermataServiceUiBinder.Listener heardListener = new FermataServiceUiBinder.Listener() {
+		@Override
+		public void onPlayableChanged(PlayableItem oldItem, PlayableItem newItem) {
+			if (newItem != null) post(LibraryWidget.this::heard);
+		}
+	};
+
+	/** What the playing ids are compared with: the song itself, also where the row is its place in the queue. */
+	@Nullable
+	private static String idOf(Row r) {
+		MediaLib.Item i = r.art();
+		if (i instanceof me.aap.fermata.addon.music.MusicTrackItem t) return t.getSourceId();
+		return (i instanceof PlayableItem p) ? p.getOrigId() : (i == null) ? null : i.getId();
+	}
+
+	private void setPending(@Nullable String id) {
+		removeCallbacks(forgetPending);
+		pending = id;
+		if (id != null) postDelayed(forgetPending, PENDING_MS);
+		restate();
+	}
+
+	/** {@code r} was tapped to play. */
+	private void tapped(Row r) {
+		String id = idOf(r);
+		if ((id != null) && !r.current() && !playingIds(act()).contains(id)) setPending(id);
+	}
+
+	private void heard() {
+		if (!built) return;
+		playing = playingIds(act());
+		if ((pending != null) && !playing.isEmpty()) {
+			// A song is waited for by its name; for a playlist whatever plays now is of it.
+			boolean list = false;
+			for (Row r : rows) list |= !(r.art() instanceof PlayableItem) && pending.equals(idOf(r));
+			if (list || playing.contains(pending)) {
+				removeCallbacks(forgetPending);
+				pending = null;
+			}
+		}
+		restate();
+	}
+
+	private void restate() {
+		if (listView == null) return;
+		for (int i = 0, n = listView.getChildCount(); i < n; i++) {
+			if (listView.getChildViewHolder(listView.getChildAt(i)) instanceof RowHolder h) h.state(true);
+		}
+	}
+
 	private static final long STALE_MS = 15_000;
 	private LinearLayout column;
 	private TextView count;
@@ -679,6 +737,9 @@ abstract class LibraryWidget extends HomeWidgetView {
 		adapter.notifyItemRangeChanged(0, adapter.getItemCount());
 		if (followsLibrary()) me.aap.fermata.media.lib.ItemContainer.addContentListener(libraryListener);
 		if (watchesPlaying()) act().getMediaServiceBinder().addBroadcastListener(playingListener);
+		act().getMediaServiceBinder().addBroadcastListener(heardListener);
+		playing = playingIds(act());
+		restate();
 		me.aap.fermata.ui.view.ArtAccent.addListener(artRows);
 		// Back on screen: the playing song is brought into view again.
 		lastFocusKey = null;
@@ -703,6 +764,9 @@ abstract class LibraryWidget extends HomeWidgetView {
 		removeCallbacks(placeholders);
 		me.aap.fermata.ui.view.ArtAccent.removeListener(artRows);
 		if (watchesPlaying()) act().getMediaServiceBinder().removeBroadcastListener(playingListener);
+		act().getMediaServiceBinder().removeBroadcastListener(heardListener);
+		removeCallbacks(forgetPending);
+		pending = null;
 	}
 
 	@Override
@@ -973,6 +1037,7 @@ abstract class LibraryWidget extends HomeWidgetView {
 		}
 		scrollToPlaying();
 		scheduleReveal();
+		checkBlank();
 	}
 
 	/** Brings the playing row into view, once per song: never while the finger is on the list. */
@@ -1187,6 +1252,9 @@ abstract class LibraryWidget extends HomeWidgetView {
 	private final class RowHolder extends RecyclerView.ViewHolder {
 		private final LinearLayout main;
 		private final ImageView thumb;
+		/** The picture with the light over it that says it is being got ready. */
+		private final FrameLayout cover;
+		private final TileGlow glow;
 		private final TextView title;
 		private final TextView sub;
 		private final ImageView playBtn;
@@ -1210,6 +1278,7 @@ abstract class LibraryWidget extends HomeWidgetView {
 					(rd.getDrawable(0) instanceof android.graphics.drawable.GradientDrawable g)) {
 				g.setColor(HomeUi.alpha(me.aap.fermata.ui.view.ArtAccent.accentOr(color(ROLE_ACCENT)), 0.28f));
 			}
+			state(false);
 		}
 		private boolean paintedCurrent;
 		/** Whether the row is shown greyed out for want of a connection; null before the first bind. */
@@ -1235,6 +1304,7 @@ abstract class LibraryWidget extends HomeWidgetView {
 					me.aap.fermata.util.NetworkState.toastUnavailable();
 					return;
 				}
+				if (row.art() instanceof PlayableItem) tapped(row);
 				row.click().run();
 			});
 			removeBtn = iconButton(R.drawable.home_row_remove, 32, ROLE_SECONDARY, R.string.home_row_remove, () -> {
@@ -1260,7 +1330,12 @@ abstract class LibraryWidget extends HomeWidgetView {
 			LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(px(40), px(40));
 			tlp.setMarginEnd(px(10));
 			tlp.setMarginStart(px(4));
-			main.addView(thumb, tlp);
+			cover = new FrameLayout(ctx);
+			HomeImages.round(cover, px(10));
+			cover.addView(thumb, new FrameLayout.LayoutParams(-1, -1));
+			glow = new TileGlow(ctx, px(10), dp);
+			cover.addView(glow, new FrameLayout.LayoutParams(-1, -1));
+			main.addView(cover, tlp);
 
 			LinearLayout texts = new LinearLayout(ctx);
 			texts.setOrientation(LinearLayout.VERTICAL);
@@ -1294,7 +1369,9 @@ abstract class LibraryWidget extends HomeWidgetView {
 			main.addView(pinBadge, plp);
 
 			playBtn = iconButton(R.drawable.play, 36, ROLE_ICON, R.string.action_play, () -> {
-				if ((row != null) && (row.play() != null)) row.play().run();
+				if ((row == null) || (row.play() == null)) return;
+				tapped(row);
+				row.play().run();
 			});
 			me.aap.fermata.action.CarNav.skip(playBtn);
 			root.addView(playBtn);
@@ -1315,16 +1392,27 @@ abstract class LibraryWidget extends HomeWidgetView {
 			root.addView(handle);
 		}
 
+		/** The light around the cover: running while the row is waited for, a frame once it plays. */
+		void state(boolean animate) {
+			if (row == null) return;
+			String id = idOf(row);
+			int s = (id == null) ? TileGlow.OFF : id.equals(pending) ? TileGlow.LOADING :
+					(playing.isEmpty() ? row.current() : playing.contains(id)) ? TileGlow.ON : TileGlow.OFF;
+			glow.setState(s, me.aap.fermata.ui.view.ArtAccent.accentOr(color(ROLE_ACCENT)), animate && host.animate());
+		}
+
 		void bind(Row r, int position) {
+			boolean same = (row != null) && Objects.equals(row.key(), r.key());
 			row = r;
+			state(same);
 			// A card two cells wide (a phone): a smaller picture and button leave the name some room.
 			boolean narrow = widthPx() < px(230);
 			int ts = narrow ? px(34) : px(40);
-			ViewGroup.LayoutParams tl = thumb.getLayoutParams();
+			ViewGroup.LayoutParams tl = cover.getLayoutParams();
 			if (tl.width != ts) {
 				tl.width = ts;
 				tl.height = ts;
-				thumb.setLayoutParams(tl);
+				cover.setLayoutParams(tl);
 			}
 			int ps = narrow ? px(30) : px(36);
 			ViewGroup.LayoutParams pl = playBtn.getLayoutParams();
@@ -1373,7 +1461,7 @@ abstract class LibraryWidget extends HomeWidgetView {
 			main.setLongClickable(menu);
 			title.setText(r.title());
 			if (artOn) {
-				thumb.setVisibility(VISIBLE);
+				cover.setVisibility(VISIBLE);
 				if (r.art() == null) {
 					thumb.setTag(R.id.home_image_item, null);
 					thumb.setImageDrawable(null);
@@ -1381,7 +1469,7 @@ abstract class LibraryWidget extends HomeWidgetView {
 					HomeImages.loadItem(act(), thumb, r.art());
 				}
 			} else {
-				thumb.setVisibility(GONE);
+				cover.setVisibility(GONE);
 			}
 			if ((r.sub() != null) || (r.subFill() != null)) {
 				sub.setVisibility(VISIBLE);

@@ -122,7 +122,10 @@
     <string name="new_releases_looking">Looking for new songs…</string>
     <string name="no_network_now">No connection</string>
     <string name="play_history">Remember what I play</string>
-    <string name="play_history_sub">On this phone only. Never in Private Mode</string>
+    <string name="play_history_sub">For Recently played. On this phone only, never in Private Mode</string>
+    <string name="play_history_section">What you play</string>
+    <string name="count_plays">Count my plays</string>
+    <string name="count_plays_sub">For Most played, and to fit genres, moods and new releases to you. Never in Private Mode</string>
     <string name="recent_clear">Clear Recently played</string>
     <string name="recent_clear_sub">Most played stays</string>
     <string name="recent_clear_question">Forget the songs you played lately? Most played keeps its songs and how often you played them. This can\'t be undone.</string>

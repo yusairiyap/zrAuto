@@ -218,10 +218,15 @@ public final class PageBlur {
 				"if(!h){if(!d.length)return ok;h=document.createElement('div');h.id=id;" +
 				"h.style.cssText='position:fixed;left:0;top:0;width:0;height:0;z-index:2147483647;pointer-events:none;';}" +
 				"if(h.parentNode!==host)host.appendChild(h);" +
+				// A page scrolled inside its own window (its top bar half gone) draws what is fixed that much higher: the boxes
+				// go down with it, or each shows a little above its bar.
+				"if(!h.__vv&&window.visualViewport){h.__vv=function(){var v=window.visualViewport;h.style.top=v.offsetTop+'px';" +
+				"h.style.left=v.offsetLeft+'px';};visualViewport.addEventListener('scroll',h.__vv);" +
+				"visualViewport.addEventListener('resize',h.__vv);}if(h.__vv)h.__vv();" +
 				"var r=window.devicePixelRatio||1,seen={};" +
 				"for(var i=0;i<d.length;i++){var x=d[i],k='b'+x[0];seen[k]=1;var n=h.querySelector('[data-k=\"'+k+'\"]');" +
 				"var fresh=!n;if(fresh){n=document.createElement('div');n.setAttribute('data-k',k);" +
-				"n.style.cssText='position:fixed;pointer-events:none;margin:0;padding:0;border:0;background:transparent;" +
+				"n.style.cssText='position:absolute;pointer-events:none;margin:0;padding:0;border:0;background:transparent;" +
 				"overflow:hidden;opacity:0;transition:opacity 220ms ease-out;';h.appendChild(n);}" +
 				"n.removeAttribute('data-gone');var s=n.style;" +
 				"s.left=(x[1]/r)+'px';s.top=(x[2]/r)+'px';s.width=(x[3]/r)+'px';s.height=(x[4]/r)+'px';" +

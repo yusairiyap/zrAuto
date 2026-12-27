@@ -37,6 +37,7 @@ import me.aap.fermata.ui.home.HomeSkeleton;
 import me.aap.fermata.ui.home.HomeUi;
 import me.aap.fermata.ui.home.HomeWidgetType;
 import me.aap.fermata.ui.home.HomeWidgetView;
+import me.aap.fermata.ui.home.RowArrows;
 import me.aap.fermata.ui.view.ArtAccent;
 import me.aap.fermata.ui.view.MediaItemMenuHandler;
 import me.aap.fermata.util.NetworkState;
@@ -69,6 +70,8 @@ abstract class SongsWidget extends HomeWidgetView {
 
 	private final TileAdapter adapter = new TileAdapter();
 	private RecyclerView list;
+	/** The list with the buttons that scroll it over its ends. */
+	private RowArrows arrows;
 	private GridLayoutManager glm;
 	private TextView message;
 	private LinearLayout head;
@@ -164,7 +167,9 @@ abstract class SongsWidget extends HomeWidgetView {
 		list.setFadingEdgeLength(px(22));
 		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
 		lp.topMargin = px(6);
-		column.addView(list, lp);
+		arrows = new RowArrows(ctx, list);
+		column.addView(arrows, lp);
+		tone();
 
 		skeleton = new HomeSkeleton(ctx);
 		skeleton.setColor(softFill());
@@ -240,8 +245,15 @@ abstract class SongsWidget extends HomeWidgetView {
 
 	@Override
 	protected void onStyleChanged() {
-		if (list != null) list.setAdapter(adapter);
+		if (list != null) {
+			list.setAdapter(adapter);
+			tone();
+		}
 		if (skeleton != null) skeleton.setColor(softFill());
+	}
+
+	private void tone() {
+		arrows.setTone(!lightText(), color(ROLE_PRIMARY));
 	}
 
 	/** Fits the covers to the card: as many rows as there is room for, each as large as that leaves. */
@@ -272,17 +284,20 @@ abstract class SongsWidget extends HomeWidgetView {
 		show(head, !flat);
 		// One cell wide has room for the sign, not for a word.
 		head.getChildAt(1).setAlpha((wide < px(110)) ? 0f : 1f);
-		LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) list.getLayoutParams();
+		LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) arrows.getLayoutParams();
 		int top = flat ? 0 : px(6);
 		if (lp.topMargin != top) {
 			lp.topMargin = top;
-			list.setLayoutParams(lp);
+			arrows.setLayoutParams(lp);
 			LinearLayout.LayoutParams slp = (LinearLayout.LayoutParams) skeleton.getLayoutParams();
 			slp.topMargin = flat ? 0 : px(10);
 			skeleton.setLayoutParams(slp);
 		}
 		if (c) skeleton.setCovers(flat ? size : size - px(8), px(8), names);
 		else skeleton.setRows(48, 40, 40, spans);
+		// A single row has the names under its covers: the buttons go at the middle of the covers.
+		arrows.setOn(c);
+		arrows.setLift((c && (spans == 1) && names) ? px(flat ? STRIP_NAME : hasBars() ? 50 : 40) / 2 : 0);
 		if ((c == covers) && (flat == strip) && (named == stripPx) && (size == coverPx) && (spans == glm.getSpanCount())) return;
 		boolean other = (c != covers) || (flat != strip);
 		covers = c;
@@ -302,7 +317,7 @@ abstract class SongsWidget extends HomeWidgetView {
 		List<Tile> l = tiles();
 		boolean none = l.isEmpty();
 		boolean wait = isLoading();
-		show(list, !none);
+		show(arrows, !none);
 		show(skeleton, none && wait);
 		show(message, none && !wait);
 		if (none && !wait) message.setText(emptyText());
@@ -330,6 +345,7 @@ abstract class SongsWidget extends HomeWidgetView {
 		} else {
 			restate();
 		}
+		checkBlank();
 	}
 
 	/** It starts or stops being looked for again. */

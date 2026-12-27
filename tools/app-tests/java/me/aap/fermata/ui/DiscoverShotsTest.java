@@ -61,6 +61,31 @@ public class DiscoverShotsTest extends Pictures {
 		picture("discover-page");
 	}
 
+	/** Rows of the library being started, and the buttons of a row of covers half way through it. */
+	@Test
+	@Config(qualifiers = "w411dp-h891dp-xhdpi")
+	public void rows() throws Exception {
+		start(MainActivity.class, "radio 4 1", "queue 4 2", "favorites 4 2", "playlists 4 2");
+		fill();
+		a.showFragment(R.id.home_fragment);
+		run(4000);
+		rows(a.getActiveFragment().getView());
+		run(900);
+		draw("rows-loading");
+	}
+
+	private void rows(android.view.View v) {
+		if (v instanceof me.aap.fermata.ui.home.RowArrows r) r.getChildAt(2).performClick();
+		if (v.getClass().getSimpleName().matches("QueueWidget|FavoritesWidget|PlaylistsWidget")) {
+			List<?> l = ReflectionHelpers.getField(v, "rows");
+			for (Object row : l.subList(1, 2)) {
+				String id = ReflectionHelpers.callStaticMethod(v.getClass().getSuperclass(), "idOf", ClassParameter.from(row.getClass(), row));
+				ReflectionHelpers.callInstanceMethod(v.getClass().getSuperclass(), v, "setPending", ClassParameter.from(String.class, id));
+			}
+		}
+		if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) rows(g.getChildAt(i));
+	}
+
 	/** Every small size: one cell high in three widths, and one cell. */
 	@Test
 	@Config(qualifiers = "w411dp-h891dp-night-xhdpi")

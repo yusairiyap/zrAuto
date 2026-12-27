@@ -493,3 +493,10 @@ Car mode's own use of the key and key bindings still come first. Tested off the 
 - Now the one **in front** counts: `onActivityResume` sets all three; `MainActivity.finish` only lets go of the service with the last one. Log: `STATE one more screen of the app`,
   `STATE another screen of the app is in front now`.
 - "Video" of a song played directly goes to YouTube's page (`MusicPlayer#streamVideo`), also when it was started with the app closed. `TwoScreensTest` covers all of it.
+
+## The grey play sign in fullscreen, the black box under the player
+
+- A video that goes fullscreen while it is being loaded again (`emptied`, `ready=0`: the quality for video being taken) has no picture yet, and the
+  WebView then draws its default poster, a large grey play sign. `FermataChromeClient#getDefaultVideoPoster` gives one clear pixel: black instead.
+- The black box over the page under the player was YouTube's ambient mode: a canvas with a blurred copy of the video, 1.5 x 2.5 its size.
+  `YoutubeWebView#hideAmbientLight` hides it by name and by size (page test "YouTube's glow behind the video").

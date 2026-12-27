@@ -34,6 +34,20 @@ public class DiscoverTest {
 	}
 
 	@Test
+	public void recentlyPlayedAndTheCountAreSwitchedApart() {
+		List<Song> l = PlayHistory.withPlayed(List.of(), new Song("a", "A", null, 0, 0), 10, true, true);
+		// Recently played off: still counted, and what was there stays as it was.
+		l = PlayHistory.withPlayed(l, new Song("b", "B", null, 0, 0), 20, false, true);
+		l = PlayHistory.withPlayed(l, new Song("b", "B", null, 0, 0), 21, false, true);
+		l = PlayHistory.withPlayed(l, new Song("a", "A", null, 0, 0), 22, false, true);
+		Song a = l.get(0), b = l.get(1);
+		assertEquals("a 10 2, b -21 2", a.id + ' ' + a.time + ' ' + a.plays + ", " + b.id + ' ' + b.time + ' ' + b.plays);
+		// Counting off: only the time.
+		l = PlayHistory.withPlayed(l, new Song("b", "B", null, 0, 0), 30, true, false);
+		assertEquals("b 30 2", l.get(0).id + ' ' + l.get(0).time + ' ' + l.get(0).plays);
+	}
+
+	@Test
 	public void aSongPlayedAgainMovesUpAndCounts() {
 		List<Song> l = new ArrayList<>();
 		l = PlayHistory.withPlayed(l, new Song("a", "A", "Artist", 0, 0), 1);

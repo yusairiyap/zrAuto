@@ -219,11 +219,16 @@ public class BodyLayout extends SplitLayout
 		// Only in the tab mode (FRAME): never over fullscreen video (a SurfaceView or a web page, neither of which the recording
 		// can show), and never with a WebView in the tab: drawing a WebView a second time flickered or crashed (see PageBlur).
 		boolean want = Glass.realBlur() && Glass.wantsSource() && (getMode() == Mode.FRAME);
+		MainActivityDelegate a = MainActivityDelegate.getActivityDelegate(getContext()).peek();
+		ActivityFragment f = (a != null) ? a.getActiveFragment() : null;
+		int id = (f != null) ? f.getFragmentId() : 0;
+		// Over a web page the bars, menus and cards are solid, unless the page blurs itself under them.
+		if (a != null) {
+			Glass.setOverWebPage((getMode() == Mode.FRAME) && !a.isVideoMode() &&
+					((id == R.id.youtube_fragment) || (id == R.id.web_browser_fragment)));
+		}
 		if (want) {
 			long now = SystemClock.uptimeMillis();
-			MainActivityDelegate a = MainActivityDelegate.getActivityDelegate(getContext()).peek();
-			ActivityFragment f = (a != null) ? a.getActiveFragment() : null;
-			int id = (f != null) ? f.getFragmentId() : 0;
 			// A WebView must not be drawn twice in a frame (it flickers): the web tabs are known at once,
 			// before their first frame, and stay "web" while they fade out after a switch; any other
 			// WebView is looked for twice a second.

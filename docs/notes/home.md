@@ -685,3 +685,17 @@ The stutter turned out to be the sound output starting up; see open issue 6 (the
   coming back to the app counted as the app's, `isSwitchPause` let it through and the session paused (silence until play was pressed).
 - **The keyboard lift ends where the animation left the keyboard** (`ImeFollower#onEnd`, `lastIme`), not on the window insets, which can
   still report the keyboard right at the end of a Back-swipe hide (the flicker).
+
+## Rows with buttons, the light on what was tapped, cards found empty
+
+- **`RowArrows`** (`ui/home`) holds a row that scrolls sideways (the covers of `SongsWidget`, the search card's chips) with a small round button
+  over each end that has more; a tap glides 80% of the card's width on. Use it for any new sideways row. In a single row of covers it sits at the
+  middle of the covers (`setLift`).
+- **Stacks**: the two buttons beside the dots are for the phone too now, up with the dots after a touch and `INVISIBLE` once faded there (they
+  would take the taps meant for the card). A touch that stopped a turn half way lets it go on (it used to stay between two cards).
+- **`TileGlow` on the rows of `LibraryWidget`** (Queue, Playlists, Favorites): the tapped row's cover has the running light until it is heard
+  (`pending`, forgotten after 12 s), then the frame. Compared by `idOf`: a queue entry's id is its place, `getSourceId` the song.
+- **A card seen empty now and then** (its list has rows, none on screen): not reproduced. What is known to do it: a widget made active in the
+  middle of a layout (`onVisibilityAggregated` from a stack's `onSizeChanged`), so views it shows are placed without being measured; it is posted
+  then. `HomeWidgetView#checkBlank` looks 700 ms after a card comes on screen or its list changes, lays it out anew, and logs
+  `W/HOME card found empty, laid out again` with the sizes: ask for that line if it is ever seen again.

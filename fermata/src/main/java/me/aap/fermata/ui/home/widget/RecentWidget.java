@@ -80,11 +80,11 @@ public class RecentWidget extends SongsWidget {
 
 	@Override
 	protected CharSequence emptyText() {
-		return ctx.getString(PlayHistory.isRecording() ? emptyRes() : R.string.home_recent_off);
+		return ctx.getString(emptyRes());
 	}
 
 	protected int emptyRes() {
-		return R.string.home_recent_empty;
+		return PlayHistory.isRecording() ? R.string.home_recent_empty : R.string.home_recent_off;
 	}
 
 	@Override

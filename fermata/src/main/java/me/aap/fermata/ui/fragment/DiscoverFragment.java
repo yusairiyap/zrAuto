@@ -78,6 +78,7 @@ public class DiscoverFragment extends ReorderListFragment {
 		try (var e = prefs().editPreferenceStore()) {
 			e.removePref(DiscoverPrefs.NEW_WIFI_ONLY);
 			e.removePref(DiscoverPrefs.HISTORY);
+			e.removePref(DiscoverPrefs.COUNT_PLAYS);
 			e.removePref(DiscoverPrefs.MOODS_MINE);
 			e.removePref(DiscoverPrefs.KEEP_STATIONS);
 			e.removePref(DiscoverPrefs.MOODS_HIDDEN);
@@ -184,8 +185,9 @@ public class DiscoverFragment extends ReorderListFragment {
 			moodChips(box, R.string.moods_shown, R.string.moods_shown_sub, false);
 			moodChips(box, R.string.genres_shown, R.string.genres_shown_sub, true);
 		}
-		section(box, R.string.recently_played);
+		section(box, R.string.play_history_section);
 		sw(box, R.string.play_history, R.string.play_history_sub, DiscoverPrefs.HISTORY, null);
+		sw(box, R.string.count_plays, R.string.count_plays_sub, DiscoverPrefs.COUNT_PLAYS, null);
 		addActionRow(box, R.string.recent_clear, R.string.recent_clear_sub, R.drawable.history,
 				() -> RecentWidget.clear(delegate().getContext(), false));
 		addActionRow(box, R.string.most_clear, R.string.most_clear_sub, R.drawable.most_played,

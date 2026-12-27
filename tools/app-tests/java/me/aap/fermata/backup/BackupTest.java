@@ -10,6 +10,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 import org.junit.Before;
+import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -183,6 +184,12 @@ public class BackupTest {
 		assertEquals(480, e.gotHeight);
 		assertTrue(Arrays.equals(song, Files.readAllBytes(YtDownloads.get().getFile("aaaaaaaaaaa").toPath())));
 		assertEquals("cover", read(YtDownloads.get().getThumbnailFile("aaaaaaaaaaa")));
+	}
+
+	/** The app's settings are kept by the process: a theme left behind was what the next test's screens came in. */
+	@After
+	public void clearSettings() {
+		prefs("fermata").edit().clear().commit();
 	}
 
 	@Test

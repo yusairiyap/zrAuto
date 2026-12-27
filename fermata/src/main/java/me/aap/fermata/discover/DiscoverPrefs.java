@@ -8,8 +8,10 @@ import me.aap.utils.pref.PreferenceStore.Pref;
 
 /** The settings of what is found and remembered for the user: play history, New releases, radio and Android Auto's media screen. */
 public interface DiscoverPrefs {
-	/** Remember what was played (Recently played, and whose new releases to look for). Never in Private Mode. */
+	/** Show what was played in Recently played. Never in Private Mode. */
 	Pref<BooleanSupplier> HISTORY = Pref.b("PLAY_HISTORY", true);
+	/** Count how often each song is played: Most played, and what the genres, moods and New releases learn from. Never in Private Mode. */
+	Pref<BooleanSupplier> COUNT_PLAYS = Pref.b("COUNT_PLAYS", true);
 	/** Look for new releases by itself only where data is free; asked for by hand it always does. */
 	Pref<BooleanSupplier> NEW_WIFI_ONLY = Pref.b("NEW_RELEASES_WIFI_ONLY", true);
 	/** The mood stations are made of what the user listens to; off, of what is popular for the mood. */

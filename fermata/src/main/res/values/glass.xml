@@ -46,7 +46,7 @@
     <string name="glass_quality_balanced">Balanced</string>
     <string name="glass_quality_saver">Battery</string>
     <string name="glass_web">Blur over web pages (experimental)</string>
-    <string name="glass_web_sub">Blur YouTube and browser pages behind the bars. A playing video may stay sharp</string>
+    <string name="glass_web_sub">Blur YouTube and browser pages behind the bars. When off, the bars are solid there</string>
     <string name="glass_on_home">Home cards</string>
     <string name="glass_on_home_sub">Home widgets that use the Glass look</string>
     <string name="glass_on_tiles">Settings cards</string>

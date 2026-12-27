@@ -146,13 +146,13 @@ public final class ToolBarPill {
 				Glass.Look l = Glass.look();
 				float a = alpha / 255f;
 				boolean blurred = Glass.realBlur() && GlassLens.behindBars(view, canvas, rect, radius, a, l, lens);
-				Glass.paintOver(canvas, rect, radius, color, a, l.rimFor(Glass.RIM_TOOLBAR),
+				Glass.paintBar(canvas, rect, radius, color, a, l.rimFor(Glass.RIM_TOOLBAR),
 						androidx.core.graphics.ColorUtils.calculateLuminance(color | 0xFF000000) > 0.5,
 						view.getResources().getDisplayMetrics().density, glassPaint, blurred);
 				return;
 			}
 			paint.setColor(color);
-			int a = translucent ? 0x59 : Color.alpha(color);
+			int a = Glass.solidAlpha(translucent ? 0x59 : Color.alpha(color));
 			paint.setAlpha(Math.round(a * (alpha / 255f)));
 			canvas.drawRoundRect(rect, radius, radius, paint);
 		}

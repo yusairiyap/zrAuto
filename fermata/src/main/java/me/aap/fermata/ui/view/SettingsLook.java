@@ -87,6 +87,7 @@ public final class SettingsLook {
 		put(R.string.radio_keep, R.drawable.radio);
 		put(R.string.new_releases_look, R.drawable.new_releases);
 		put(R.string.play_history, R.drawable.history);
+		put(R.string.count_plays, R.drawable.most_played);
 		put(R.string.recent_clear, R.drawable.delete);
 		put(R.string.most_clear, R.drawable.delete);
 		put(R.string.moods_shown, R.drawable.mood_party);

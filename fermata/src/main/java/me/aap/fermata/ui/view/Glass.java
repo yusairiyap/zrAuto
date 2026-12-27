@@ -313,13 +313,55 @@ public final class Glass {
 		}
 	}
 
+	// ---------------------------------------------------------------------------------------------
+	// Over a web page
+
+	/**
+	 * How solid the surfaces over the tab are, 0 to 1: nothing of ours can blur a web page, and a see-through bar with
+	 * the page sharp behind it cannot be read, so with "Blur over web pages" off they turn solid over the YouTube tab
+	 * and the browser, gliding there and back.
+	 */
+	private static float solidFrom;
+	private static float solidTo;
+	private static long solidStart = -1;
+
+	/** Before a frame: whether a web page is what the tab shows now (never fullscreen video, which keeps the frosted look). */
+	static void setOverWebPage(boolean page) {
+		float to = (page && !webBlur()) ? 1f : 0f;
+		if (to == solidTo) return;
+		solidFrom = solid();
+		solidTo = to;
+		solidStart = SystemClock.uptimeMillis();
+		if (!ticking) {
+			ticking = true;
+			Choreographer.getInstance().postFrameCallback(tick);
+		}
+	}
+
+	static float solid() {
+		if (solidStart < 0) return solidTo;
+		float f = (SystemClock.uptimeMillis() - solidStart) / (float) ANIM_MS;
+		if (f >= 1f) {
+			solidStart = -1;
+			return solidTo;
+		}
+		f = 1f - (1f - f) * (1f - f);
+		return solidFrom + (solidTo - solidFrom) * f;
+	}
+
+	/** {@code alpha} (0 to 255) of a plain bar's own fill, solid over a web page. */
+	static int solidAlpha(int alpha) {
+		return Math.round(alpha + (255 - alpha) * solid());
+	}
+
 	private static final Choreographer.FrameCallback tick = new Choreographer.FrameCallback() {
 		@Override
 		public void doFrame(long frameTimeNanos) {
 			look();
 			invalidateSurfaces();
 			for (Runnable r : new ArrayList<>(animListeners)) r.run();
-			if (animStart >= 0) {
+			solid();
+			if ((animStart >= 0) || (solidStart >= 0)) {
 				Choreographer.getInstance().postFrameCallback(this);
 			} else {
 				ticking = false;
@@ -383,7 +425,7 @@ public final class Glass {
 	 * Experimental (Settings > UI style): blur over web pages (the YouTube tab, the browser) too. Our surfaces cannot read
 	 * a WebView (drawing it a second time flickered or crashed), so the page blurs itself under them (PageBlur). Over
 	 * fullscreen video (YouTube or local) nothing can be blurred and the glass is frosted (thicker tint and grain). Off by
-	 * default.
+	 * default, and the surfaces are then solid over a page (see {@link #setOverWebPage}).
 	 */
 	public static boolean webBlur() {
 		Boolean w = web;
@@ -493,19 +535,32 @@ public final class Glass {
 		paintOver(c, r, radius, rgb, alpha, l, light, density, paint, realBlur());
 	}
 
+	/** A bar, a menu or a card over the tab: as {@link #paintOver}, but solid over a web page that cannot be blurred. */
+	public static void paintBar(Canvas c, RectF r, float radius, int rgb, float alpha, Look l, boolean light,
+															float density, Paint paint, boolean blurred) {
+		paint(c, r, radius, rgb, alpha, l, light, density, paint, blurred, solid());
+	}
+
 	/** As above; {@code blurred} says whether a blur is under it (else the tint never goes thinner than 45%). */
 	public static void paintOver(Canvas c, RectF r, float radius, int rgb, float alpha, Look l, boolean light,
 															 float density, Paint paint, boolean blurred) {
+		paint(c, r, radius, rgb, alpha, l, light, density, paint, blurred, 0f);
+	}
+
+	private static void paint(Canvas c, RectF r, float radius, int rgb, float alpha, Look l, boolean light,
+														float density, Paint paint, boolean blurred, float solid) {
 		if (r.isEmpty() || (alpha <= 0f)) return;
 		paint.setShader(null);
 		paint.setStyle(Paint.Style.FILL);
 		paint.clearShadowLayer();
 		int ta = blurred ? l.tintAlpha() : Math.max(115, l.tintAlpha());
+		ta = Math.round(ta + (255 - ta) * solid);
 		paint.setColor((rgb & 0x00FFFFFF) | (Math.round(ta * alpha) << 24));
 		c.drawRoundRect(r, radius, radius, paint);
 		// With nothing blurred under it (fullscreen video, a page that can't blur itself, below Android 12) the frosted
 		// look is faked: the thicker tint above and always some grain, so what shows through reads as frosted glass.
 		float grain = blurred ? l.grain : Math.max(l.grain, 0.7f * amount());
+		grain *= 1f - solid;
 		if (grain > 0f) {
 			paint.setColor(0xFFFFFFFF);
 			paint.setShader(grainShader());

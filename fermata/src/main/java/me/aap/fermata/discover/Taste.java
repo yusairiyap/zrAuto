@@ -104,7 +104,7 @@ final class Taste {
 	private static Taste withLately(Map<String, Liked> liked) {
 		long since = System.currentTimeMillis() - LATELY_MS;
 		for (Song s : PlayHistory.get().list()) {
-			Liked l = (s.time < since) ? null : liked.get(String.valueOf(s.videoId()));
+			Liked l = (Math.abs(s.time) < since) ? null : liked.get(String.valueOf(s.videoId()));
 			if (l != null) l.score *= 2;
 		}
 		return new Taste(liked);

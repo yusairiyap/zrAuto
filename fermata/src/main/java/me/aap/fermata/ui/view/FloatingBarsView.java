@@ -305,14 +305,14 @@ public class FloatingBarsView extends View implements ViewTreeObserver.OnPreDraw
 			Glass.Look l = Glass.look();
 			boolean blurred = Glass.realBlur() &&
 					GlassLens.behindBars(this, canvas, r, radius, alpha, l, (r == main) ? mainLens : auxLens);
-			Glass.paintOver(canvas, r, radius, pillColor, alpha, l.rimFor(Glass.RIM_NAV),
+			Glass.paintBar(canvas, r, radius, pillColor, alpha, l.rimFor(Glass.RIM_NAV),
 					androidx.core.graphics.ColorUtils.calculateLuminance(pillColor | 0xFF000000) > 0.5,
 					getResources().getDisplayMetrics().density, glassPaint, blurred);
 			return;
 		}
 		pillPaint.setColor(pillColor);
 		float fill = Color.alpha(pillColor) + (GLASS_ALPHA - Color.alpha(pillColor)) * glass;
-		pillPaint.setAlpha(Math.round(fill * alpha));
+		pillPaint.setAlpha(Math.round(Glass.solidAlpha(Math.round(fill)) * alpha));
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
 			// The shadow fades with the pill: left at full strength, it lingers as a grey smear
 			// while the pill itself is already fading or sliding away. None under the glass look,

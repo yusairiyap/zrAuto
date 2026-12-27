@@ -365,7 +365,7 @@ public final class MenuStyle implements OverlayMenuView.Styler {
 				paint.setShader(null);
 				paint.setStyle(Paint.Style.FILL);
 				paint.setColor(color);
-				paint.setAlpha(Math.round(((color >>> 24) == 0 ? 255 : (color >>> 24)) * a));
+				paint.setAlpha(Math.round(((color >>> 24) == 0 ? 255 : Glass.solidAlpha(color >>> 24)) * a));
 				canvas.drawRoundRect(rect, radius, radius, paint);
 				return;
 			}
@@ -374,7 +374,7 @@ public final class MenuStyle implements OverlayMenuView.Styler {
 			Glass.Look l = Glass.look().withMinTint(55f);
 			boolean blurred = Glass.realBlur() && GlassLens.behindBars(view, canvas, rect, radius, a, l, lens);
 			if (!blurred) l = l.withMinTint(80f);
-			Glass.paintOver(canvas, rect, radius, color, a, l.rimFor(Glass.RIM_MENUS), light, view.getResources().getDisplayMetrics().density,
+			Glass.paintBar(canvas, rect, radius, color, a, l.rimFor(Glass.RIM_MENUS), light, view.getResources().getDisplayMetrics().density,
 					paint, blurred);
 		}
 
