@@ -2812,7 +2812,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	}
 
 	/** The current playback position, extrapolated from the session state while playing. */
-	private long getEstimatedPosition() {
+	public long getEstimatedPosition() {
 		PlaybackStateCompat st = currentState;
 		long pos = st.getPosition();
 		if ((st.getState() == STATE_PLAYING) && (st.getLastPositionUpdateTime() > 0)) {

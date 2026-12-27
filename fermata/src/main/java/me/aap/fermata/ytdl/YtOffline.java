@@ -113,7 +113,7 @@ public final class YtOffline {
 			a.getBody().playLocalVideo(item);
 		} else if (MusicPlayer.isEnabled()) {
 			// Just the sound: the Music tab, like a track.
-			MusicPlayer.play(a, item, true);
+			MusicPlayer.play(a, item, true, pos);
 		} else {
 			a.getMediaServiceBinder().playItem(item);
 		}

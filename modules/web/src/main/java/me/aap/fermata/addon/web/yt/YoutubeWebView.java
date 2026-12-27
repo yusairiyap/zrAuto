@@ -311,9 +311,18 @@ public class YoutubeWebView extends FermataWebView {
 				  function look() {
 				    if (window.__fermataPageHidden ? window.__fermataPageHidden() : document.hidden) return;
 				    var v = document.querySelector('video'), l = document.getElementsByTagName('canvas');
-				    if (!v || !l.length) return;
+				    if (!v) return;
 				    var r = v.getBoundingClientRect();
 				    if (!r.width || !r.height) return;
+				    // That light was also what was behind the video: without it the page scrolled past beside a square one. Black, as the
+				    // bars of a video are, on what holds the video and is as high as it is.
+				    if (location.pathname === '/watch') {
+				      for (var p = v.parentElement; p && (p !== document.body); p = p.parentElement) {
+				        var b = p.getBoundingClientRect();
+				        if (b.height > r.height * 1.1) break;
+				        if ((b.width > r.width) && (b.height >= r.height * 0.9)) p.style.setProperty('background-color', '#000', 'important');
+				      }
+				    }
 				    for (var i = 0; i < l.length; i++) {
 				      var c = l[i].getBoundingClientRect();
 				      if ((l[i].style.display !== 'none') && (c.width > r.width * 1.2) && (c.height > r.height * 1.2) &&

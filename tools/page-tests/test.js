@@ -295,6 +295,27 @@ test("YouTube's glow behind the video is taken away, whatever it is called", {au
   check(await shown('page'), 'a part of the page with links was hidden');
 });
 
+test('beside a square video is black, not the page scrolling past under it', {audioOnly: true}, async (h) => {
+  const {run} = require('./scripts');
+  await h.js(`(() => {
+    history.replaceState(null, '', '/watch?v=abcdefghijk');
+    const v = document.querySelector('video');
+    const pane = document.createElement('div'), inner = document.createElement('div'), page = document.createElement('div');
+    page.id = 'thePage'; pane.id = 'pane'; inner.id = 'inner';
+    page.style.cssText = 'width:400px;height:2000px';
+    pane.style.cssText = 'position:sticky;top:0;width:400px;height:225px';
+    inner.style.cssText = 'width:400px;height:225px';
+    v.style.cssText = 'display:block;margin:0 auto;width:225px;height:225px';
+    v.parentElement.insertBefore(page, v); page.appendChild(pane); pane.appendChild(inner); inner.appendChild(v);
+  })()`);
+  for (const s of [].concat(run('hideAmbientLight', []))) await h.js(s);
+  await h.sleep(200);
+  const bg = async (id) => h.js(`getComputedStyle(document.getElementById('${id}')).backgroundColor`);
+  check((await bg('pane')) === 'rgb(0, 0, 0)', 'pane is ' + await bg('pane'));
+  check((await bg('inner')) === 'rgb(0, 0, 0)', 'inner is ' + await bg('inner'));
+  check((await bg('thePage')) !== 'rgb(0, 0, 0)', 'the page itself was painted');
+});
+
 (async () => {
   const only = process.argv[2];
   const list = tests.filter((t) => !only || t.name.includes(only));

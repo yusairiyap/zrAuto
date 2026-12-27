@@ -818,6 +818,11 @@ public final class MusicPlayer {
 	 * what's playing).
 	 */
 	public static void play(MainActivityDelegate a, Item item, boolean show) {
+		play(a, item, show, 0);
+	}
+
+	/** The same, a playable {@code item} from {@code pos}. */
+	public static void play(MainActivityDelegate a, Item item, boolean show, long pos) {
 		if (getQueue(a) == null) return;
 
 		if (item instanceof PlayableItem pi) {
@@ -827,7 +832,7 @@ public final class MusicPlayer {
 					list = Collections.singletonList(pi);
 					idx = 0;
 				}
-				play(a, list, idx, show, 0);
+				play(a, list, idx, show, pos);
 			});
 		} else if (item instanceof BrowsableItem bi) {
 			bi.getPlayableChildren(true).main().onSuccess(list -> {
@@ -939,8 +944,19 @@ public final class MusicPlayer {
 		if (show) open(a);
 		MediaEngine eng = a.getMediaSessionCallback().getEngine();
 		PlayableItem cur = (eng == null) ? null : eng.getSource();
-		if ((cur != null) && isSameMedia(eng, cur, t)) continueAsMusic(a, eng, t);
-		else playTrack(a, t, s.pos(items, startIdx, pos));
+		if ((cur == null) || !isSameMedia(eng, cur, t)) {
+			playTrack(a, t, s.pos(items, startIdx, pos));
+		} else if ((eng.getId() == MediaPrefs.MEDIA_ENG_YT) && t.isDownloaded()) {
+			// YouTube's page has this very song, and so has the phone: from the file. Left with the page, a song that had stalled
+			// there "played the downloaded copy" and stayed stuck, and so did every Play after it.
+			DiagnosticLog.log(LogCat.MUSIC, "from YouTube's page to the file", "id=" + t.getVideoId(), "pos=" + pos);
+			// (Watched, it would be streamed again: see MusicTrackItem#getMediaEngine.)
+			setYoutubeAudioMode(true);
+			if (pos > 0) playTrack(a, t, pos);
+			else eng.getPosition().main().onCompletion((p, err) -> playTrack(a, t, (p == null) ? 0 : p));
+		} else {
+			continueAsMusic(a, eng, t);
+		}
 	}
 
 	/**

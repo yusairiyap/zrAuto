@@ -180,9 +180,13 @@ public class SleepSettingsFragment extends ReorderListFragment {
 				v -> SleepInsights.minuteOfDay(requireContext(), v * 15), null);
 
 		section(box, R.string.sleep_section_weights);
-		TextView explain = text(R.string.sleep_score_explain, 13.5f, textSecondary, false);
-		explain.setLineSpacing(dp(2), 1f);
-		explain.setPadding(dp(16), dp(14), dp(16), dp(14));
+		LinearLayout explain = new LinearLayout(box.getContext());
+		explain.setOrientation(LinearLayout.VERTICAL);
+		explain.addView(text(R.string.sleep_score_explain, 13.5f, textSecondary, false));
+		int[] icons = {R.drawable.sleep, R.drawable.set_event_repeat, R.drawable.set_hourglass_top, R.drawable.set_light_mode};
+		int[] words = {R.string.sleep_score_long, R.string.sleep_score_regular, R.string.sleep_score_fast, R.string.sleep_score_wakes};
+		for (int i = 0; i < icons.length; i++) explain.addView(me.aap.fermata.ui.view.Hints.row(box.getContext(), icons[i], words[i], accent, textPrimary));
+		explain.setPadding(dp(16), dp(12), dp(16), dp(9));
 		explain.setBackground(rounded(tileFill, 16));
 		LinearLayout.LayoutParams exlp = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
 		exlp.topMargin = dp(4);

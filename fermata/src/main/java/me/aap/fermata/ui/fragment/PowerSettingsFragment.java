@@ -267,9 +267,12 @@ public class PowerSettingsFragment extends ReorderListFragment {
 
 		// More ways to save battery, which the app can't do for you.
 		section(box, R.string.power_saver_tips_title);
-		TextView tips = text(R.string.power_saver_tips, 13.5f, textSecondary, false);
-		tips.setLineSpacing(dp(3), 1f);
-		tips.setPadding(dp(16), dp(14), dp(16), dp(14));
+		LinearLayout tips = new LinearLayout(box.getContext());
+		tips.setOrientation(LinearLayout.VERTICAL);
+		int[] icons = {R.drawable.battery_charging, R.drawable.music, R.drawable.download, R.drawable.dim_screen, R.drawable.set_power_settings_new};
+		int[] words = {R.string.power_tip_cable, R.string.power_tip_music, R.string.power_tip_download, R.string.power_tip_screen, R.string.power_tip_off};
+		for (int i = 0; i < icons.length; i++) tips.addView(me.aap.fermata.ui.view.Hints.row(box.getContext(), icons[i], words[i], accent, textPrimary));
+		tips.setPadding(dp(16), dp(9), dp(16), dp(9));
 		tips.setBackground(rounded(tileFill, 16));
 		LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
 		tp.topMargin = dp(4);

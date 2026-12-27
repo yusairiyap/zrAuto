@@ -65,7 +65,7 @@
     <string name="sleep_no_limit">Until I stop it</string>
     <string name="sleep_movement">Movement</string>
     <string name="sleep_stages_title">Sleep stages</string>
-    <string name="sleep_stages_sub">Estimated: a phone on the bed can tell asleep from awake, but only guesses REM, light and deep from the shape of the night.</string>
+    <string name="sleep_stages_sub">A phone can tell asleep from awake; REM, light and deep are a guess.</string>
 
     <!-- Trends and insights -->
     <string name="sleep_trends_title">Last nights</string>
@@ -165,7 +165,11 @@
     <string name="sleep_set_screen_sub">When you look at the phone during the night</string>
 
     <!-- Score presets and explanation -->
-    <string name="sleep_score_explain">Every night gets a score out of 100, made of four parts: how long you slept against your goal, how regular your bed and wake times are, how quickly you fell asleep, and how few times you woke. The preset says which of them matters most to you.</string>
+    <string name="sleep_score_explain">Every night gets up to 100 points, for:</string>
+    <string name="sleep_score_long">Sleeping long enough</string>
+    <string name="sleep_score_regular">Keeping regular times</string>
+    <string name="sleep_score_fast">Falling asleep fast</string>
+    <string name="sleep_score_wakes">Waking up rarely</string>
     <string name="sleep_set_preset">What matters most</string>
     <string name="sleep_set_preset_sub">Pick what matters to you. The preview shows the effect</string>
     <string name="sleep_preset_balanced">Balanced</string>
@@ -212,13 +216,13 @@
     <string name="sleep_guide_done">Got it</string>
     <string name="sleep_guide_asleep">Asleep</string>
     <string name="sleep_guide_1_title">Phone on the bed</string>
-    <string name="sleep_guide_1_body">Leave the phone on the mattress next to you, screen down. Its motion sensor feels when you turn over. On a tablet on a stand, pick \"On a stand\" in the Sleep settings: it listens to the room instead (never recording sound).</string>
+    <string name="sleep_guide_1_body">Leave the phone on the mattress, screen down: it feels when you turn over. On a stand, pick \"On a stand\" in the Sleep settings and it listens instead (never recording sound).</string>
     <string name="sleep_guide_2_title">Still means asleep</string>
-    <string name="sleep_guide_2_body">The app adds up how much the phone moves every half minute. Quiet stretches are sleep, bigger movements or the screen turning on are being awake. Nothing leaves your phone.</string>
+    <string name="sleep_guide_2_body">Quiet stretches are sleep; bigger movements or the screen turning on are being awake. Nothing leaves your phone.</string>
     <string name="sleep_guide_3_title">One score out of 100</string>
-    <string name="sleep_guide_3_body">The score has four parts: how long you slept, how regular your times are, how fast you fell asleep and how few times you woke. In the Sleep settings pick what matters most to you.</string>
+    <string name="sleep_guide_3_body">How long you slept, how regular your times are, how fast you fell asleep and how few times you woke. Pick what matters most in the Sleep settings.</string>
     <string name="sleep_guide_4_title">Stages and wake-ups</string>
-    <string name="sleep_guide_4_body">Each night is drawn across the screen. Orange is awake, so a wake-up in the middle of the night shows. Deep, light and REM are only an estimate from the shape of the night; drag a finger over the chart to read it.</string>
+    <string name="sleep_guide_4_body">Orange is awake. Deep, light and REM are only an estimate. Drag a finger over the chart to read it.</string>
     <string name="sleep_guide_5_title">Sounds, and nothing to press</string>
-    <string name="sleep_guide_5_body">It can start by itself at your bedtime and end when you pick up the phone, and play your Ambience mix that fades out. After a few nights the tab tells you whether the sounds help. Change all of it in the Sleep settings.</string>
+    <string name="sleep_guide_5_body">It can start at your bedtime, end when you pick up the phone, and play an Ambience mix that fades out. All of it is in the Sleep settings.</string>
 </resources>

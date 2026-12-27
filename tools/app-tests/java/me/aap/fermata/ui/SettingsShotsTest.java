@@ -42,6 +42,36 @@ public class SettingsShotsTest extends ScreenTest {
 		shots("wide");
 	}
 
+	/** Pages where a picture took the place of a paragraph. */
+	@Test
+	@Config(qualifiers = "w384dp-h832dp-night-xhdpi")
+	public void hints() throws Exception {
+		Assume.assumeNotNull(OUT);
+		System.setProperty("robolectric.pixelCopyRenderMode", "hardware");
+		MainActivityPrefs.get().applyBooleanPref(WelcomeWizard.DONE, true);
+		open();
+		for (int p : new int[]{R.id.diagnostic_log_fragment, R.id.power_settings_fragment, R.id.sleep_settings_fragment}) {
+			a.showFragment(p);
+			String n = a.getContext().getResources().getResourceEntryName(p);
+			picture("hints-" + n);
+			scrollTo(a.getAppActivity().getWindow().getDecorView(), R.string.power_tip_music, R.string.sleep_score_regular);
+			picture("hints-" + n + "-down");
+		}
+		me.aap.fermata.ui.view.ShareSheet.show(a, new me.aap.fermata.share.ShareOffer("Phone", "A song", me.aap.fermata.share.ShareOffer.KIND_ITEM,
+				java.util.List.of(new me.aap.fermata.share.ShareEntry(me.aap.fermata.share.ShareEntry.YOUTUBE, "abcdefghijk", "A song", "Artist", 1000, false, 0, 0))));
+		picture("hints-share");
+	}
+
+	private void scrollTo(android.view.View v, int... texts) {
+		if (v instanceof android.widget.TextView t) {
+			for (int i : texts) {
+				if (t.getText().toString().equals(a.getContext().getString(i))) t.requestRectangleOnScreen(new android.graphics.Rect(0, 0, t.getWidth(), t.getHeight() + 500), true);
+			}
+		} else if (v instanceof android.view.ViewGroup g) {
+			for (int i = 0; i < g.getChildCount(); i++) scrollTo(g.getChildAt(i), texts);
+		}
+	}
+
 	private void shots(String name) throws Exception {
 		Assume.assumeNotNull(OUT);
 		System.setProperty("robolectric.pixelCopyRenderMode", "hardware");

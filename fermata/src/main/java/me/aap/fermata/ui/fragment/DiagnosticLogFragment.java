@@ -159,6 +159,8 @@ public class DiagnosticLogFragment extends MainActivityFragment {
 	private LinearLayout dateChips;
 	/** The row under the search box with one toggle per group of filters (levels, time, categories, view). */
 	private LinearLayout quick;
+	/** The toggles are beside the search box (a phone), icons only. */
+	private boolean oneRow;
 	private final Group[] groups = new Group[4];
 	private int fitState = -1;
 	private int rowAnims;
@@ -527,8 +529,7 @@ public class DiagnosticLogFragment extends MainActivityFragment {
 		LinearLayout names = new LinearLayout(palette);
 		names.setOrientation(LinearLayout.VERTICAL);
 		names.setPadding(dp(14), 0, 0, 0);
-		names.addView(text(getString(R.string.diagnostic_log), 18, textPrimary, true));
-		TextView version = text(DiagnosticLog.appVersion(), 12.5f, textSecondary, false);
+		TextView version = text(DiagnosticLog.appVersion(), 14, textPrimary, true);
 		version.setTextIsSelectable(true);
 		names.addView(version);
 		top.addView(names, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
@@ -562,9 +563,6 @@ public class DiagnosticLogFragment extends MainActivityFragment {
 		});
 		rec.setOnClickListener(v -> recordingSwitch.toggle());
 		card.addView(rec);
-		TextView keeps = text(getString(R.string.diag_retention), 12, textSecondary, false);
-		keeps.setPadding(dp(14 + SettingsLook.BADGE), dp(2), 0, dp(6));
-		card.addView(keeps);
 		card.addView(prefSwitch(R.string.debug_log_toasts, R.string.debug_log_toasts_sub, MainActivityPrefs.DEBUG_LOG_TOASTS));
 		card.addView(prefSwitch(R.string.debug_log_menu, R.string.debug_log_menu_sub, MainActivityPrefs.DEBUG_LOG_MENU));
 		h.addView(card, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
@@ -637,12 +635,27 @@ public class DiagnosticLogFragment extends MainActivityFragment {
 		top.addView(stickyCount, new LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT));
 		bar.addView(top, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
 		// Not on the car screen, where there is no keyboard.
-		if (!getActivityDelegate().isCarActivity()) {
+		boolean keyboard = !getActivityDelegate().isCarActivity();
+		oneRow = compact && keyboard;
+		View filters = buildFilters();
+		if (oneRow) {
+			// A phone: the filters are icons beside the search box, not a row of their own.
+			LinearLayout row = new LinearLayout(palette);
+			row.setOrientation(LinearLayout.HORIZONTAL);
+			row.setGravity(Gravity.CENTER_VERTICAL);
+			LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f);
+			sp.setMarginEnd(dp(6));
+			row.addView(buildSearch(), sp);
+			row.addView(quick, new LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT));
+			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
+			lp.topMargin = dp(8);
+			bar.addView(row, lp);
+		} else if (keyboard) {
 			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
 			lp.topMargin = dp(8);
 			bar.addView(buildSearch(), lp);
 		}
-		bar.addView(buildFilters(), new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
+		bar.addView(filters, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
 		return bar;
 	}
 
@@ -720,10 +733,10 @@ public class DiagnosticLogFragment extends MainActivityFragment {
 			// The pickers are real dialogs, which the car screen does not allow.
 			if (car && (g == G_TIME)) continue;
 			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(WRAP_CONTENT, dp(40));
-			lp.setMarginEnd(dp(6));
+			lp.setMarginEnd((oneRow && (g == groups.length - 1)) ? 0 : dp(oneRow ? 4 : 6));
 			quick.addView(groups[g].toggle, lp);
 		}
-		all.addView(quick, qlp);
+		if (!oneRow) all.addView(quick, qlp);
 		for (int g = 0; g < groups.length; g++) {
 			if (car && (g == G_TIME)) continue;
 			all.addView(groups[g].row, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
@@ -790,7 +803,7 @@ public class DiagnosticLogFragment extends MainActivityFragment {
 	 * under the others.
 	 */
 	private void fitQuick() {
-		if ((quick == null) || (groups[G_LEVELS] == null)) return;
+		if (oneRow || (quick == null) || (groups[G_LEVELS] == null)) return;
 		int avail = quick.getWidth() - quick.getPaddingLeft() - quick.getPaddingRight();
 		if (avail <= 0) return;
 		boolean car = getActivityDelegate().isCarActivity();
@@ -889,7 +902,7 @@ public class DiagnosticLogFragment extends MainActivityFragment {
 		int target;
 		if (show) {
 			row.setVisibility(View.VISIBLE);
-			row.measure(View.MeasureSpec.makeMeasureSpec(Math.max(1, quick.getWidth()), View.MeasureSpec.EXACTLY),
+			row.measure(View.MeasureSpec.makeMeasureSpec(Math.max(1, ((View) row.getParent()).getWidth()), View.MeasureSpec.EXACTLY),
 					View.MeasureSpec.UNSPECIFIED);
 			target = row.getMeasuredHeight();
 		} else {

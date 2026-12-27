@@ -248,13 +248,13 @@
     <string name="car_mode_where_pickers">Add to playlist, downloads and menus</string>
     <string name="car_mode_where_settings">Settings and Audio effects</string>
     <string name="car_mode_sliders">Sliders: hold Next to grab one, then Previous / Next move it. Hold again to let go</string>
-    <string name="car_mode_footnote">Works while Android Auto is connected. The selected item gets an outline, which fades after a few seconds. Over fullscreen video the keys do what they\'re bound to, unless a menu, picker or the All in One card is open over it. Everywhere else the keys do what they\'re bound to too.</string>
+    <string name="car_mode_footnote">Works while Android Auto is connected. Over fullscreen video the keys keep their usual actions, unless a menu or card is open.</string>
     <string name="car_mode_demo_first">Next: selects</string>
     <string name="car_mode_demo_next">Next: moves along</string>
     <string name="car_mode_demo_hold">Hold Next: opens</string>
     <string name="key_tester_idle">Press any key</string>
     <string name="key_tester_idle_sub">Keyboard, remote, headset or steering wheel</string>
-    <string name="key_tester_notice">Bound actions are paused while this page is open, so nothing plays, pauses or skips. Press Back twice to leave. Tap a key to change its binding.</string>
+    <string name="key_tester_notice">Keys do nothing else while this page is open. Tap a key to change its action, press Back twice to leave.</string>
     <string name="key_tester_media">Media</string>
     <string name="key_tester_volume_voice">Volume and voice</string>
     <string name="key_tester_navigation">Navigation</string>
@@ -601,7 +601,7 @@
     <string name="spotify_import_load">Load</string>
     <string name="spotify_import_add_link">Add Spotify link</string>
     <string name="spotify_import_no_links">No Spotify playlist or album links found. In Spotify, use Share &gt; Copy link to playlist, then paste it here.</string>
-    <string name="spotify_import_intro">Tap a playlist to choose its tracks; everything is selected by default. Only public playlists can be imported, and Spotify shares at most the first 100 tracks of a playlist this way. No accounts or API keys are needed.</string>
+    <string name="spotify_import_intro">Tap a playlist to choose its tracks. Public playlists only, up to the first 100 tracks each. No account needed.</string>
     <string name="spotify_import_empty">No Spotify playlists yet. Tap \"Add Spotify link\" to paste one.</string>
     <string name="spotify_import_search_hint">Search by name</string>
     <string name="spotify_import_no_match">Nothing matches your search.</string>
@@ -644,7 +644,7 @@
     <string name="spotify_import_nothing_matched">None of the selected tracks could be matched to a YouTube video.</string>
     <string name="spotify_import_done">Imported %1$d videos into %2$d playlists.</string>
     <string name="spotify_import_done_skipped">Imported %1$d videos into %2$d playlists. %3$d tracks had no YouTube match and were skipped.</string>
-    <string name="spotify_import_intro_account">Tap \"My Spotify playlists\" to pick from your account, or paste links to any public playlist. Playlists you own or collaborate on are read in full; others (e.g. made by Spotify) come from their public page, which shows at most the first 100 tracks.</string>
+    <string name="spotify_import_intro_account">Pick from \"My Spotify playlists\", or paste links to public ones. Playlists that are not yours stop at 100 tracks.</string>
     <string name="spotify_my_playlists">My Spotify playlists</string>
     <string name="spotify_liked_songs">Liked Songs</string>
     <string name="spotify_liked_chip">Liked Songs</string>
@@ -664,7 +664,7 @@
     <string name="spotify_list_failed">Couldn\'t load your Spotify playlists: %1$s</string>
     <string name="spotify_login">Log in to Spotify</string>
     <string name="spotify_login_sub">Opens the Spotify login page in your browser</string>
-    <string name="spotify_login_question">Log in to Spotify to import your own playlists (private ones too) and Liked Songs, in full. You can also paste a link to any public playlist without logging in.</string>
+    <string name="spotify_login_question">Log in to import your own playlists and Liked Songs in full? Public playlists work without it, by link.</string>
     <string name="spotify_logout">Log out of Spotify</string>
     <string name="spotify_logged_in">Logged in to Spotify</string>
     <string name="spotify_logged_out">Logged out of Spotify</string>
@@ -685,7 +685,7 @@
     <string name="spotify_remove_from_list">Remove from this list</string>
     <string name="spotify_picker_summary">%1$d of %2$d playlists selected</string>
     <string name="spotify_add_this_playlist">Add this playlist to the import</string>
-    <string name="spotify_browse_note">Just looking: YouTube videos are matched once you add this playlist (here, or by ticking it in the list and tapping Add).</string>
+    <string name="spotify_browse_note">Just looking. Videos are matched once you add this playlist.</string>
     <string name="spotify_picker_add">Add (%1$d)</string>
     <string name="spotify_already_added">Added, loading…</string>
     <string name="spotify_matching_stop">Stop matching</string>
@@ -957,9 +957,12 @@
     <string name="share_default_title">Shared</string>
     <string name="share_nothing">There is nothing here to share.</string>
     <string name="share_nearby">Nearby phones</string>
-    <string name="share_searching">Looking for phones… Open zrAuto on the other phone. No Wi-Fi around? Turn on the hotspot on one phone and join it from the other; no internet needed.</string>
-    <string name="share_no_network">This phone is not on Wi-Fi and its hotspot is off. Join the same Wi-Fi as the other phone, or turn on the hotspot on one and join it from the other; no internet needed.</string>
-    <string name="share_no_answer">There are other devices here, but zrAuto is not answering on them. Open the latest zrAuto on the other phone and keep it on the screen, with “Let nearby phones send to me” on in Settings. Still looking…</string>
+    <string name="share_searching">Open zrAuto on the other phone.</string>
+    <string name="share_searching_title">Looking for phones…</string>
+    <string name="share_no_network_title">Not connected</string>
+    <string name="share_no_answer_title">zrAuto does not answer there</string>
+    <string name="share_no_network">Join the same Wi-Fi on both phones, or use one phone\'s hotspot. No internet needed.</string>
+    <string name="share_no_answer">Open the latest zrAuto on the other phone, with “Let nearby phones send to me” on.</string>
     <string name="share_as_link">Share as link</string>
     <string name="share_link_on_phone">Share links from the phone.</string>
     <string name="share_with_downloads">With downloads (%s)</string>
@@ -1114,12 +1117,12 @@
     <string name="diagnostic_log">Diagnostic log</string>
     <string name="debug_log_enabled">Record diagnostic log</string>
     <string name="debug_log_toasts">Show events on screen</string>
-    <string name="debug_log_toasts_sub">See problems as they happen, for example while driving</string>
-    <string name="debug_log_menu">Show the log in the main menu</string>
-    <string name="debug_log_menu_sub">Open it without going through Settings</string>
+    <string name="debug_log_toasts_sub">See problems as they happen</string>
+    <string name="debug_log_menu">Show in the main menu</string>
+    <string name="debug_log_menu_sub">Open it without Settings</string>
     <string name="diag_recording">Recording</string>
-    <string name="diag_recording_on">New events are being recorded</string>
-    <string name="diag_recording_off">Not recording. Switch it on to record events.</string>
+    <string name="diag_recording_on">Keeps the newest 1000 lines</string>
+    <string name="diag_recording_off">Off</string>
     <string name="diag_count_short">%1$d of %2$d</string>
     <string name="diag_shown_count">%1$d of %2$d entries shown</string>
     <string name="diag_filter_levels">Levels</string>
@@ -1134,7 +1137,6 @@
     <string name="diag_time_from_any">From…</string>
     <string name="diag_time_to_any">To…</string>
     <string name="diag_time_clear">Any time</string>
-    <string name="diag_retention">Keeps the newest 1000 lines in memory; a file in the app mirrors them and is trimmed once it passes about 250 KB. Nothing expires by age. Clear deletes both.</string>
     <string name="diag_section_level">Level</string>
     <string name="diag_section_categories">Categories</string>
     <string name="diag_section_view">View</string>
@@ -1145,7 +1147,7 @@
     <string name="diag_cat_all">All</string>
     <string name="diag_cat_none">None</string>
     <string name="diag_cat_hint">Tap a category to show or hide it. Hold one to show only that.</string>
-    <string name="diag_search_hint">Search the log</string>
+    <string name="diag_search_hint">Search</string>
     <string name="diag_newest_first">Newest first</string>
     <string name="diag_live">Live</string>
     <string name="diag_classic">Classic</string>
@@ -1168,7 +1170,7 @@
     <string name="diagnostic_log_copied">Diagnostic log copied to the clipboard.</string>
     <string name="diagnostic_log_copy_failed">Failed to copy: the log may be too large to copy at once. Try Share instead.</string>
     <string name="diagnostic_log_empty">Nothing recorded yet.</string>
-    <string name="diagnostic_log_disabled">Diagnostic logging is off. Turn on Record diagnostic log in Settings to start recording.</string>
+    <string name="diagnostic_log_disabled">Recording is off. Switch it on above.</string>
     <string name="unlock_phone_and_grant">Unlock the phone and grant the requested permissions.</string>
     <string name="screen_capture_rejected">Screen capture request rejected.</string>
     <string name="accessibility_dsc">The accessibility service is used by zrAuto Mirror to simulate touch screen events.</string>
@@ -1249,7 +1251,7 @@
     <string name="music_queue_short">Queue</string>
     <string name="music_queue_hide">Hide queue</string>
     <string name="music_drag_reorder">Drag to reorder</string>
-    <string name="music_queue_empty">The music queue is empty. Long press a song, a favourite or a playlist and choose \"Play as music\" or \"Add into music queue\".</string>
+    <string name="music_queue_empty">The music queue is empty. Hold a song or a playlist and choose \"Play as music\".</string>
     <string name="music_nothing_playing">Nothing playing</string>
     <string name="music_nothing_to_play">Nothing to play here</string>
     <string name="music_cant_play_current">This can\'t be played as music</string>
@@ -1472,7 +1474,7 @@
     <string name="prefs_sub_addons">Turn optional features on or off</string>
     <string name="all_in_one_sub">One card with the actions you pick</string>
     <string name="all_in_one_aa_sub">The car screen\'s own All in One card</string>
-    <string name="all_in_one_tagline">Every action you reach for, one tap (or one steering wheel press) away. Bind it to a key or a floating button</string>
+    <string name="all_in_one_tagline">Every action you reach for, one tap or key press away</string>
     <string name="all_in_one_grid">Grid size</string>
     <string name="all_in_one_grid_2">Large</string>
     <string name="all_in_one_grid_3">Medium</string>
@@ -1502,7 +1504,7 @@
     <string name="car_mode_web_hold_next">On a page: open or press the selected one</string>
     <string name="car_mode_web_hold_prev">On a page: go back</string>
     <string name="car_mode_section_web">YouTube and web pages</string>
-    <string name="car_mode_where_web">YouTube and browser pages (not in fullscreen, and not while YouTube search or Up next is open, which move like a list)</string>
+    <string name="car_mode_where_web">YouTube and browser pages, not in fullscreen</string>
     <string name="car_mode_where_all_in_one">The All in One card: Next on the last action goes back to the first</string>
     <string name="ytdl_nothing_playing">Nothing from YouTube is playing</string>
     <string name="share_video_none">Only YouTube videos can be shared</string>
@@ -1540,7 +1542,7 @@
     <string name="data_usage_total_since">%1$s in total since counting started</string>
     <string name="data_usage_no_hours">hourly detail is only kept for 2 months</string>
     <string name="data_usage_footer_since">Counting since %1$s</string>
-    <string name="data_usage_footer_note">Counts everything this app sends and receives while it runs: YouTube, downloads, thumbnails, browsing and other streams.</string>
+    <string name="data_usage_footer_note">Everything zrAuto sends and receives: YouTube, downloads, pictures and streams.</string>
     <string name="data_usage_unsupported">This device does not report per-app data usage, so nothing can be counted.</string>
     <string name="data_usage_networks">Count data used over</string>
     <string name="data_usage_networks_all">All networks</string>
@@ -1586,7 +1588,7 @@
     <string name="thumb_quality_high">High (largest cache)</string>
     <string name="thumb_quality_balanced">Balanced</string>
     <string name="thumb_quality_saver">Data saver (smallest cache, less data)</string>
-    <string name="thumb_quality_highest">Highest (experimental): a still taken from the video itself, up to 4K. Slower, more data, and a still can be a poor frame</string>
+    <string name="thumb_quality_highest">Highest (experimental): a still from the video, up to 4K. Slower, more data</string>
     <string name="image_cache_limit">Image cache size limit</string>
     <string name="image_cache_limit_100">100 MB</string>
     <string name="image_cache_limit_250">250 MB</string>
@@ -1923,8 +1925,8 @@
     <string name="sync_notif_adding">Adding songs from phones…</string>
     <string name="auto_sync_checks_on">Automatic checks: On</string>
     <string name="auto_sync_checks_off">Automatic checks: Off</string>
-    <string name="auto_sync_auto_caption">Off keeps your playlists, sources and schedule, and only stops the automatic checks. Sync still works from the playlist menu.</string>
-    <string name="auto_sync_sources_caption">Spotify: the playlist with the same name in your Spotify account. Phones: the same name on phones running zrAuto on this Wi-Fi.</string>
+    <string name="auto_sync_auto_caption">Off stops the automatic checks only. Sync still works from the playlist menu.</string>
+    <string name="auto_sync_sources_caption">The playlist with the same name on Spotify, or on phones with zrAuto on this Wi-Fi.</string>
     <string name="auto_sync_period_caption">Auto: once, when the app starts. Every hour and every day also check while the app stays open.</string>
     <string name="auto_sync_paused">Paused</string>
     <string name="auto_sync_picked">%1$d picked</string>

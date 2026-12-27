@@ -56,6 +56,7 @@ public class WatchOnTest extends ScreenTest {
 	private static int ids;
 	private List<MusicTrackItem> t;
 	private MediaEngine page;
+	private int onPage;
 
 	@Before
 	public void setUp() throws Exception {
@@ -70,9 +71,10 @@ public class WatchOnTest extends ScreenTest {
 		assertTrue(t.get(1).isAudioOnlyDownload() && t.get(1).isDownloaded());
 		page = (MediaEngine) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{MediaEngine.class}, (o, m, args) -> {
 			if (m.getName().equals("getId")) return MediaPrefs.MEDIA_ENG_YT;
-			if (m.getName().equals("getSource") || m.getName().equals("getQueueItem") || m.getName().equals("getFavoritableItem")) return t.get(0);
+			if (m.getName().equals("getSource") || m.getName().equals("getQueueItem") || m.getName().equals("getFavoritableItem")) return t.get(onPage);
 			if (m.getName().equals("hashCode")) return 1;
 			if (m.getName().equals("equals")) return o == args[0];
+			if (m.getName().equals("getSpeed")) return Completed.completed(1f);
 			if (FutureSupplier.class.isAssignableFrom(m.getReturnType())) return Completed.completed(0L);
 			Class<?> r = m.getReturnType();
 			return (r == boolean.class) ? (Object) false : (r == int.class) ? (Object) 0 : (r == float.class) ? (Object) 0f :
@@ -155,5 +157,21 @@ public class WatchOnTest extends ScreenTest {
 		MusicPlayer.setYoutubeAudioMode(false);
 		assertEquals(R.id.music_addon, a.getActiveFragment().getFragmentId());
 		fromTheFile(true);
+		// The page is stuck with a song that is on the phone: "Playing the downloaded copy" is the file, not that page again.
+		a.showFragment(R.id.home_fragment);
+		run(300);
+		youtubeTab(true);
+		onPage = 1;
+		var cb = a.getMediaSessionCallback();
+		cb.setEngine(page);
+		cb.onEngineStarted(page);
+		online(true);
+		YtOffline.switchToDownloaded(a, t.get(1), 5000);
+		online(false);
+		run(200);
+		MediaEngine now = cb.getEngine();
+		assertTrue("still the page", (now == null) || (now.getId() != MediaPrefs.MEDIA_ENG_YT));
+		assertTrue(MusicPlayer.isYoutubeAudioMode());
+		assertFalse(YtOffline.isForcedStream(t.get(1).getVideoId()));
 	}
 }

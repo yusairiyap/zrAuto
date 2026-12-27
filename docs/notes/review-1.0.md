@@ -48,6 +48,13 @@ Six read-only reviews of the whole branch. Read from the code, not reproduced on
   (`movingOn`) nor to a pause YouTube's page reports (`MediaSessionCallback.pausedByPage`).
 - [x] Memory and speed: station covers kept by size (20 MB, were up to 40), what is known of videos copied only for something new, channels looked up for
   the queue saved in groups, play history and stations read ahead at the start, the ambient light script rests while its page is hidden.
+- [x] A song stuck on YouTube's page although it is on the phone (log of 2a8b807): `MusicPlayer.play` found "the same song" on the page and left it
+  there (`continueAsMusic`), so "Playing the downloaded copy" and every Play after it changed nothing. Downloaded: now `playTrack`, from the file.
+  A page that loses the video mid-song (paused by itself, `readyState` 0, player state -1) goes to the file after 3 s, where it was
+  (`YoutubeMediaEngine.lostCheck`), instead of at the user's Play plus the stall wait. Not downloaded: as before.
+- [x] The page scrolled past beside a square video: the ambient light that `hideAmbientLight` hides was also the pane's background. Black now.
+- [x] Long texts: pictures with a few words (`ui/view/Hints`: Share with nobody found, battery tips, the sleep score), about 35 others shortened.
+  On a phone the Diagnostic log's filters are icons beside its search box (`oneRow`).
 
 ## Open
 

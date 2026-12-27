@@ -15,7 +15,7 @@
     <string name="glass_settings">UI style</string>
     <string name="glass_settings_sub">Normal or glass bars and cards, with a live preview</string>
     <string name="glass_hint">Blurs what is behind the bars, buttons, menus and cards. Some changes show the next time a page opens.</string>
-    <string name="glass_no_blur">This Android version can\'t blur in real time (that needs Android 12): glass shows as a tinted, see-through surface instead.</string>
+    <string name="glass_no_blur">Real-time blur needs Android 12: glass is a tinted, see-through surface here.</string>
     <string name="glass_sec_style">Style</string>
     <string name="glass_sec_tune">Customize</string>
     <string name="glass_sec_where">Where</string>

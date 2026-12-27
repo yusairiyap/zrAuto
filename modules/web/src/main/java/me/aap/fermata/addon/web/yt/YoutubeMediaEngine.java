@@ -268,12 +268,9 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 
 		// Downloaded: carries on from the file, from the very same spot -- no popup needed.
 		if ((id != null) && YtOffline.hasCopy(id)) {
-			// Streamed on purpose (forceStream) but the connection gave out: the file after all.
-			if (YtOffline.isForcedStream(id)) YtOffline.clearForcedStream();
-			PlayableItem item = currentAsItem(a, id);
 			web.getPosition().main().onCompletion((pos, err) -> {
 				if (cb.getEngine() != this) return;
-				YtOffline.switchToDownloaded(a, item, ((pos == null) || (pending != null)) ? 0 : pos);
+				toFile(a, id, ((pos == null) || (pending != null)) ? 0 : pos);
 			});
 			return;
 		}
@@ -381,6 +378,7 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 
 	void playing(String data) {
 		lastPauseAsked = false;
+		lostId = null;
 		earlyEndPaused = null;
 		// A pause asked of a page that was not playing brings no 'paused' to use this up. Left set, the next pause the page made by
 		// itself (how a song ends now and then, see probePagePause()) passed for the app's own and nothing played after it.
@@ -1182,9 +1180,55 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 			probePagePause();
 		}
 
+		if (!lastPauseAsked && cb.isPlaying() && (currentVideoId != null) && (cb.getEstimatedPosition() > 3000)) {
+			lostId = currentVideoId;
+			lostPos = cb.getEstimatedPosition();
+			web.removeCallbacks(lostCheck);
+			web.postDelayed(lostCheck, 3000);
+		}
+
 		ignorePause = true;
 		cb.pausedByPage();
 		ignorePause = false;
+	}
+
+	// The video that was playing when the page paused itself, and how far it was: see lostCheck().
+	@Nullable
+	private String lostId;
+	private long lostPos;
+	private final Runnable lostCheck = this::lostCheck;
+
+	/**
+	 * The page paused itself mid-song. When the connection gives out it can lose the video altogether (0:00, not started, nothing
+	 * loaded), and then no Play brings it back: a downloaded song goes on from its file, from where it was.
+	 */
+	private void lostCheck() {
+		String id = lostId;
+		if (!isLost(id)) return;
+		web.evaluateJavascript("(function() { try {\n" +
+				"  var v = document.querySelector('video'), p = document.querySelector('#movie_player') || document.querySelector('.html5-video-player');\n" +
+				"  return !!v && v.paused && (v.readyState === 0) && (!p || !p.getPlayerState || (p.getPlayerState() === -1)) && (location.href.indexOf('" + id + "') >= 0);\n" +
+				"} catch (x) { return false; } })()", r -> {
+			if (!"true".equals(r) || !isLost(id)) return;
+			DiagnosticLog.w(LogCat.YT, "the page lost the video: from the file", "id=" + id, "pos=" + lostPos);
+			me.aap.fermata.util.NetworkState.hintFailure();
+			toFile(MainActivityDelegate.get(web.getContext()), id, lostPos);
+		});
+	}
+
+	private boolean isLost(@Nullable String id) {
+		return (id != null) && id.equals(lostId) && id.equals(currentVideoId) && (cb.getEngine() == this) && !lastPauseAsked && !switching &&
+				(cb.getPlaybackState().getState() == PlaybackStateCompat.STATE_PAUSED) && YtOffline.hasCopy(id);
+	}
+
+	/** Goes on with the downloaded copy of {@code id}. */
+	private void toFile(MainActivityDelegate a, String id, long pos) {
+		// Streamed on purpose (forceStream) but the connection gave out: the file after all.
+		if (YtOffline.isForcedStream(id)) YtOffline.clearForcedStream();
+		// (Once the page lost the video its own position is 0:00.)
+		long at = ((pos < 1000) && id.equals(lostId)) ? lostPos : pos;
+		lostId = null;
+		YtOffline.switchToDownloaded(a, currentAsItem(a, id), at);
 	}
 
 	// When the page's own pause was last looked into (SystemClock#elapsedRealtime()), see probePagePause().

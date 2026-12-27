@@ -74,9 +74,9 @@
 
     <!-- Setup -->
     <string name="wz_backup_title">Back up, or bring it all back</string>
-    <string name="wz_backup_text">Already have a backup? Restore it and everything comes back as it was. Otherwise, turn on automatic backups so your settings and playlists are never lost.</string>
+    <string name="wz_backup_text">Have a backup? Restore it now. Otherwise, turn on automatic backups.</string>
     <string name="wz_restore_title">I already have a backup</string>
-    <string name="wz_restore_text">Pick the backup file with the system\'s file picker. Google Drive works there too. The app restarts once it is restored.</string>
+    <string name="wz_restore_text">Pick the backup file; Google Drive works too. The app restarts once it is restored.</string>
     <string name="wz_restore_button">Restore from a backup</string>
     <string name="wz_autobackup">Back up automatically</string>
     <string name="wz_autobackup_sub">Saves a backup zip on its own</string>
@@ -87,7 +87,7 @@
     <string name="wz_backing_up">Backing up…</string>
 
     <string name="wz_ask_title">Will you use it in your car?</string>
-    <string name="wz_ask_text">With Android Auto connected, zrAuto can follow your steering wheel and go easy on your battery and data. Say yes and we set that up next.</string>
+    <string name="wz_ask_text">zrAuto can follow your steering wheel, and go easy on battery and data. Say yes and we set that up next.</string>
     <string name="wz_ask_yes">Yes, in my car</string>
     <string name="wz_ask_yes_sub">Android Auto and steering wheel keys</string>
     <string name="wz_ask_no">Just on my phone</string>
@@ -109,7 +109,7 @@
     <string name="wz_carset_hint">Open zrAuto on the car screen to try it. Everything here is in Settings too.</string>
 
     <string name="wz_keys_title">Your steering wheel keys</string>
-    <string name="wz_keys_text">Press a button on your steering wheel, or tap a key below, and see exactly what zrAuto gets and what it does. Tap and hold to try a long press.</string>
+    <string name="wz_keys_text">Press a steering wheel button, or tap a key below, to see what it does. Hold to try a long press.</string>
     <string name="wz_keys_idle">Press a key</string>
     <string name="wz_keys_idle_sub">On your steering wheel, or tap one below</string>
     <string name="wz_keys_pressing">Pressed</string>
