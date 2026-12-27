@@ -74,6 +74,7 @@ public class CarBrowserTest {
 		lib.getPrefs().setAudioEnginePref(MediaPrefs.MEDIA_ENG_EXO);
 		// Kept in memory from the test before.
 		DiscoverPrefs.store().applyBooleanPref(DiscoverPrefs.CAR_CLASSIC, false);
+		DiscoverPrefs.store().applyBooleanPref(DiscoverPrefs.CAR_LAST, true);
 		DiscoverPrefs.store().applyBooleanPref(DiscoverPrefs.CAR_TAB_BROWSE, true);
 		DiscoverPrefs.store().applyStringArrayPref(DiscoverPrefs.CAR_ROWS_HIDDEN, new String[0]);
 		NavBarMediator.setTabHidden(DiscoverPrefs.store(), "folders", false);
@@ -349,6 +350,70 @@ public class CarBrowserTest {
 		assertEquals(later, MusicPlayer.getCurrentTrack(cb));
 		long pos = get(cb.getEngine().getPosition());
 		assertTrue(pos + " from " + left, pos >= left - 500);
+	}
+
+	private boolean picture;
+
+	private void offered(MediaSessionCallback c, String title) {
+		for (int i = 0; (i < 100) && ((c.getSentMetadata() == null) || (c.getSentMetadata().getBitmap("android.media.metadata.ALBUM_ART") == null)); i++) run(50);
+		var st = c.getSession().getController().getPlaybackState();
+		assertEquals(android.support.v4.media.session.PlaybackStateCompat.STATE_PAUSED, st.getState());
+		assertTrue((st.getActions() & android.support.v4.media.session.PlaybackStateCompat.ACTION_PLAY) != 0);
+		var md = c.getSentMetadata();
+		assertNotNull("nothing on the card", md);
+		assertEquals(title, md.getDescription().getTitle().toString());
+		// The same as while it played (these files have no cover, and the app's icon is not drawn here).
+		assertEquals(picture, md.getDescription().getIconBitmap() != null);
+	}
+
+	/** The card of Android Auto's dashboard: the last song, ready to play, after a stop and after the app was started anew. */
+	@Test
+	public void theLastSongIsOffered() throws Exception {
+		List<PlayableItem> songs = get(playlist(3).getPlayableChildren(false));
+		assertTrue(MusicPlayer.playList(cb, songs, 1));
+		awaitPlaying();
+		run(5000);
+		MusicTrackItem at = MusicPlayer.getCurrentTrack(cb);
+		String title = cb.getPublishedMetadata().getDescription().getTitle().toString();
+		picture = cb.getPublishedMetadata().getDescription().getIconBitmap() != null;
+		cb.onStop();
+		run(500);
+		assertNull(cb.getEngine());
+		root(AUTO, 0);
+		run(500);
+		offered(cb, title);
+		s.onDestroy();
+
+		s = Robolectric.setupService(FermataMediaService.class);
+		lib = (DefaultMediaLib) s.getLib();
+		cb = s.callback;
+		run(1000);
+		root(AUTO, 0);
+		offered(cb, title);
+		cb.onPlay();
+		awaitPlaying();
+		assertEquals(at.getId(), MusicPlayer.getCurrentTrack(cb).getId());
+		assertNotNull(cb.getSentMetadata());
+
+		// The user would rather have it empty: until something plays.
+		DiscoverPrefs.store().applyBooleanPref(DiscoverPrefs.CAR_LAST, false);
+		run(100);
+		assertNotNull("taken from under a song that plays", cb.getSentMetadata());
+		cb.onStop();
+		run(500);
+		root(AUTO, 0);
+		run(1000);
+		assertNull(cb.getSentMetadata());
+		assertTrue(MusicPlayer.playList(cb, songs, 1));
+		awaitPlaying();
+		assertNotNull(cb.getSentMetadata());
+		cb.onStop();
+		run(500);
+		assertNull(cb.getSentMetadata());
+		// Switched on again: there at once.
+		DiscoverPrefs.store().applyBooleanPref(DiscoverPrefs.CAR_LAST, true);
+		run(500);
+		offered(cb, title);
 	}
 
 	@Test

@@ -137,3 +137,10 @@ https://developer.android.com/training/cars/media/enable-playback
 
 "Remember what I play" (`HISTORY`) is Recently played only; "Count my plays" (`COUNT_PLAYS`) is Most played and what genres, moods and New releases
 learn from. With the first off a song's time is kept as a negative number: never shown, but `Taste` still knows it was listened to lately.
+
+**The card before anything plays** ("zrAuto Media Service / Tap to open", dead buttons): `MediaSessionCallback#prepare` restores the last song paused, but its
+metadata was dropped as stale (`publishMetadata` compared it with `getCurrentItem()`, null without an engine), so the card had only the service's label. Now the
+restored item counts (`getResumeItem`), and `setResumeState` publishes its title, artist and cover through `buildMetadata`. After a stop nothing was restored;
+`onCarConnected` (from `CarBrowser#root`, the simple folder list included) does it. **`CAR_LAST`** ("Show the last track", Android Auto screen settings, on by
+default): off, the session is given no metadata until something plays (`sendMetadata`, `played`). The service's label is just "zrAuto" now.
+`CarBrowserTest.theLastSongIsOffered`. Not confirmed in a car.

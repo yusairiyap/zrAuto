@@ -105,6 +105,8 @@
     <string name="car_media_tab_recent_sub">What you played, by day</string>
     <string name="car_media_tab_browse">Browse tab</string>
     <string name="car_media_tab_browse_sub">New releases, trending, stations, moods and genres</string>
+    <string name="car_media_last">Show the last track</string>
+    <string name="car_media_last_sub">On Android Auto\'s card, ready to play. Off: empty until you play something</string>
     <string name="car_media_classic">Simple folder list</string>
     <string name="car_media_classic_sub">The old screen. Reconnect Android Auto to see it</string>
     <string name="car_media_rows">Rows on its Home tab</string>

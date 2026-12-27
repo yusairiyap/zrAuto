@@ -171,7 +171,9 @@ final class CarBrowser {
 	/** The root for {@code client}, or null when it is to have the library's own folders (not a car, or the user prefers them). */
 	@Nullable
 	BrowserRoot root(String client, @Nullable Bundle hints, Bundle extras) {
-		if (!CARS.contains(client) || DiscoverPrefs.is(DiscoverPrefs.CAR_CLASSIC)) return null;
+		if (!CARS.contains(client)) return null;
+		cb.onCarConnected();
+		if (DiscoverPrefs.is(DiscoverPrefs.CAR_CLASSIC)) return null;
 		inUse = true;
 		int limit = (hints == null) ? 0 : hints.getInt(BROWSER_ROOT_HINTS_KEY_CUSTOM_BROWSER_ACTION_LIMIT, 0);
 		browseActions = limit > 0;
@@ -220,6 +222,7 @@ final class CarBrowser {
 	}
 
 	private void prefsChanged(List<Pref<?>> prefs) {
+		if (prefs.contains(DiscoverPrefs.CAR_LAST)) cb.onCarLastChanged();
 		if (prefs.contains(DiscoverPrefs.CAR_BUTTONS)) App.get().run(cb::refreshButtons);
 		if (prefs.contains(DiscoverPrefs.CAR_TAB_BROWSE) || prefs.contains(DiscoverPrefs.CAR_TAB_RECENT)) changed(ROOT);
 		if (prefs.contains(DiscoverPrefs.CAR_ROWS) || prefs.contains(DiscoverPrefs.CAR_ROWS_HIDDEN)) changed(HOME);

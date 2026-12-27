@@ -117,6 +117,7 @@ import me.aap.fermata.action.Key;
 import me.aap.fermata.action.KeyTester;
 import me.aap.fermata.addon.music.MusicPlayer;
 import me.aap.fermata.addon.music.MusicTrackItem;
+import me.aap.fermata.discover.DiscoverPrefs;
 import me.aap.fermata.media.engine.AudioEffects;
 import me.aap.fermata.media.engine.BufferingIndicator;
 import me.aap.fermata.media.engine.MediaEngine;
@@ -649,10 +650,70 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		resumePos = pos;
 		DiagnosticLog.log(LogCat.RESUME, "restored paused", "item=" + i, "pos=" + (pos / 1000) + 's');
 		setPlaybackState(createPlayingState(i, STATE_PAUSED, 0, pos, 1f));
-		i.getMediaData().main().onSuccess(md -> {
-			if ((resumeItem == i) && (getEngine() == null)) publishMetadata(md, i);
-		});
+		// Its title and cover, or Android Auto's card has only the app's name, "Tap to open" and dead buttons.
+		i.getMediaData().main().then(md -> i.getMediaDescription().main().then(dsc -> {
+			MediaMetadataCompat.Builder b = new MediaMetadataCompat.Builder(md);
+			FutureSupplier<MediaMetadataCompat> full = buildMetadata(i, b, md, dsc);
+			// The words do not wait for the cover, which may have to be fetched.
+			if (!full.isDone()) publishResumed(b.build(), i);
+			return full.main().then(m -> {
+				publishResumed(m, i);
+				return completedVoid();
+			});
+		})).onFailure(err -> DiagnosticLog.w(LogCat.RESUME, "nothing to show of the restored item", "item=" + i, err));
 	}
+
+	private void publishResumed(MediaMetadataCompat md, PlayableItem i) {
+		if ((resumeItem != i) || (getEngine() != null)) return;
+		publishMetadata(md, i);
+		// The notification is built from it.
+		setPlaybackState(getPlaybackState());
+	}
+
+	// A car asked for the media screen in this run of the app.
+	private boolean carConnected;
+	// Something was heard since the start or the last stop: what is on the card is no longer just what was played last.
+	private boolean played;
+
+	/**
+	 * A car's media screen connected: after a stop there is nothing on its card, so what was played last is offered again,
+	 * paused, unless the user wants the card empty (DiscoverPrefs#CAR_LAST).
+	 */
+	void onCarConnected() {
+		carConnected = true;
+		if (!DiscoverPrefs.is(DiscoverPrefs.CAR_LAST)) {
+			sendMetadata();
+			return;
+		}
+		int st = getPlaybackState().getState();
+		// (Before the first state the start's own prepare() is on its way.)
+		if ((getEngine() == null) && ((st == STATE_STOPPED) || (st == STATE_ERROR))) onPrepare();
+	}
+
+	/** The setting was switched: the card follows at once. */
+	void onCarLastChanged() {
+		if (!carConnected) return;
+		if (DiscoverPrefs.is(DiscoverPrefs.CAR_LAST)) onCarConnected();
+		sendMetadata();
+	}
+
+	private void sendMetadata() {
+		MediaMetadataCompat m = publishedMetadata;
+		if (carConnected && !played && !DiscoverPrefs.is(DiscoverPrefs.CAR_LAST)) m = null;
+		else if (m != null) m = forCar(m);
+		sentMetadata = m;
+		session.setMetadata(m);
+	}
+
+	@Nullable
+	private MediaMetadataCompat sentMetadata;
+
+	/** What the session, and so the car, has. */
+	@Nullable
+	MediaMetadataCompat getSentMetadata() {
+		return sentMetadata;
+	}
+
 
 	/** Plays the item {@link #prepare()} restored, from where it was left off. */
 	private FutureSupplier<Void> resume() {
@@ -976,6 +1037,8 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			setPlaybackState(state);
 		}
 
+		played = false;
+		if (carConnected && !DiscoverPrefs.is(DiscoverPrefs.CAR_LAST)) sendMetadata();
 		dropSessionQueue();
 		session.setActive(false);
 	}
@@ -2270,7 +2333,8 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 
 	/** Only what belongs to the item playing right now goes out: a late answer for an earlier one is dropped. */
 	private void publishMetadata(MediaMetadataCompat m, PlayableItem forItem) {
-		if (forItem != getCurrentItem()) {
+		// Nothing plays yet for what was restored paused at the start.
+		if ((forItem != getCurrentItem()) && (forItem != getResumeItem())) {
 			DiagnosticLog.log(LogCat.META, "stale metadata dropped", "for=" + forItem, "playing=" + getCurrentItem());
 			return;
 		}
@@ -2281,7 +2345,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 
 	private void publishMetadata(MediaMetadataCompat m) {
 		publishedMetadata = m;
-		session.setMetadata(forCar(m));
+		sendMetadata();
 	}
 
 	/** With a square cover while a car's media screen is used, which puts a wide one small in the middle of its place. */
@@ -2619,6 +2683,10 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		}
 		currentState = state;
 		int st = state.getState();
+		if ((st == STATE_PLAYING) && !played) {
+			played = true;
+			if (carConnected && !DiscoverPrefs.is(DiscoverPrefs.CAR_LAST)) sendMetadata();
+		}
 		PlaybackCalm.onState(st);
 		// Paused, stopped, an error...: whatever was stalled isn't anymore. Not on the way to the next
 		// item (skipping, connecting): its loading circle stays until it plays.

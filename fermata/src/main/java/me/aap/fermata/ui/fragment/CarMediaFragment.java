@@ -105,6 +105,7 @@ public class CarMediaFragment extends ReorderListFragment {
 			e.removePref(DiscoverPrefs.CAR_TAB_RECENT);
 			e.removePref(DiscoverPrefs.CAR_TAB_BROWSE);
 			e.removePref(DiscoverPrefs.CAR_CLASSIC);
+			e.removePref(DiscoverPrefs.CAR_LAST);
 		}
 		for (Runnable r : syncers) r.run();
 	}
@@ -148,6 +149,7 @@ public class CarMediaFragment extends ReorderListFragment {
 		section(box, R.string.car_media_section);
 		sw(box, R.string.car_media_tab_recent, R.string.car_media_tab_recent_sub, DiscoverPrefs.CAR_TAB_RECENT, on);
 		if (MusicPlayer.hasYoutube()) sw(box, R.string.car_media_tab_browse, R.string.car_media_tab_browse_sub, DiscoverPrefs.CAR_TAB_BROWSE, on);
+		sw(box, R.string.car_media_last, R.string.car_media_last_sub, DiscoverPrefs.CAR_LAST, null);
 		sw(box, R.string.car_media_classic, R.string.car_media_classic_sub, DiscoverPrefs.CAR_CLASSIC, null);
 		section(box, R.string.car_media_rows);
 		for (Runnable r : syncers) r.run();

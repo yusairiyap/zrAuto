@@ -31,6 +31,8 @@ public interface DiscoverPrefs {
 	Pref<BooleanSupplier> CAR_TAB_BROWSE = Pref.b("CAR_MEDIA_TAB_BROWSE", true);
 	/** The media screen as it was before: the library's own folders. */
 	Pref<BooleanSupplier> CAR_CLASSIC = Pref.b("CAR_MEDIA_CLASSIC", false);
+	/** The card on Android Auto's screen has the last track, ready to play, before anything was played; off, it stays empty. */
+	Pref<BooleanSupplier> CAR_LAST = Pref.b("CAR_MEDIA_LAST", true);
 
 	/** The buttons of the screen of what plays that Android Auto draws, see {@link CarButton}. */
 	Pref<Supplier<String>> CAR_BUTTONS = Pref.s("CAR_MEDIA_BUTTONS", (String) null);
