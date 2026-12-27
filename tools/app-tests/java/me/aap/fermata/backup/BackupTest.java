@@ -225,16 +225,22 @@ public class BackupTest {
 	@Test
 	public void loginsAndWhatBelongsToTheInstallStayOut() throws IOException {
 		fill();
+		String pwd = "sftp://me@server#P";
+		prefs("fermata").edit().putString(pwd, "old").putString("sftp://me@server#F", "/key").putString("OPENAI_KEY", "old").commit();
 		byte[] zip = backup(ALL);
 		assertEquals("manifest.json", entries(zip).get(0));
 		assertFalse(entries(zip).contains("spotify_auth.xml"));
 		clear();
+		prefs("fermata").edit().remove("OPENAI_KEY").putString(pwd, "here").commit();
 		prefs("fermata").edit().putString("AUTO_BACKUP_DIR", "content://new").putBoolean("WELCOME_DONE", true).commit();
 		restore(zip, ALL);
 		restart();
 		assertEquals("content://new", prefs("fermata").getString("AUTO_BACKUP_DIR", null));
 		assertTrue(prefs("fermata").getBoolean("WELCOME_DONE", false));
 		assertFalse(prefs("fermata").contains("SPOTIFY_LOGGED_IN"));
+		assertEquals("here", prefs("fermata").getString(pwd, null));
+		assertEquals("/key", prefs("fermata").getString("sftp://me@server#F", null));
+		assertFalse(prefs("fermata").contains("OPENAI_KEY"));
 	}
 
 	@Test

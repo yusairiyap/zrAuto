@@ -156,6 +156,7 @@ public final class RadioPlayer extends SongStore {
 	 */
 	public void loadArt(MediaLib lib) {
 		if (loadingArt || !isAvailable() || !NetworkState.isOnline()) return;
+		if (!DiscoverPrefs.is(DiscoverPrefs.COVERS_MOBILE) && NewReleases.isMetered(lib.getContext())) return;
 		long now = android.os.SystemClock.elapsedRealtime();
 		if ((artTriedAt != 0) && ((now - artTriedAt) < artPause)) return;
 		loadingArt = true;
@@ -176,6 +177,7 @@ public final class RadioPlayer extends SongStore {
 			}
 			if (asked > 0) changed();
 			int covers = 0;
+			long told = 0;
 			for (Mood m : Mood.values()) {
 				if (failed >= 3) break;
 				if (!m.isShown() || !artOf(m).isEmpty()) continue;
@@ -186,11 +188,16 @@ public final class RadioPlayer extends SongStore {
 					if (videos.size() < ART) videos = YoutubeMusic.playlist(m.playlists().get(0)).videos;
 					// Played meanwhile: that says more.
 					if (artOf(m).isEmpty()) setArt(m, videos);
-					changed();
+					// (Each time all of a car's lists are read anew.)
+					if ((android.os.SystemClock.elapsedRealtime() - told) > 10_000) {
+						told = android.os.SystemClock.elapsedRealtime();
+						changed();
+					}
 				} catch (IOException ex) {
 					failed++;
 				}
 			}
+			if (covers > 0) changed();
 			DiagnosticLog.log(LogCat.MUSIC, "mood covers", "asked=" + covers, "songsLookedAt=" + asked, "failed=" + failed);
 			return (failed == 0) && (asked < 8);
 		})).main().onCompletion((done, err) -> {

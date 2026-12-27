@@ -125,7 +125,7 @@ final class SettingsNative {
 					R.string.car_buttons_playlist, R.string.car_buttons_playlist_sub,
 			}),
 			new Page(R.id.discover_fragment, R.string.settings_group_playback, R.string.discover, Open.PLAIN, new int[]{
-					R.string.new_releases_wifi, R.string.new_releases_wifi_sub, R.string.moods_mine, R.string.moods_mine_sub, R.string.radio_keep, R.string.radio_keep_sub,
+					R.string.new_releases_wifi, R.string.new_releases_wifi_sub, R.string.moods_mine, R.string.moods_mine_sub, R.string.covers_mobile, R.string.covers_mobile_sub, R.string.radio_keep, R.string.radio_keep_sub,
 					R.string.moods_shown, R.string.moods_shown_sub, R.string.genres_shown, R.string.genres_shown_sub,
 					R.string.new_releases_look, R.string.new_releases_look_sub,
 					R.string.play_history, R.string.play_history_sub, R.string.count_plays, R.string.count_plays_sub,

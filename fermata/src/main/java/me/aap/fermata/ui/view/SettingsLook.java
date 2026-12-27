@@ -84,6 +84,7 @@ public final class SettingsLook {
 		put(R.string.discover, R.drawable.set_explore);
 		put(R.string.new_releases_wifi, R.drawable.wifi);
 		put(R.string.moods_mine, R.drawable.mood_chill);
+		put(R.string.covers_mobile, R.drawable.set_data_usage);
 		put(R.string.radio_keep, R.drawable.radio);
 		put(R.string.new_releases_look, R.drawable.new_releases);
 		put(R.string.play_history, R.drawable.history);

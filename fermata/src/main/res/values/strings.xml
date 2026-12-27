@@ -1105,6 +1105,7 @@
     <string name="export_prefs_failed">Failed to export preferences: %1$s</string>
     <string name="import_prefs">Restore from backup</string>
     <string name="import_prefs_sub">Restore settings, folders, playlists etc. from a backup file; Google Drive works too</string>
+    <string name="restore_restarting">Your backup is restored.\nzrAuto restarts now.</string>
     <string name="import_prefs_ok">Preferences have been successfully imported.\nPlease, restart the application.</string>
     <string name="import_prefs_failed">Failed to import preferences: %1$s</string>
     <string name="prefs_not_found">No preferences found</string>

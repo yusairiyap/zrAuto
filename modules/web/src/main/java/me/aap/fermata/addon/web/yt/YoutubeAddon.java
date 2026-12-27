@@ -524,6 +524,16 @@ public class YoutubeAddon extends WebBrowserAddon
 		}
 
 		@Override
+		public boolean isUpNext(String videoId) {
+			return videoId.equals(peekUpNext());
+		}
+
+		@Override
+		public void takeUpNext(String videoId) {
+			removeUpNext(videoId);
+		}
+
+		@Override
 		public int addRadioUpNext(List<Video> videos) {
 			List<String> ids = getUpNext();
 			int n = Math.min(Math.max(0, getUpNextMax() - ids.size()), videos.size());

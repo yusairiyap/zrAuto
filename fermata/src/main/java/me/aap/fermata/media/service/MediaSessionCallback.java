@@ -841,15 +841,29 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		};
 	}
 
+	private FutureSupplier<Void> playLast() {
+		return lib.getLastPlayedItem().then(this::prepareItem).then(i -> {
+			if (i != null) playPreparedItem(i, lib.getLastPlayedPosition(i));
+			return completedVoid();
+		});
+	}
+
 	@SuppressLint("SwitchIntDef")
 	public FutureSupplier<Void> play() {
 		PlaybackStateCompat state = getPlaybackState();
 
 		switch (state.getState()) {
 			case STATE_NONE, STATE_STOPPED, STATE_ERROR -> {
-				return lib.getLastPlayedItem().then(this::prepareItem).then(i -> {
-					if (i != null) playPreparedItem(i, lib.getLastPlayedPosition(i));
-					return completedVoid();
+				// A YouTube or Music queue song is not in the library's own record: what is in there was played before it.
+				String ext = lib.getPrefs().getResumeExtItemPref();
+				if (ext == null) return playLast();
+				long pos = lib.getPrefs().getResumeExtPosPref();
+				return lib.getItem(ext).ifFail(err -> null).main().then(i -> {
+					if (getPlaybackState().getState() != state.getState()) return completedVoid();
+					if (!(i instanceof PlayableItem pi) || !pi.isExternal()) return playLast();
+					resumeItem = pi;
+					resumePos = pos;
+					return resume();
 				});
 			}
 			case STATE_PAUSED -> {
@@ -860,10 +874,8 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 				playOnAudioFocus = awaitingFocus = false;
 				long pos = state.getPosition();
 				float speed = getSpeed(engine.getSource());
-				state =
-						new PlaybackStateCompat.Builder(state).setState(PlaybackStateCompat.STATE_PLAYING, pos,
-								speed).build();
-				setPlaybackState(state);
+				setPlaybackState(new PlaybackStateCompat.Builder(state).setState(PlaybackStateCompat.STATE_PLAYING, pos,
+						speed).build());
 				eng.setPosition(pos);
 				start(eng, speed);
 			}
@@ -1319,6 +1331,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		MediaEngine eng = getEngine();
 		boolean onYoutube = (eng != null) && (eng.getId() == MediaPrefs.MEDIA_ENG_YT);
 		me.aap.fermata.addon.music.MusicPlayer.streamIfWatching(i, eng);
+		if (onYoutube && YtOffline.isDownloadedYoutube(i) && MusicPlayer.playUpNext(this, i)) return true;
 		if (onYoutube && !YtOffline.isDownloadedYoutube(i)) return false;
 		DiagnosticLog.log(LogCat.TRANSPORT, "next is a YouTube video: handed to the UI", "item=" + i, "downloaded=" + YtOffline.isDownloadedYoutube(i), "fromYoutube=" + onYoutube);
 		if (!a.playExternal(i, pos)) return false;

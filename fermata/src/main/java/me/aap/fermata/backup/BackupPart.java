@@ -37,6 +37,8 @@ public enum BackupPart {
 	private static final Set<String> INSTALL_KEYS = Set.of("WELCOME_FRESH", "WELCOME_DONE", "AUTO_BACKUP_DIR",
 			"AUTO_BACKUP_DIR_LABEL", "AUTO_BACKUP_LAST", "AUTO_BACKUP_DUE", "DATA_USAGE_LAST_BYTES", "DATA_USAGE_LAST_BOOT",
 			"SPOTIFY_LOGGED_IN");
+	/** Passwords of servers (see NetFileSystemBase#saveCredentials) and the chat's key: no login belongs in a file in the cloud. */
+	private static final java.util.regex.Pattern SECRET_KEY = java.util.regex.Pattern.compile("OPENAI_KEY|[a-z]+://.*#[PK]");
 	private static final Set<String> WEB_LIBRARY_KEYS = Set.of("BOOKMARKS", "YT_BOOKMARKS", "YT_VIDEO_TITLES",
 			"YT_VIDEO_INFO", "YT_UP_NEXT");
 
@@ -73,7 +75,7 @@ public enum BackupPart {
 
 		switch (file) {
 			case "fermata":
-				if (INSTALL_KEYS.contains(key)) return null;
+				if (INSTALL_KEYS.contains(key) || SECRET_KEY.matcher(key).matches()) return null;
 				if (key.startsWith("HOME_")) return HOME;
 				if (key.startsWith("FUEL_LOG_")) return FUEL;
 				if (key.equals("PINNED_PLAYLISTS") || key.startsWith("SPOTIFY_SYNC_")) return LIBRARY;

@@ -35,6 +35,7 @@ import me.aap.utils.ui.UiUtils;
 
 /** Backing up and restoring by hand: what to take, then a card that shows how far it is. For the settings and the welcome wizard. */
 public final class BackupFlow {
+	private static final long RESTART_MS = 4000;
 	private static boolean busy;
 
 	private BackupFlow() {
@@ -159,7 +160,9 @@ public final class BackupFlow {
 				} else {
 					job.close();
 					Context ctx = a.getContext();
-					UiUtils.showInfo(ctx, ctx.getString(R.string.import_prefs_ok)).thenRun(() -> Utils.restartApp(ctx));
+					UiUtils.showInfo(ctx, ctx.getString(R.string.restore_restarting)).thenRun(() -> Utils.restartApp(ctx));
+					// However the message is closed: it is put in place by the next start, over whatever was added until then.
+					App.get().getHandler().postDelayed(() -> Utils.restartApp(ctx), RESTART_MS);
 				}
 			};
 		}, R.string.restore_cancelled, R.string.restore_failed);

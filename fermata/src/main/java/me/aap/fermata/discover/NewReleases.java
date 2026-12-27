@@ -118,7 +118,7 @@ public final class NewReleases extends SongStore {
 		return done;
 	}
 
-	private static boolean isMetered(Context ctx) {
+	static boolean isMetered(Context ctx) {
 		ConnectivityManager cm = (ConnectivityManager) ctx.getSystemService(Context.CONNECTIVITY_SERVICE);
 		return (cm == null) || cm.isActiveNetworkMetered();
 	}

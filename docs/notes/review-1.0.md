@@ -23,16 +23,21 @@ Six read-only reviews of the whole branch. Read from the code, not reproduced on
 - [ ] The same: answers kept in the video store, saves grouped.
 - [x] `ExpressiveSlider`: `isStill` asked when drawing, not once.
 - [ ] `HomeImages`: limit by size. `YoutubeAddon.cacheVideoInfo`: copy only on a change.
-- [ ] `RadioPlayer.loadArt`: tell the listeners once, not per cover. `NewReleases`: an empty look counts as looked.
+- [ ] `NewReleases`: an empty look counts as looked.
 - [x] `SearchSettingsFragment#focusInput`: not while hidden. `ItemContainer`: `counter` counted twice in `ifFail`.
 - [ ] `SettingsFragment`: refresh the tiles on going back. `Action.get()` may be null.
 - [ ] `YtDownloads`: room for the joined file is checked first; `loaded = true` last.
 
-## The user decides (noticeable)
+## Decided by the user, done (December 27)
 
-- Restore: restart also when the message is closed without OK (now the restore is applied days later, over what was added since).
-- Server passwords and the chat key in backups.
-- Mood covers on mobile data. Music going on by itself when the connection is back.
-- Play after Stop starts the last library file instead of the last YouTube / Music queue song (`play()`, `RESUME_EXT_*`).
-- Up next with a downloaded first entry: Next makes a queue of one (open issue 1); keeping the queue means streaming it, or playing the file and going on (`handOverYoutube`).
-- A radio still loading replaces what was started meanwhile (`RadioPlayer.start`); a song that ends by itself meanwhile must not cancel it.
+- [x] Play after Stop goes on with the last YouTube / Music queue song (`play()`, `RESUME_EXT_*`; `CarBrowserTest.playAfterAStopGoesOnWithTheQueue`).
+- [x] Up next with a downloaded first entry (open issue 1): as music it joins the queue behind the song playing, over a video it is streamed
+  (`MusicPlayer.playUpNext`). Not covered by a test, nor seen on a device yet.
+- [x] A restore restarts the app by itself after 4 s (`BackupFlow.RESTART_MS`), however its message is closed.
+- [x] Server passwords and the chat key stay out of backups (`BackupPart.SECRET_KEY`); adding a server again replaces it with its new password.
+- [x] Mood covers only where data is free, unless "Mood covers on mobile data" is on (`DiscoverPrefs.COVERS_MOBILE`); the listeners are told every 10 s.
+
+## Open
+
+- [ ] A radio still loading replaces what was started meanwhile (`RadioPlayer.start`); a song that ends by itself meanwhile must not cancel it.
+- [ ] Music going on by itself when the connection is back (it waits, paused, for Play now).

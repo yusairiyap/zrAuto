@@ -91,6 +91,15 @@ public final class MusicPlayer {
 			return null;
 		}
 
+		/** Whether {@code videoId} is the first of Up next. */
+		default boolean isUpNext(String videoId) {
+			return false;
+		}
+
+		/** It plays elsewhere: off Up next. */
+		default void takeUpNext(String videoId) {
+		}
+
 		/** Makes {@code item} the YouTube player's queue item without touching what's playing. */
 		void setQueueItem(PlayableItem item);
 
@@ -557,6 +566,27 @@ public final class MusicPlayer {
 		if ((f != null) && (f.getFragmentId() == R.id.music_addon)) return false;
 		if (current == null) return false;
 		return (current.getId() == MediaPrefs.MEDIA_ENG_YT) ? isWatchingVideo(current) : isShowingDownloadedVideo(current);
+	}
+
+	/**
+	 * The first of Up next follows what YouTube's page plays, and it is on the phone. By itself it has no list to go on with: the
+	 * Music queue was replaced by that one song. As music it joins the queue behind the song playing (true: it plays); over a video
+	 * it is streamed (false: the page goes on, and takes it off Up next).
+	 */
+	public static boolean playUpNext(MediaSessionCallback cb, PlayableItem item) {
+		YoutubeHooks h = youtube;
+		String id = YtDownloads.videoIdOf(item);
+		if ((h == null) || (id == null) || !h.isUpNext(id)) return false;
+		MusicTrackItem t = getCurrentTrack(cb);
+		boolean music = youtubeAudioMode && (t != null);
+		DiagnosticLog.log(LogCat.MUSIC, "up next is downloaded", "id=" + id, "asMusic=" + music);
+		if (music) {
+			h.takeUpNext(id);
+			playQueued(cb, t.getParent().addAfter(t, Collections.singletonList(item)).get(0));
+			return true;
+		}
+		if (me.aap.fermata.util.NetworkState.isOnline()) YtOffline.forceStream(id);
+		return false;
 	}
 
 	/** Has {@code item} streamed if it {@link #goesOnAsVideo}; true when it is. */

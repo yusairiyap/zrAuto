@@ -115,6 +115,8 @@
     <string name="car_media_reset_question">Put its tabs and rows back to how they were at first?</string>
     <string name="moods_mine">Moods and genres for me</string>
     <string name="moods_mine_sub">Made from songs you play and save. Off: popular ones</string>
+    <string name="covers_mobile">Mood covers on mobile data</string>
+    <string name="covers_mobile_sub">Off: covers for moods and genres are only downloaded on Wi-Fi</string>
     <string name="radio_keep">Keep the stations I start</string>
     <string name="radio_keep_sub">Songs you start a radio from stay on the Radio card</string>
     <string name="new_releases_wifi">Only on Wi-Fi</string>

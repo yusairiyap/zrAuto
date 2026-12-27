@@ -220,6 +220,28 @@ public class CarBrowserTest {
 		}
 	}
 
+	/** Stopped, Play goes on with the queue's song, not with a file of the library played before it. */
+	@Test
+	public void playAfterAStopGoesOnWithTheQueue() throws Exception {
+		root(AUTO, 0);
+		Playlist pl = playlist(3);
+		lib.getPrefs().setLastPlayedItemPref(get(pl.getPlayableChildren(false)).get(2).getId());
+		List<MediaItem> songs = load(find(load("car:home"), "Road trip").getMediaId());
+		cb.onPlayFromMediaId(songs.get(1).getMediaId(), null);
+		awaitPlaying();
+		run(5000);
+		String name = MusicPlayer.getCurrentTrack(cb).getName();
+		cb.onStop();
+		run(3000);
+		assertFalse(cb.isPlaying());
+		cb.goOn();
+		run(3000);
+		awaitPlaying();
+		assertNotNull(MusicPlayer.getCurrentTrack(cb));
+		assertEquals(name, MusicPlayer.getCurrentTrack(cb).getName());
+		assertTrue(get(cb.getEngine().getPosition()) > 4000);
+	}
+
 	/** What is on the phone says so. */
 	@Test
 	public void aDownloadedSongIsMarked() throws Exception {

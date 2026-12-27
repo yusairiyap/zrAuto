@@ -80,6 +80,7 @@ public class DiscoverFragment extends ReorderListFragment {
 			e.removePref(DiscoverPrefs.HISTORY);
 			e.removePref(DiscoverPrefs.COUNT_PLAYS);
 			e.removePref(DiscoverPrefs.MOODS_MINE);
+			e.removePref(DiscoverPrefs.COVERS_MOBILE);
 			e.removePref(DiscoverPrefs.KEEP_STATIONS);
 			e.removePref(DiscoverPrefs.MOODS_HIDDEN);
 		}
@@ -181,6 +182,7 @@ public class DiscoverFragment extends ReorderListFragment {
 		if (MusicPlayer.hasYoutube()) {
 			section(box, R.string.radio);
 			sw(box, R.string.moods_mine, R.string.moods_mine_sub, DiscoverPrefs.MOODS_MINE, null);
+			sw(box, R.string.covers_mobile, R.string.covers_mobile_sub, DiscoverPrefs.COVERS_MOBILE, null);
 			sw(box, R.string.radio_keep, R.string.radio_keep_sub, DiscoverPrefs.KEEP_STATIONS, null);
 			moodChips(box, R.string.moods_shown, R.string.moods_shown_sub, false);
 			moodChips(box, R.string.genres_shown, R.string.genres_shown_sub, true);
