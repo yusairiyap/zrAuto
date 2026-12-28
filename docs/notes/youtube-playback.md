@@ -501,6 +501,16 @@ Car mode's own use of the key and key bindings still come first. Tested off the 
   `STATE another screen of the app is in front now`.
 - "Video" of a song played directly goes to YouTube's page (`MusicPlayer#streamVideo`), also when it was started with the app closed. `TwoScreensTest` covers all of it.
 
+### Started on the phone, then Android Auto connects (December 28, from a phone's log)
+
+- **Seen**: "Switch to video" on the car's Home, and from then on nothing played: each Play was heard for half a second. The song was still in the *phone's* page, the car
+  has a page of its own. `YoutubeMediaEngine#playing` silences the phone's page while the car is there (so it can't cut into the car's playback), also when that page
+  was the session's player: any `playing` event after the car connected (a new quality, buffering, Play) stopped it, and Play asked the same page again.
+- Now it goes on on the car's page from where it is (`YoutubeMediaEngine#moveToCar`): when its video is asked for (`MusicPlayer#videoToCar`), on Play, on Next
+  (`getYoutubeEngine`), and when the page reports `playing` while the session plays. Connecting alone moves nothing: the song plays on where it is until then.
+- A page already silenced (`yielded`), or one that starts by itself while the session is paused, stays silent as before. Log: `YT goes on on the car's page`.
+- `PhoneToCarTest` (what the pages are asked for; not YouTube itself, nor a car).
+
 ## The grey play sign in fullscreen, the black box under the player
 
 - A video that goes fullscreen while it is being loaded again (`emptied`, `ready=0`: the quality for video being taken) has no picture yet, and the
