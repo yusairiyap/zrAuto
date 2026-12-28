@@ -83,6 +83,16 @@ public class PhoneToCarTest {
 		}
 
 		@Override
+		FutureSupplier<Long> getDuration() {
+			return Completed.completed(200_000L);
+		}
+
+		@Override
+		FutureSupplier<Float> getSpeed() {
+			return Completed.completed(1f);
+		}
+
+		@Override
 		void play() {
 			played++;
 		}
@@ -162,7 +172,7 @@ public class PhoneToCarTest {
 		page.addon.setQueueItem(q.get(0));
 		pagePlays();
 		assertSame(eng, cb.getEngine());
-		assertTrue(cb.isPlaying());
+		assertTrue("not playing: " + cb.getPlaybackState(), cb.isPlaying());
 		assertEquals("silenced with no car there", 0, page.paused);
 	}
 
