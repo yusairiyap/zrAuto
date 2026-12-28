@@ -155,7 +155,8 @@ public class PhoneToCarTest {
 						String id = ((MusicTrackItem) args[1]).getVideoId();
 						asked.add(((args[0] == car) ? "car " : "phone ") + id + ' ' + MusicPlayer.takeVideoStartPosition(id) / 1000 +
 								(MusicPlayer.isYoutubeAudioMode() ? " music" : " video"));
-						yield true;
+						// (True shows the YouTube tab when its video is watched: there is none here.)
+						yield MusicPlayer.isYoutubeAudioMode();
 					}
 					case "showVideo" -> {
 						shown.add((args[0] == car) ? "car" : "phone");
@@ -178,11 +179,12 @@ public class PhoneToCarTest {
 
 	@After
 	public void tearDown() {
+		ReflectionHelpers.setStaticField(MainActivityDelegate.class, "carActivityActive", false);
 		MusicPlayer.setYoutubeHooks(null);
 		MusicPlayer.setYoutubeAudioMode(false);
-		if (carCtrl != null) carCtrl.pause().stop().destroy();
-		phoneCtrl.destroy();
-		ReflectionHelpers.setStaticField(MainActivityDelegate.class, "carActivityActive", false);
+		// (Not destroyed: with the last screen gone the app closes what the next test needs.)
+		if (carCtrl != null) carCtrl.get().finish();
+		phoneCtrl.get().finish();
 	}
 
 	/** What the page reports when its video starts or goes on. */
@@ -221,7 +223,7 @@ public class PhoneToCarTest {
 		int p = page.paused;
 		pagePlays();
 		assertTrue(page.paused > p);
-		assertEquals(1, asked.size());
+		assertEquals(List.of("car " + ONE + " 62 video"), asked);
 		assertNotSame(eng, cb.getEngine());
 	}
 
