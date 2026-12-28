@@ -82,6 +82,19 @@ public final class MusicPlayer {
 		 */
 		void showVideo(MainActivityDelegate a);
 
+		/**
+		 * Whether {@code eng} is the YouTube page of the phone while the car's screen is where things play: started there
+		 * before Android Auto connected.
+		 */
+		default boolean isLeftOnPhone(@Nullable MediaEngine eng) {
+			return false;
+		}
+
+		/** What such a page plays goes on on the car's, from where it is; false if {@code eng} isn't one. */
+		default boolean moveToCar(@Nullable MediaEngine eng) {
+			return false;
+		}
+
 		/** Shows the YouTube player's effects screen (its in-page equalizer); false if it can't. */
 		boolean showEffects(MainActivityDelegate a);
 
@@ -460,7 +473,26 @@ public final class MusicPlayer {
 	public static void showYoutubeVideo(MainActivityDelegate from) {
 		MainActivityDelegate a = from.getPlaybackDelegate(); // The car's while Android Auto is on.
 		YoutubeHooks h = youtube;
-		if (h != null) h.showVideo(a);
+		if ((h == null) || videoToCar(h, a.getMediaSessionCallback().getEngine())) return;
+		h.showVideo(a);
+	}
+
+	/** The video plays in the phone's hidden page, not in the car's, which would show another one: it goes on there. */
+	private static boolean videoToCar(YoutubeHooks h, @Nullable MediaEngine eng) {
+		if (!h.isLeftOnPhone(eng)) return false;
+		setYoutubeAudioMode(false);
+		return h.moveToCar(eng);
+	}
+
+	/** {@code t}, playing in the phone's YouTube page until now, goes on in {@code a}'s (the car's). */
+	public static void goOn(MainActivityDelegate a, MusicTrackItem t, long pos, boolean watch) {
+		startTrack(a, t, pos, watch);
+	}
+
+	/** Where the YouTube page loader is to start {@code videoId}, see {@link #takeVideoStartPosition}. */
+	public static void setVideoStartPosition(String videoId, long pos) {
+		pendingVideoId = videoId;
+		pendingVideoPos = pos;
 	}
 
 	/** Whether YouTube is playing as music: its video held at the lowest quality. */
@@ -648,14 +680,21 @@ public final class MusicPlayer {
 		// Not a start still waiting for its video (a YoutubeStartEngine): reusing it only asked the
 		// same page again, which is what left next/previous unable to get out of a start that stalled.
 		if ((current != null) && (current.getId() == MediaPrefs.MEDIA_ENG_YT) &&
-				!(current instanceof YoutubeStartEngine) && !t.hasStartPosition()) {
+				!(current instanceof YoutubeStartEngine) && !t.hasStartPosition() && !isLeftOnPhone(current)) {
 			DiagnosticLog.log(LogCat.MUSIC, "YouTube track on the playing YouTube player", "id=" + t.getVideoId());
 			MainActivityDelegate a = playbackActivity();
 			if (watchRequested && (a != null)) a.post(() -> a.showFragment(R.id.youtube_fragment));
 			watchRequested = false;
 			return current;
 		}
+		// The phone's page, with the car's to play: closed, it would go on until the other one is up.
+		if (isLeftOnPhone(current)) current.yieldToLocal();
 		return new YoutubeStartEngine(t, listener);
+	}
+
+	private static boolean isLeftOnPhone(@Nullable MediaEngine eng) {
+		YoutubeHooks h = youtube;
+		return (h != null) && (eng != null) && h.isLeftOnPhone(eng);
 	}
 
 	/** Whether {@code eng} is playing a downloaded video's file with its picture on screen. */
@@ -1448,8 +1487,9 @@ public final class MusicPlayer {
 
 		if ((t == null) || (t.getVideoId() != null)) {
 			DiagnosticLog.log(LogCat.MUSIC, "switch to video", "id=" + ((t != null) ? t.getVideoId() : "?"));
-			setYoutubeAudioMode(false);
 			YoutubeHooks h = youtube;
+			if ((h != null) && videoToCar(h, eng)) return;
+			setYoutubeAudioMode(false);
 			if (h != null) h.showVideo(a);
 			return;
 		}
