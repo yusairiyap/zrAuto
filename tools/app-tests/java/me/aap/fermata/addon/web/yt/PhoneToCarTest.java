@@ -119,7 +119,12 @@ public class PhoneToCarTest {
 
 	private static void run(long ms) {
 		for (long i = 0; i < ms; i += 10) {
-			shadowOf(Looper.getMainLooper()).idleFor(10, TimeUnit.MILLISECONDS);
+			try {
+				shadowOf(Looper.getMainLooper()).idleFor(10, TimeUnit.MILLISECONDS);
+			} catch (IllegalStateException ex) {
+				// The songs' covers: the app's connections are kept by the process, their timer ended with the first test's app.
+				if (!"CacheMap is closed".equals(ex.getMessage())) throw ex;
+			}
 			try {
 				Thread.sleep(1);
 			} catch (InterruptedException ex) {
