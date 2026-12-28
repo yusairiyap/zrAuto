@@ -58,6 +58,7 @@ import me.aap.utils.async.FutureSupplier;
 import me.aap.utils.log.Log;
 import me.aap.utils.text.SharedTextBuilder;
 import me.aap.utils.ui.UiUtils;
+import me.aap.utils.ui.fragment.ActivityFragment;
 import me.aap.utils.ui.fragment.GenericFragment;
 import me.aap.utils.ui.menu.OverlayMenu;
 import me.aap.utils.ui.menu.OverlayMenuItem;
@@ -351,6 +352,49 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 		else if ((chrome != null) && chrome.isFullScreen()) chrome.onHideCustomView();
 	}
 
+	/** Whether this is the phone's page, while the car's screen is where things play now. */
+	boolean isLeftOnPhone() {
+		return (cb.getEngine() == this) && MainActivityDelegate.get(web.getContext()).isPlaybackOnCar();
+	}
+
+	/**
+	 * What this page plays was started on the phone before Android Auto connected: it goes on on the car's page, from where
+	 * it is. Only silenced here (see playing()), nothing played any more: the session kept asking this page, and each Play
+	 * was heard for half a second. False if this isn't such a page, or it has no video.
+	 */
+	boolean moveToCar(String why) {
+		if (!isLeftOnPhone()) return false;
+		YoutubeAddon addon = web.getAddon();
+		String pending = addon.getPendingVideoId();
+		String id = (pending != null) ? pending : currentVideoId;
+		if (id == null) return false;
+		MainActivityDelegate ui = MainActivityDelegate.get(web.getContext());
+		MainActivityDelegate car = ui.getPlaybackDelegate();
+		PlayableItem item = currentAsItem(car, id);
+		boolean watch = !MusicPlayer.isYoutubeAudioMode();
+		DiagnosticLog.log(LogCat.YT, "goes on on the car's page", "id=" + id, "why=" + why, "watch=" + watch);
+		leavePageForLocal();
+		// (The sound has a page to load first.)
+		BufferingIndicator.setBuffering(true);
+		web.getPosition().main().onCompletion((pos, err) -> {
+			if (cb.getEngine() != this) return;
+			long at = ((pos == null) || !id.equals(currentVideoId)) ? 0 : pos;
+			if (item instanceof MusicTrackItem t) {
+				MusicPlayer.goOn(car, t, at, watch);
+				return;
+			}
+			int tab = me.aap.fermata.R.id.youtube_fragment;
+			ActivityFragment f = watch ? car.showFragment(tab) : car.preloadFragment(tab);
+			if (!(f instanceof YoutubeFragment) || !(item instanceof MediaLib.ExternallyPlayableItem ext)) {
+				BufferingIndicator.setBuffering(false);
+				return;
+			}
+			MusicPlayer.setVideoStartPosition(id, at);
+			ext.loadInFragment(f, item);
+		});
+		return true;
+	}
+
 	/** The page started a video that is on the phone: silence it, play the file. */
 	private void switchPageToDownload(String videoId) {
 		MainActivityDelegate a = MainActivityDelegate.get(web.getContext());
@@ -458,16 +502,19 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 				return;
 			}
 		}
+		boolean wasYielded = yielded;
 		yielded = false;
 
 		// The phone's own YouTube page while Android Auto is connected: the car's player is the one
 		// that plays (see MainActivityDelegate#getPlaybackDelegate()). A video tapped here is handed
-		// over to it, as if tapped in the car; anything else this page starts by itself (autoplay,
-		// resuming as the tab opens) is just silenced, never allowed to cut into the car's playback.
+		// over to it, as if tapped in the car; what was playing here when the car connected goes on there;
+		// anything else this page starts by itself (autoplay, resuming as the tab opens) is just silenced,
+		// never allowed to cut into the car's playback.
 		MainActivityDelegate ui = MainActivityDelegate.get(web.getContext());
 		if (ui.isPlaybackOnCar()) {
 			boolean tapped = recentLinkClick || isUserPickPending();
 			clearUserPick();
+			if (!tapped && !wasYielded && wantsToPlay() && moveToCar("the phone's page played on")) return;
 			lastActivePlayTime = 0; // A pause asked for: paused() mustn't retry play().
 			web.pause();
 			if (tapped && (actualId != null) &&
@@ -1597,6 +1644,7 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 			endedEarly(early);
 			return;
 		}
+		if (moveToCar("play")) return;
 		web.play();
 	}
 

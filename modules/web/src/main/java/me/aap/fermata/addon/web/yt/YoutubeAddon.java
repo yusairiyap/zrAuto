@@ -295,6 +295,16 @@ public class YoutubeAddon extends WebBrowserAddon
 		}
 
 		@Override
+		public boolean isLeftOnPhone(@Nullable MediaEngine eng) {
+			return (eng instanceof YoutubeMediaEngine yt) && yt.isLeftOnPhone();
+		}
+
+		@Override
+		public boolean moveToCar(@Nullable MediaEngine eng) {
+			return (eng instanceof YoutubeMediaEngine yt) && yt.moveToCar("its video was asked for");
+		}
+
+		@Override
 		public android.view.View createEffectsView(MainActivityDelegate a) {
 			YoutubeWebView web = (a.getFragment(getFragmentId()) instanceof YoutubeFragment f) ? f.getWebView() : null;
 			YoutubeEqualizerView v = new YoutubeEqualizerView(a.getContext());

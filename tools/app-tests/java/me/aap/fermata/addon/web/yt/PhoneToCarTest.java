@@ -1,0 +1,276 @@
+package me.aap.fermata.addon.web.yt;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
+
+import android.app.Application;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.os.Looper;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.Config;
+import org.robolectric.util.ReflectionHelpers;
+
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+import me.aap.fermata.FermataApplication;
+import me.aap.fermata.addon.music.MusicPlayer;
+import me.aap.fermata.addon.music.MusicTrackItem;
+import me.aap.fermata.media.engine.MediaEngine;
+import me.aap.fermata.media.lib.MediaLib.PlayableItem;
+import me.aap.fermata.media.service.FermataMediaService;
+import me.aap.fermata.media.service.MediaSessionCallback;
+import me.aap.fermata.ui.activity.MainActivity;
+import me.aap.fermata.ui.activity.MainActivityDelegate;
+import me.aap.fermata.ui.activity.MainActivityPrefs;
+import me.aap.fermata.ui.welcome.WelcomeWizard;
+import me.aap.fermata.util.NetworkState;
+import me.aap.utils.async.Completed;
+import me.aap.utils.async.FutureSupplier;
+
+/**
+ * A song started in the phone's YouTube page, then Android Auto connects: what is asked for from then on is played by the
+ * car's page. YouTube itself can't be opened here: only what the pages are asked for counts.
+ */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 34, qualifiers = "w764dp-h480dp-land-hdpi")
+public class PhoneToCarTest {
+	private static final String ONE = "abcdefghijk";
+	private static final String TWO = "bcdefghijkl";
+
+	public static class Car extends MainActivity {
+		@Override
+		public boolean isCarActivity() {
+			return true;
+		}
+	}
+
+	/** The phone's page, 62 s into its video. */
+	private static final class Page extends YoutubeWebView {
+		final YoutubeAddon addon = new YoutubeAddon();
+		int played;
+		int paused;
+
+		Page(Context ctx) {
+			super(ctx);
+		}
+
+		@Override
+		public YoutubeAddon getAddon() {
+			return addon;
+		}
+
+		@Override
+		FutureSupplier<Long> getPosition() {
+			return Completed.completed(62_000L);
+		}
+
+		@Override
+		void play() {
+			played++;
+		}
+
+		@Override
+		void pause() {
+			paused++;
+		}
+
+		@Override
+		public void loadUrl(String url) {
+		}
+	}
+
+	private final List<String> asked = new ArrayList<>();
+	private final List<String> shown = new ArrayList<>();
+	private ActivityController<MainActivity> phoneCtrl;
+	private ActivityController<Car> carCtrl;
+	private MainActivityDelegate phone;
+	private MainActivityDelegate car;
+	private MediaSessionCallback cb;
+	private Page page;
+	private YoutubeMediaEngine eng;
+
+	private static void run(long ms) {
+		for (long i = 0; i < ms; i += 10) {
+			shadowOf(Looper.getMainLooper()).idleFor(10, TimeUnit.MILLISECONDS);
+			try {
+				Thread.sleep(1);
+			} catch (InterruptedException ex) {
+				throw new AssertionError(ex);
+			}
+		}
+	}
+
+	private static <T> T get(FutureSupplier<T> f) {
+		for (int i = 0; (i < 1000) && !f.isDone(); i++) run(10);
+		return f.getOrThrow();
+	}
+
+	@Before
+	public void setUp() throws Exception {
+		MainActivityPrefs.get().applyBooleanPref(WelcomeWizard.DONE, true);
+		FermataMediaService s = Robolectric.setupService(FermataMediaService.class);
+		shadowOf((Application) FermataApplication.get()).setComponentNameAndServiceForBindService(
+				new ComponentName(s, FermataMediaService.class),
+				s.onBind(new Intent(FermataMediaService.ACTION_MEDIA_SERVICE).putExtra(FermataMediaService.INTENT_ATTR_NOTIF_COLOR, 0)));
+		phoneCtrl = Robolectric.buildActivity(MainActivity.class).setup();
+		phone = (MainActivityDelegate) get(phoneCtrl.get().getActivityDelegate());
+		cb = phone.getMediaSessionCallback();
+		// Tests have no internet, which the app may have found out by now.
+		for (String f : new String[]{"online", "told"}) ReflectionHelpers.setStaticField(NetworkState.class, f, true);
+		ReflectionHelpers.setStaticField(NetworkState.class, "probeDown", false);
+
+		page = new Page(phoneCtrl.get());
+		eng = new YoutubeMediaEngine(page, phone);
+		MusicPlayer.setYoutubeHooks((MusicPlayer.YoutubeHooks) Proxy.newProxyInstance(getClass().getClassLoader(),
+				new Class<?>[]{MusicPlayer.YoutubeHooks.class}, (o, m, args) -> switch (m.getName()) {
+					case "play" -> {
+						String id = ((MusicTrackItem) args[1]).getVideoId();
+						asked.add(((args[0] == car) ? "car " : "phone ") + id + ' ' + MusicPlayer.takeVideoStartPosition(id) / 1000 +
+								(MusicPlayer.isYoutubeAudioMode() ? " music" : " video"));
+						yield true;
+					}
+					case "showVideo" -> {
+						shown.add((args[0] == car) ? "car" : "phone");
+						yield null;
+					}
+					case "isLeftOnPhone" -> (args[0] == eng) && eng.isLeftOnPhone();
+					case "moveToCar" -> (args[0] == eng) && eng.moveToCar("test");
+					default -> (m.getReturnType() == boolean.class) ? (Object) false : (m.getReturnType() == int.class) ? (Object) 0 : null;
+				}));
+
+		List<MusicTrackItem> q = MusicPlayer.getQueue(phone).replace(List.of(
+				(PlayableItem) get(phone.getLib().getItem("youtube:" + ONE)), (PlayableItem) get(phone.getLib().getItem("youtube:" + TWO))), 0);
+		MusicPlayer.setYoutubeAudioMode(true);
+		page.addon.setQueueItem(q.get(0));
+		pagePlays();
+		assertSame(eng, cb.getEngine());
+		assertTrue(cb.isPlaying());
+		assertEquals("silenced with no car there", 0, page.paused);
+	}
+
+	@After
+	public void tearDown() {
+		MusicPlayer.setYoutubeHooks(null);
+		MusicPlayer.setYoutubeAudioMode(false);
+		if (carCtrl != null) carCtrl.pause().stop().destroy();
+		phoneCtrl.destroy();
+		ReflectionHelpers.setStaticField(MainActivityDelegate.class, "carActivityActive", false);
+	}
+
+	/** What the page reports when its video starts or goes on. */
+	private void pagePlays() {
+		eng.playing(ONE + "|0|Song|Channel|blob:1");
+		run(100);
+	}
+
+	private void carConnects() throws Exception {
+		var pm = RuntimeEnvironment.getApplication().getPackageManager();
+		ActivityInfo i = new ActivityInfo(pm.getActivityInfo(
+				new ComponentName(RuntimeEnvironment.getApplication().getPackageName(), MainActivity.class.getName()), 0));
+		i.name = Car.class.getName();
+		shadowOf(pm).addOrUpdateActivity(i);
+		phoneCtrl.pause().stop();
+		carCtrl = Robolectric.buildActivity(Car.class).setup();
+		car = (MainActivityDelegate) get(carCtrl.get().getActivityDelegate());
+		run(300);
+		assertNotSame(phone, car);
+		assertTrue(phone.isPlaybackOnCar());
+		assertSame("the car only connected", eng, cb.getEngine());
+		assertTrue(cb.isPlaying());
+	}
+
+	/** Home's "Switch to video" on the car: its video there, from where the song is; the phone's page showed nothing and stopped. */
+	@Test
+	public void switchToVideo() throws Exception {
+		carConnects();
+		MusicPlayer.watchCurrent(car);
+		run(300);
+		assertEquals(List.of("car " + ONE + " 62 video"), asked);
+		assertTrue("the car's own page, which has another video", shown.isEmpty());
+		assertTrue("the phone's page plays on", page.paused > 0);
+		assertNotSame(eng, cb.getEngine());
+		// It picks up again by itself: silent, and nobody asks twice.
+		int p = page.paused;
+		pagePlays();
+		assertTrue(page.paused > p);
+		assertEquals(1, asked.size());
+		assertNotSame(eng, cb.getEngine());
+	}
+
+	/** Every Play after that was heard for half a second. */
+	@Test
+	public void pauseThenPlay() throws Exception {
+		carConnects();
+		cb.onPause();
+		eng.paused();
+		run(100);
+		assertFalse(cb.isPlaying());
+		assertTrue(asked.isEmpty());
+		int p = page.played;
+		cb.onPlay();
+		run(300);
+		assertEquals(List.of("car " + ONE + " 62 music"), asked);
+		assertEquals("the phone's page asked to play", p, page.played);
+	}
+
+	/** The page reports 'playing' again after it buffered: it was paused for good. */
+	@Test
+	public void goesOnAfterBuffering() throws Exception {
+		carConnects();
+		pagePlays();
+		run(300);
+		assertEquals(List.of("car " + ONE + " 62 music"), asked);
+	}
+
+	@Test
+	public void next() throws Exception {
+		carConnects();
+		cb.onSkipToNext();
+		run(1000);
+		assertEquals(List.of("car " + TWO + " 0 music"), asked);
+		assertTrue("the phone's page plays on", page.paused > 0);
+	}
+
+	/** Paused in the car, and the hidden page starts by itself: quiet, as before. */
+	@Test
+	public void staysPaused() throws Exception {
+		carConnects();
+		cb.onPause();
+		eng.paused();
+		run(100);
+		int p = page.paused;
+		pagePlays();
+		assertTrue(page.paused > p);
+		assertTrue(asked.isEmpty());
+		assertFalse(cb.isPlaying());
+	}
+
+	/** Without a car the video is the page's own, as ever. */
+	@Test
+	public void withoutACar() {
+		MusicPlayer.watchCurrent(phone);
+		run(300);
+		assertEquals(List.of("phone"), shown);
+		assertTrue(asked.isEmpty());
+		assertSame(eng, cb.getEngine());
+		assertEquals(0, page.paused);
+	}
+}
