@@ -1177,7 +1177,7 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 	private boolean isAdPause() {
 		if (!adActive || !wantsToPlay() || (adPauses >= MAX_AD_PAUSES)) return false;
 		adPauses++;
-		web.postDelayed(() -> {
+		me.aap.utils.app.App.get().getHandler().postDelayed(() -> {
 			if (!isAdPauseOver()) web.getPageState().main().onSuccess(st -> {
 				if (!st.hasVideo || !st.paused || st.ended || isAdPauseOver()) return;
 				DiagnosticLog.log(LogCat.YT, "paused in the ad before the video: play on", "id=" + st.videoId);
