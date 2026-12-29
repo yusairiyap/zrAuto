@@ -2,6 +2,7 @@ package me.aap.fermata.addon.web.yt;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -13,6 +14,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.os.Looper;
+import android.os.SystemClock;
+import android.support.v4.media.session.PlaybackStateCompat;
 
 import org.junit.After;
 import org.junit.Before;
@@ -35,6 +38,7 @@ import me.aap.fermata.addon.music.MusicPlayer;
 import me.aap.fermata.addon.music.MusicTrackItem;
 import me.aap.fermata.media.engine.MediaEngine;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
+import me.aap.fermata.media.pref.MediaPrefs;
 import me.aap.fermata.media.service.FermataMediaService;
 import me.aap.fermata.media.service.MediaSessionCallback;
 import me.aap.fermata.ui.activity.MainActivity;
@@ -47,7 +51,7 @@ import me.aap.utils.async.FutureSupplier;
 
 /**
  * A song started in the phone's YouTube page, then Android Auto connects: what is asked for from then on is played by the
- * car's page. YouTube itself can't be opened here: only what the pages are asked for counts.
+ * car's page. And what becomes of a video still on its way when something else is started. YouTube itself can't be opened here: only what the pages are asked for counts.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34, qualifiers = "w764dp-h480dp-land-hdpi")
@@ -67,6 +71,7 @@ public class PhoneToCarTest {
 		final YoutubeAddon addon = new YoutubeAddon();
 		int played;
 		int paused;
+		PageState state = PageState.parse("1|0|0|62000|" + ONE);
 
 		Page(Context ctx) {
 			super(ctx);
@@ -80,6 +85,11 @@ public class PhoneToCarTest {
 		@Override
 		FutureSupplier<Long> getPosition() {
 			return Completed.completed(62_000L);
+		}
+
+		@Override
+		FutureSupplier<PageState> getPageState() {
+			return Completed.completed(state);
 		}
 
 		@Override
@@ -165,6 +175,10 @@ public class PhoneToCarTest {
 					}
 					case "showVideo" -> {
 						shown.add((args[0] == car) ? "car" : "phone");
+						yield null;
+					}
+					case "giveWay" -> {
+						eng.yieldToLocal();
 						yield null;
 					}
 					case "isLeftOnPhone" -> (args[0] == eng) && eng.isLeftOnPhone();
@@ -278,6 +292,85 @@ public class PhoneToCarTest {
 		assertTrue(page.paused > p);
 		assertTrue(asked.isEmpty());
 		assertFalse(cb.isPlaying());
+	}
+
+	/** The page's Next was asked for, 16 s ago: it is on its way, behind an ad. */
+	private void nextBehindAnAd() {
+		page.addon.setQueueItem(null);
+		cb.onSkipToNext();
+		run(500);
+		assertFalse("on its way: " + cb.getPlaybackState(), cb.isPlaying());
+		eng.adShowing();
+		ReflectionHelpers.setField(eng, "switchStartedAt", SystemClock.elapsedRealtime() - 16_000);
+	}
+
+	private static MediaEngine player() {
+		return (MediaEngine) Proxy.newProxyInstance(PhoneToCarTest.class.getClassLoader(), new Class<?>[]{MediaEngine.class}, (o, m, args) -> {
+			if (m.getName().equals("getId")) return MediaPrefs.MEDIA_ENG_EXO;
+			if (m.getName().equals("getPosition")) return Completed.completed(4000L);
+			if (m.getName().equals("getDuration")) return Completed.completed(200_000L);
+			if (m.getName().equals("getSpeed")) return Completed.completed(1f);
+			if (m.getName().equals("hashCode")) return 1;
+			if (m.getName().equals("equals")) return o == args[0];
+			if (FutureSupplier.class.isAssignableFrom(m.getReturnType())) return Completed.completedNull();
+			Class<?> r = m.getReturnType();
+			return (r == boolean.class) ? (Object) false : (r == int.class) ? (Object) 0 : (r == float.class) ? (Object) 0f :
+					(r == long.class) ? (Object) 0L : null;
+		});
+	}
+
+	/** A song was started meanwhile: the video that comes up after its ad doesn't cut into it. */
+	@Test
+	public void theVideoOnItsWayGivesWay() {
+		nextBehindAnAd();
+		// As the session does it for a song from the phone.
+		MediaEngine song = player();
+		cb.setEngine(song);
+		eng.yieldToLocal();
+		int p = page.paused;
+		eng.adEnded();
+		eng.playing(TWO + "|0|Another|Channel|blob:2");
+		run(100);
+		assertSame("cut into the song", song, cb.getEngine());
+		assertTrue(page.paused > p);
+	}
+
+	/** The same for a queue's video that the page was only just asked for. */
+	@Test
+	public void aStartGivesWay() {
+		MusicTrackItem two = MusicPlayer.getQueue(phone).getPlayOrder().get(1);
+		cb.setEngine(null);
+		cb.playItem(two, 0);
+		run(300);
+		MediaEngine start = cb.getEngine();
+		assertNotSame(eng, start);
+		assertEquals(1, asked.size());
+		page.addon.setPendingVideoId(TWO);
+		MediaEngine song = player();
+		cb.setEngine(song);
+		start.yieldToLocal();
+		eng.playing(TWO + "|0|Another|Channel|blob:2");
+		run(100);
+		assertSame("cut into the song", song, cb.getEngine());
+	}
+
+	/** Paused in a long ad (the tab was left): not said to be paused, and played on. */
+	@Test
+	public void aPauseInTheAd() {
+		nextBehindAnAd();
+		int p = page.played;
+		page.state = YoutubeWebView.PageState.parse("1|1|0|25900|" + ONE);
+		eng.paused();
+		run(100);
+		assertNotEquals(PlaybackStateCompat.STATE_PAUSED, cb.getPlaybackState().getState());
+		run(2000);
+		assertEquals(p + 1, page.played);
+		// The user's own pause stays.
+		cb.onPause();
+		eng.paused();
+		run(2000);
+		assertEquals(p + 1, page.played);
+		assertEquals(PlaybackStateCompat.STATE_PAUSED, cb.getPlaybackState().getState());
 	}
 
 	/** Without a car the video is the page's own, as ever. */

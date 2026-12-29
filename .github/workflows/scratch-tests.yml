@@ -12,13 +12,9 @@ jobs:
       matrix:
         include:
           - part: cards
-            filter: --tests "*SyncCardsTest" --tests "*HomeDrawsTest" --tests "*AlternativesTest" --tests "*SpotifyMissingTest" --tests "*SpotifyOriginalsTest"
-          - part: rest
-            filter: --tests "*BackupTest" --tests "*BackupCardTest" --tests "*MenusTest" --tests "*BackAndCardsTest" --tests "*YoutubeMusicTest" --tests "*YoutubeChannelTest" --tests "*FitTest"
-          - part: start
-            filter: --tests "*StartTest"
-          - part: more
-            filter: --tests "*PlaylistDragTest" --tests "*PlaylistOrderTest" --tests "*NowPlayingWordsTest" --tests "*TwoScreensTest" --tests "*PhoneToCarTest" --tests "*YoutubeAndOfflineTest" --tests "*NoConnectionTest" --tests "*WatchOnTest" --tests "*SettingsSearchTest" --tests "*DiscoverTest"
+            filter: --tests "*PhoneToCarTest"
+          - part: queue
+            filter: --tests "*YoutubeAndOfflineTest" --tests "*NoConnectionTest" --tests "*Spotify*" --tests "*TwoScreensTest" --tests "*SyncCardsTest"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

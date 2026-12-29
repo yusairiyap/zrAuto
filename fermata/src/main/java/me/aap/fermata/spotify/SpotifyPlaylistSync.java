@@ -318,6 +318,7 @@ public final class SpotifyPlaylistSync {
 							return;
 						}
 						List<Found> list = new ArrayList<>(add);
+						DiagnosticLog.log(LogCat.YT, "spotify sync adds", "songs=" + list.size(), "of=" + found.size());
 						track(ctx, list.get(0).track, 1, list.size());
 						executor.execute(() -> guarded(name, () -> resolve(ctx, lib, local, name, ref, known, list, songs)));
 					}
@@ -396,6 +397,7 @@ public final class SpotifyPlaylistSync {
 					found = YoutubeSearch.searchTrack(t, 3);
 				} catch (Exception ex) {
 					Log.e(ex, "Spotify sync: YouTube search failed: ", t.searchQuery());
+					DiagnosticLog.w(LogCat.YT, "spotify sync: search failed", "error=" + ex);
 				}
 				v = ((found == null) || found.isEmpty()) ? null : found.get(0);
 			}
@@ -403,6 +405,7 @@ public final class SpotifyPlaylistSync {
 				missing++;
 			} else if (localIds.contains(v.videoId) || byVideo.containsKey(v.videoId)) {
 				there.put(t, v.videoId);
+				DiagnosticLog.log(LogCat.YT, "spotify sync: there already", "id=" + v.videoId, "track=" + t.displayName());
 			} else {
 				videos.add(v);
 				byVideo.put(v.videoId, t);
@@ -557,6 +560,8 @@ public final class SpotifyPlaylistSync {
 	private void finish(Result r) {
 		writing = false;
 		r.leftOut = leftOut;
+		DiagnosticLog.log(LogCat.YT, "spotify sync finished", "status=" + (cancelled.get() ? "cancelled" : r.status), "added=" + r.added,
+				"notFound=" + r.missing, "remaining=" + r.remaining, "error=" + r.error);
 		callback.onFinished(cancelled.get() && (r.status != Result.DONE) ?
 				new Result(Result.CANCELLED, 0, 0, null) : r);
 	}

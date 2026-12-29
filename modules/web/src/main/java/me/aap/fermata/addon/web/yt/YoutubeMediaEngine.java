@@ -307,7 +307,7 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 	@Override
 	public void yieldToLocal() {
 		// Already silenced for the same take-over (the item's engine choice and the session both ask).
-		if (yielded) return;
+		if (yielded && !expectingPageNav && (web.getAddon().getPendingVideoId() == null)) return;
 		leavePageForLocal();
 	}
 
@@ -341,6 +341,15 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 		// A switch still waiting on its fade-out would load its video after the file has taken over,
 		// and the page's playing() would then take the session back from it.
 		web.cancelPendingSwitch();
+		// Nor is a video wanted any more that the page is still on its way to: with an ad before it (or a slow load) it
+		// came up seconds later, passed for the one asked for, and cut into the song that had been started meanwhile.
+		String awaited = web.getAddon().getPendingVideoId();
+		if (expectingPageNav || (awaited != null)) {
+			DiagnosticLog.log(LogCat.YT, "the video on its way is not wanted any more", "id=" + awaited, "ad=" + adActive);
+		}
+		expectingPageNav = queueTransitionPending = pausedInSwitch = false;
+		web.getAddon().setPendingVideoId(null);
+		switchWatchGen++;
 		web.pause();
 		web.clearMediaSession();
 		clearStall();
@@ -1009,6 +1018,7 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 		// turned off, so a pause during this switch paused the session).
 		appRequestedPause = false;
 		pausedInSwitch = false;
+		adPauses = 0;
 		web.removeCallbacks(preloadNext);
 		YoutubeVideoView v = getFullScreenView();
 		if (v != null) v.showTransitionOverlay(false);
@@ -1130,7 +1140,7 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 	 */
 	void layoutChanging() {
 		// Not while a pause asked for (the user's, or giving way to a local file) is on its way.
-		if ((cb.getEngine() != this) || !cb.isPlaying() || yielded || appRequestedPause) return;
+		if ((cb.getEngine() != this) || !wantsToPlay() || yielded || appRequestedPause) return;
 		lastActivePlayTime = System.currentTimeMillis();
 		lastPausedTime = 0;
 		playRetries = 0;
@@ -1148,8 +1158,38 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 	 */
 	private boolean isSwitchPause() {
 		if (appRequestedPause) return false;
-		boolean underWay = switching || expectingPageNav || (web.getAddon().getPendingVideoId() != null);
-		return underWay && (SystemClock.elapsedRealtime() - switchStartedAt < SWITCH_PAUSE_IGNORE_MS);
+		return isVideoOnItsWay() && ((SystemClock.elapsedRealtime() - switchStartedAt < SWITCH_PAUSE_IGNORE_MS) || isAdPause());
+	}
+
+	private boolean isVideoOnItsWay() {
+		return switching || expectingPageNav || (web.getAddon().getPendingVideoId() != null);
+	}
+
+	// Pauses during the ads before the video asked for, see isAdPause().
+	private int adPauses;
+	private static final int MAX_AD_PAUSES = 3;
+	private static final long AD_PAUSE_CHECK_MS = 1500L;
+
+	/**
+	 * The ads before the next video can take longer than {@link #SWITCH_PAUSE_IGNORE_MS}, and pause at their end or when the tab is
+	 * left: the session showed "paused" with the video still to come. A page that really stays paused is played on.
+	 */
+	private boolean isAdPause() {
+		if (!adActive || !wantsToPlay() || (adPauses >= MAX_AD_PAUSES)) return false;
+		adPauses++;
+		web.postDelayed(() -> {
+			if (!isAdPauseOver()) web.getPageState().main().onSuccess(st -> {
+				if (!st.hasVideo || !st.paused || st.ended || isAdPauseOver()) return;
+				DiagnosticLog.log(LogCat.YT, "paused in the ad before the video: play on", "id=" + st.videoId);
+				web.play();
+			});
+		}, AD_PAUSE_CHECK_MS);
+		return true;
+	}
+
+	/** The video plays, something else does, or the user paused. */
+	private boolean isAdPauseOver() {
+		return (cb.getEngine() != this) || !isVideoOnItsWay() || !wantsToPlay() || yielded || appRequestedPause || pausedInSwitch;
 	}
 
 	// Whether the last pause paused() passed on was asked for by the app (see stuckAtEnd()).

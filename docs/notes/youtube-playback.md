@@ -511,6 +511,15 @@ Car mode's own use of the key and key bindings still come first. Tested off the 
 - A page already silenced (`yielded`), or one that starts by itself while the session is paused, stays silent as before. Log: `YT goes on on the car's page`.
 - `PhoneToCarTest` (what the pages are asked for; not YouTube itself, nor a car).
 
+### A video still on its way cut into a song (December 29, from a car's log)
+
+- **Seen**: Next on a YouTube video, an ad came first (16 s), a downloaded song was tapped meanwhile and played; 11 s later the video came up in the hidden page
+  and took the session: `YT playing .. goesOn=false` with no tap before it. A page that gave way is silenced when it plays by itself, unless a video is awaited
+  (`expectingPageNav`, the pending id), and that one still was. `leavePageForLocal` drops both now, and `YoutubeStartEngine#yieldToLocal` does it for a start that has no page yet.
+- The ad's end paused the page after more than `SWITCH_PAUSE_IGNORE_MS`, so the session said "paused" with the video still to come: `isAdPause` leaves it out while an ad
+  shows (three times at most) and plays on if the page really stays paused.
+- `PhoneToCarTest`. Log: `the video on its way is not wanted any more`, `paused in the ad before the video: play on`.
+
 ## The grey play sign in fullscreen, the black box under the player
 
 - A video that goes fullscreen while it is being loaded again (`emptied`, `ready=0`: the quality for video being taken) has no picture yet, and the

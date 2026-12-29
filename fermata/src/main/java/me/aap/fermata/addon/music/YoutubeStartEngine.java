@@ -143,6 +143,12 @@ final class YoutubeStartEngine implements MediaEngine {
 		return 0;
 	}
 
+	/** A song from the phone was started before the video came up: it would cut into it. */
+	@Override
+	public void yieldToLocal() {
+		MusicPlayer.youtubeGivesWay();
+	}
+
 	@Override
 	public void close() {
 		closed = true;
