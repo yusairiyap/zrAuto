@@ -295,6 +295,13 @@ public class YoutubeAddon extends WebBrowserAddon
 		}
 
 		@Override
+		public void giveWay(MainActivityDelegate a) {
+			YoutubeWebView web = (a.getFragment(getFragmentId()) instanceof YoutubeFragment f) ? f.getWebView() : null;
+			YoutubeMediaEngine e = (web == null) ? null : web.getEngine();
+			if (e != null) e.yieldToLocal();
+		}
+
+		@Override
 		public boolean isLeftOnPhone(@Nullable MediaEngine eng) {
 			return (eng instanceof YoutubeMediaEngine yt) && yt.isLeftOnPhone();
 		}

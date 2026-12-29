@@ -82,6 +82,10 @@ public final class MusicPlayer {
 		 */
 		void showVideo(MainActivityDelegate a);
 
+		/** What the page of {@code a} was asked to play, and may still be loading, isn't wanted any more. */
+		default void giveWay(MainActivityDelegate a) {
+		}
+
 		/**
 		 * Whether {@code eng} is the YouTube page of the phone while the car's screen is where things play: started there
 		 * before Android Auto connected.
@@ -781,6 +785,13 @@ public final class MusicPlayer {
 		if (a == null) return false;
 		me.aap.fermata.ui.view.SidePanels.effects(a);
 		return true;
+	}
+
+	/** Called by {@link YoutubeStartEngine#yieldToLocal}. */
+	static void youtubeGivesWay() {
+		YoutubeHooks h = youtube;
+		MainActivityDelegate a = playbackActivity();
+		if ((h != null) && (a != null)) h.giveWay(a);
 	}
 
 	/** Called by {@link YoutubeStartEngine#prepare}. */
