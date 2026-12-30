@@ -26,6 +26,8 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.Implementation;
+import org.robolectric.annotation.Implements;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
@@ -44,10 +46,10 @@ import me.aap.fermata.media.lib.MediaLib.PlayableItem;
 import me.aap.fermata.media.pref.MediaPrefs;
 import me.aap.fermata.media.service.FermataMediaService;
 import me.aap.fermata.media.service.MediaSessionCallback;
-import me.aap.fermata.ui.WatchOnTest;
 import me.aap.fermata.ui.activity.MainActivity;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.activity.MainActivityPrefs;
+import me.aap.fermata.ui.fragment.HomeFragment;
 import me.aap.fermata.ui.welcome.WelcomeWizard;
 import me.aap.fermata.util.NetworkState;
 import me.aap.fermata.ytdl.YtDownloads;
@@ -61,10 +63,21 @@ import me.aap.utils.ui.activity.ActivityDelegate;
  * car's page. And what becomes of a video still on its way when something else is started. YouTube itself can't be opened here: only what the pages are asked for counts.
  */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 34, qualifiers = "w764dp-h480dp-land-hdpi", shadows = WatchOnTest.Tab.class, instrumentedPackages = "me.aap.fermata.ui.fragment")
+@Config(sdk = 34, qualifiers = "w764dp-h480dp-land-hdpi", shadows = PhoneToCarTest.Tab.class, instrumentedPackages = "me.aap.fermata.ui.fragment")
 public class PhoneToCarTest {
 	private static final String ONE = "abcdefghijk";
 	private static final String TWO = "bcdefghijkl";
+
+	/** YouTube's tab cannot be opened here: Home passes for it once {@link #youtube} is set. */
+	@Implements(HomeFragment.class)
+	public static class Tab {
+		static boolean youtube;
+
+		@Implementation
+		public int getFragmentId() {
+			return youtube ? R.id.youtube_fragment : R.id.home_fragment;
+		}
+	}
 
 	public static class Car extends MainActivity {
 		@Override
@@ -392,10 +405,9 @@ public class PhoneToCarTest {
 		eng.playing(id + "|0|Next|Channel|blob:" + id);
 	}
 
-	/** Home passes for YouTube's tab, which cannot be opened here. */
 	private void youtubeTab(boolean on) {
-		if (WatchOnTest.Tab.youtube == on) return;
-		WatchOnTest.Tab.youtube = on;
+		if (Tab.youtube == on) return;
+		Tab.youtube = on;
 		ReflectionHelpers.setField(ActivityDelegate.class, phone, "activeFragmentId", on ? R.id.youtube_fragment : R.id.home_fragment);
 	}
 

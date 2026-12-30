@@ -44,7 +44,7 @@ public class WatchOnTest extends ScreenTest {
 	/** YouTube's tab cannot be opened here: Home passes for it once {@link #youtube} is set. */
 	@Implements(HomeFragment.class)
 	public static class Tab {
-		public static boolean youtube;
+		static boolean youtube;
 
 		@Implementation
 		public int getFragmentId() {
