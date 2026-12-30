@@ -112,7 +112,9 @@ what each widget shows is set on the widget (edit mode > its gear).
   effect switched off keeps its strength. An open effects panel holds the effects (`MediaSessionCallback#holdAudioEffects`).
 - **ExoPlayer says "session 0" right after it is made** (media3 gets its sound session in the background), and the effects are made before the first song is
   prepared: they were attached to no player at all. That is why bass boost was not heard with "Same volume for all songs" or gapless on (ExoPlayer plays the
-  files then) and was with both off (Android's player). `ExoPlayerEngine` now asks for a session itself. Tests: `EffectsStayTest`, `EffectsPanelTest`.
+  files then) and was with both off (Android's player). `ExoPlayerEngine` now asks for a session itself. Tests: `EffectsStayTest`, `AllEffectsStayTest`, `EffectsPanelTest`.
+- **Live Hall for files is a reverb the player sends its sound to** (`PresetReverb`): Android wants it on session 0, unlike the others, and its strength is the
+  player's send level, 0 while it is off. So whoever switches it on also sets the level (`AudioEffectsView#sendToReverb`). VLC has no such sending: its own session.
 - **Info overlay widget** embeds the real `InfoOverlayView` and applies the prefs as the Music tab does (`applyInfoOverlayPrefs`);
   it scales down to fit the card. **Queue widget** is a `LibraryWidget` over `MusicQueue#getPlayOrder`.
 - **Ambience look**: its own `autoStyle()` is Colour (the sky); Solid and Glass make it a plain card (`ownBackground()` follows the

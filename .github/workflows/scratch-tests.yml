@@ -12,7 +12,7 @@ jobs:
       matrix:
         include:
           - part: cards
-            filter: --tests "*WatchOnTest" --tests "*EffectsStayTest" --tests "*EffectsPanelTest" --tests "*PhoneToCarTest" --tests "*SyncCardsTest" --tests "*HomeDrawsTest" --tests "*AlternativesTest" --tests "*SpotifyMissingTest" --tests "*SpotifyOriginalsTest"
+            filter: --tests "*WatchOnTest" --tests "*AllEffectsStayTest" --tests "*EffectsStayTest" --tests "*EffectsPanelTest" --tests "*PhoneToCarTest" --tests "*SyncCardsTest" --tests "*HomeDrawsTest" --tests "*AlternativesTest" --tests "*SpotifyMissingTest" --tests "*SpotifyOriginalsTest"
           - part: rest
             filter: --tests "*BackupTest" --tests "*BackupCardTest" --tests "*MenusTest" --tests "*BackAndCardsTest" --tests "*YoutubeMusicTest" --tests "*YoutubeChannelTest"
           - part: fit

@@ -3079,7 +3079,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			if (s.getBooleanPref(REVERB_ENABLED)) {
 				try {
 					reverb.setEnabled(true);
-					engine.setAuxEffectSendLevel(s.getIntPref(REVERB_STRENGTH) / 1000f);
+					engine.setAuxEffectSendLevel(Math.min(1f, s.getIntPref(REVERB_STRENGTH) / 1000f));
 				} catch (Exception ex) {
 					Log.e(ex, "Failed to configure PresetReverb");
 				}
