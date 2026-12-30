@@ -850,7 +850,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 	@Override
 	public AudioEffects ensureAudioEffects() {
 		if (audioEffects == null) {
-			audioEffects = AudioEffects.create(0, (sessionId > 0) ? sessionId : player.getAudioSessionId());
+			audioEffects = AudioEffects.create(0, (sessionId > 0) ? sessionId : player.getAudioSessionId(), true);
 			attachAuxEffect();
 		}
 		return audioEffects;

@@ -365,6 +365,13 @@ public class AudioEffectsView extends ScrollView implements PreferenceStore.List
 
 		sw.setVisibility(VISIBLE);
 		configureSwitch(sw, () -> reverb);
+		// Its strength is the player's, not the effect's: nothing is sent to it while it is off, so on it would stay silent until the
+		// slider is moved.
+		sw.setOnCheckedChangeListener((b, checked) -> {
+			runWithRetry(() -> reverb.setEnabled(checked));
+			sendToReverb(checked ? reverbLevel : 0);
+			changed();
+		});
 
 		label.setText(R.string.live_hall);
 		value.setText(formatPercent(reverbLevel));
@@ -376,15 +383,19 @@ public class AudioEffectsView extends ScrollView implements PreferenceStore.List
 				value.setText(formatPercent(progress));
 				if (!fromUser) return;
 				reverbLevel = progress;
-				MediaEngine eng = (cb != null) ? cb.getEngine() : null;
-				// PresetReverb's aux send level is a hard platform API contract (0.0-1.0, where 1.0 =
-				// 0dB/no attenuation) -- there's no "boost past unity" concept for this effect type, so
-				// the 100%-150% region of the widened slider plateaus at 1.0 rather than sending an
-				// out-of-range value to the platform.
-				if (eng != null) eng.setAuxEffectSendLevel(Math.min(1f, progress / 1000f));
+				if (sw.isChecked()) sendToReverb(progress);
 				changed();
 			}
 		});
+	}
+
+	private void sendToReverb(int level) {
+		MediaEngine eng = (cb != null) ? cb.getEngine() : null;
+		// PresetReverb's aux send level is a hard platform API contract (0.0-1.0, where 1.0 =
+		// 0dB/no attenuation) -- there's no "boost past unity" concept for this effect type, so
+		// the 100%-150% region of the widened slider plateaus at 1.0 rather than sending an
+		// out-of-range value to the platform.
+		if (eng != null) eng.setAuxEffectSendLevel(Math.min(1f, level / 1000f));
 	}
 
 	/**

@@ -37,11 +37,13 @@ import me.aap.utils.pref.PreferenceStore;
 
 /** What is set in the audio effects panel is kept, on a phone that lacks some of the effects (Android 15 and later have no virtualizer). */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 34, application = FermataApplication.class, shadows = BassShadow.class, instrumentedPackages = {"androidx.media3", "me.aap"})
+@Config(sdk = 34, application = FermataApplication.class, shadows = {BassShadow.class, BassShadow.Eq.class, BassShadow.Hall.class}, instrumentedPackages = {"androidx.media3", "me.aap"})
 public class EffectsPanelTest extends ScreenTest {
 	private MediaSessionCallback cb;
 	private PlayableItem song;
 	private AudioEffects fx;
+	/** How much of the sound the player sends to Live Hall. */
+	private float sent = -1;
 
 	@Before
 	public void effects() {
@@ -57,11 +59,14 @@ public class EffectsPanelTest extends ScreenTest {
 				case "supportsAudioEffects": return true;
 				case "getAudioEffects": return fx;
 				case "ensureAudioEffects":
-					if (fx == null) fx = AudioEffects.create(0, 1);
+					if (fx == null) fx = AudioEffects.create(0, 1, true);
 					return fx;
 				case "disposeAudioEffectsIfIdle":
 					if (fx != null) fx.release();
 					return fx = null;
+				case "setAuxEffectSendLevel":
+					sent = (float) args[0];
+					return null;
 				case "getSpeed": return Completed.completed(1f);
 				case "getPosition", "getDuration": return Completed.completed(0L);
 				case "hashCode": return 1;
@@ -107,7 +112,7 @@ public class EffectsPanelTest extends ScreenTest {
 	}
 
 	@Test
-	public void bassIsKept() {
+	public void whatIsSetIsKept() {
 		open();
 		cb = a.getMediaSessionCallback();
 		song = new YoutubeVideoItem("panelsong01", new MusicAddon().getQueue((DefaultMediaLib) a.getLib()));
@@ -129,7 +134,7 @@ public class EffectsPanelTest extends ScreenTest {
 
 		// Looked at only, with the effects made anew meanwhile (all off): nothing is written over.
 		fx.release();
-		fx = AudioEffects.create(0, 1);
+		fx = AudioEffects.create(0, 1, true);
 		close(panel());
 		assertTrue(all.getBooleanPref(MediaPrefs.BASS_ENABLED));
 		assertEquals(400, all.getIntPref(MediaPrefs.BASS_STRENGTH));
@@ -150,5 +155,53 @@ public class EffectsPanelTest extends ScreenTest {
 		close(v);
 		assertTrue(fx.getBassBoost().getEnabled());
 		assertEquals(400, fx.getBassBoost().getRoundedStrength());
+
+		// The other rows.
+		v = panel();
+		View boost = row(v, R.string.vol_boost);
+		View hall = row(v, R.string.live_hall);
+		((CompoundButton) v.findViewById(R.id.equalizer_switch)).setChecked(true);
+		bar(((ViewGroup) v.findViewById(R.id.equalizer_channels)).getChildAt(1)).stepBy(1);
+		sw(boost).setChecked(true);
+		for (int i = 0; i < 4; i++) bar(boost).stepBy(1);
+		sw(hall).setChecked(true);
+		for (int i = 0; i < 5; i++) bar(hall).stepBy(1);
+		assertEquals(0.25f, sent, 0.001f);
+		run(500);
+		close(v);
+		assertAllOn();
+		// The next song, with its effects made anew.
+		cb.getEngine().disposeAudioEffectsIfIdle();
+		sent = -1;
+		cb.reconcileAudioEffects();
+		assertAllOn();
+
+		// Off and on again, over a song.
+		v = panel();
+		((CompoundButton) v.findViewById(R.id.equalizer_switch)).setChecked(false);
+		for (int l : new int[]{R.string.bass_boost, R.string.vol_boost, R.string.live_hall}) sw(row(v, l)).setChecked(false);
+		assertEquals("still heard", 0f, sent, 0f);
+		close(v);
+		assertEquals("effects left on for nothing", null, fx);
+		v = panel();
+		assertEquals(200, bar(row(v, R.string.vol_boost)).getProgress());
+		assertEquals(250, bar(row(v, R.string.live_hall)).getProgress());
+		((CompoundButton) v.findViewById(R.id.equalizer_switch)).setChecked(true);
+		for (int l : new int[]{R.string.bass_boost, R.string.vol_boost, R.string.live_hall}) sw(row(v, l)).setChecked(true);
+		// At once, not only when the panel closes.
+		assertAllOn();
+		close(v);
+		assertAllOn();
+	}
+
+	private void assertAllOn() {
+		assertTrue(fx.getEqualizer().getEnabled());
+		assertEquals(100, fx.getEqualizer().getBandLevel((short) 1));
+		assertTrue(fx.getBassBoost().getEnabled());
+		assertEquals(400, fx.getBassBoost().getRoundedStrength());
+		assertTrue(fx.getLoudnessEnhancer().getEnabled());
+		assertEquals(2000, (int) fx.getLoudnessEnhancer().getTargetGain());
+		assertTrue(fx.getPresetReverb().getEnabled());
+		assertEquals(0.25f, sent, 0.001f);
 	}
 }

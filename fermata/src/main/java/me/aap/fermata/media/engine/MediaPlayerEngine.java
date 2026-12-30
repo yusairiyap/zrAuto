@@ -124,7 +124,7 @@ public class MediaPlayerEngine extends MediaEngineBase
 	@Override
 	public AudioEffects ensureAudioEffects() {
 		if (audioEffects == null) {
-			audioEffects = AudioEffects.create(0, audioSessionId);
+			audioEffects = AudioEffects.create(0, audioSessionId, true);
 			// Best-effort: if the user enables an effect for the first time mid-playback of an
 			// already-prepared track, attachAuxEffect() may no-op here (MediaPlayer only allows it
 			// between setDataSource()/prepareAsync()) -- the aux send then reliably engages starting

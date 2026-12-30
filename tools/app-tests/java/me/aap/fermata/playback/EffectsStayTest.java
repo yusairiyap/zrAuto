@@ -27,7 +27,7 @@ import me.aap.fermata.media.pref.MediaPrefs;
 import me.aap.fermata.ytdl.YtDownloads;
 
 /** Audio effects stay as they were set, from song to song (Home's Effects card, on the app's real player). */
-@Config(shadows = BassShadow.class)
+@Config(shadows = {BassShadow.class, BassShadow.Eq.class, BassShadow.Hall.class})
 public class EffectsStayTest extends QueueTest {
 	@Before
 	public void effects() {
