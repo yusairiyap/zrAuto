@@ -124,6 +124,8 @@ public class NoConnectionTest extends QueueTest {
 	private void streamThatFails() {
 		t = r.queue(List.of(song(0), song(1)));
 		r.cb.playItem(t.get(0), 5000);
+		// Its address is asked for in real time, which the test's clock runs far ahead of: that wait is not part of what is tested.
+		r.get(t.get(0).prepareSource());
 	}
 
 	@Test

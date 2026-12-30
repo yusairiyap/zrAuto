@@ -3,36 +3,43 @@ on:
   push:
     branches: [scratch/alternatives-tests]
 permissions:
-  contents: read
+  contents: write
 jobs:
-  compare:
+  tests:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        kind: [head, head-without-new-tests, base-with-new-files]
-        copy: [1, 2, 3]
+        include:
+          - part: cards
+            filter: --tests "*WatchOnTest" --tests "*AllEffectsStayTest" --tests "*EffectsStayTest" --tests "*EffectsPanelTest" --tests "*PhoneToCarTest" --tests "*SyncCardsTest" --tests "*HomeDrawsTest" --tests "*AlternativesTest" --tests "*SpotifyMissingTest" --tests "*SpotifyOriginalsTest"
+          - part: rest
+            filter: --tests "*BackupTest" --tests "*BackupCardTest" --tests "*MenusTest" --tests "*BackAndCardsTest" --tests "*YoutubeMusicTest" --tests "*YoutubeChannelTest"
+          - part: fit
+            filter: --tests "*FitTest"
+          - part: start
+            filter: --tests "*StartTest" --tests "*GaplessTest" --tests "*AfterTheJoinTest" --tests "*DifferentSongsTest" --tests "*SameVolumeTest"
+          - part: more
+            filter: --tests "*PlaylistDragTest" --tests "*PlaylistOrderTest" --tests "*NowPlayingWordsTest" --tests "*TwoScreensTest" --tests "*YoutubeAndOfflineTest" --tests "*NoConnectionTest" --tests "*SettingsSearchTest" --tests "*DiscoverTest"
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      - run: |
-          T=tools/app-tests/java/me/aap/fermata
-          F="$T/playback/BassShadow.java $T/playback/EffectsStayTest.java $T/playback/AllEffectsStayTest.java $T/ui/EffectsPanelTest.java"
-          case "${{ matrix.kind }}" in
-            head-without-new-tests) rm $F ;;
-            base-with-new-files)
-              git checkout -q 1bc0f951b08276f08b63fd297db71450e55c8f88
-              for f in $F; do c=$(basename $f .java); p=$(dirname ${f#tools/app-tests/java/} | tr / .); echo "package $p; public class $c { @org.junit.Test public void none() { } }" > $f; done ;;
-          esac
       - uses: actions/setup-java@v4
         with: { java-version: '17', distribution: temurin }
       - uses: gradle/actions/setup-gradle@v4
-      - run: |
+      - name: Tests
+        run: |
           chmod +x gradlew tools/gw tools/setup.sh
           export SHOTS=$PWD/build/pictures; mkdir -p "$SHOTS"
-          for n in 1 2; do
-            t=$(date +%s); r=0
-            timeout 230 tools/gw app-tests --rerun --tests "*PlaylistDragTest" --tests "*PlaylistOrderTest" --tests "*NowPlayingWordsTest" --tests "*TwoScreensTest" --tests "*YoutubeAndOfflineTest" --tests "*NoConnectionTest" --tests "*SettingsSearchTest" --tests "*DiscoverTest" > /dev/null || r=$?
-            echo "::warning::TRY $n result=$r seconds=$(( $(date +%s) - t )) $(grep -aE '^[A-Za-z]+Test > .* FAILED' -A2 build/gw.log | tr '\n' '~' | cut -c1-200)"
-            if [ $r != 0 ]; then echo "::warning::DIAG $(sed -n '/aStreamGivesWayToTheDownloadedIfThatIsOn STANDARD_OUT/,/FAILED/p' build/gw.log | grep -aE '^ +[0-9][0-9]-[0-9][0-9] ' | tail -45 | cut -c5-230 | tr '\n' '~')"; fi
-          done
+          r=0
+          ( sleep 170; for k in 1 2; do for p in $(pgrep -f 'Gradle Test Executor'); do jstack $p | awk '/"SDK 34 Main Thread"/{f=1} f&&/^$/{f=0} f' > /tmp/js; (head -14 /tmp/js; echo ---; grep -E "me.aap" /tmp/js | head -16) | tr '\n' '~' > /tmp/one; echo "::warning::PICKER $(cut -c1-3500 /tmp/one)"; done; sleep 20; done; pkill -9 -f 'Gradle Test Executor' ) &
+          tools/gw app-tests ${{ matrix.filter }} || r=$?
+          grep -rhoE "PICKER.*" build/gw.log | sort -u | head -8 | while read -r l; do echo "::warning::$l"; done
+          if [ $r != 0 ]; then grep -aE "^[A-Za-z].* > .* FAILED|error:|tests completed" -A12 build/gw.log | head -60 | while read -r l; do echo "::error::$l"; done; fi
+          if [ "${{ matrix.part }}" = cards ]; then
+            git fetch origin
+            git checkout --orphan scratch/alternatives-pictures; git rm -rqf --cached .
+            git -c user.name=ci -c user.email=ci@localhost add -f build/gw.log build/pictures
+            git -c user.name=ci -c user.email=ci@localhost commit -qm "Pictures of a test run"
+            git push -f origin scratch/alternatives-pictures
+          fi
+          exit $r
