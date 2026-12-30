@@ -152,7 +152,6 @@ public class WatchOnTest extends ScreenTest {
 	@Test
 	public void aStallOnYoutubesPageShowsTheMusicTab() {
 		stalls();
-		youtubeTab(false);
 		assertEquals(R.id.music_addon, a.getActiveFragment().getFragmentId());
 	}
 

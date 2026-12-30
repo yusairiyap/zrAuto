@@ -3,34 +3,43 @@ on:
   push:
     branches: [scratch/alternatives-tests]
 permissions:
-  contents: read
+  contents: write
 jobs:
-  compare:
+  tests:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: rest-without-fit
-            test: --tests "*BackupTest" --tests "*BackupCardTest" --tests "*MenusTest" --tests "*BackAndCardsTest" --tests "*YoutubeMusicTest" --tests "*YoutubeChannelTest"
-          - name: rest-without-new-files
-            rm: yes
-            test: --tests "*BackupTest" --tests "*BackupCardTest" --tests "*MenusTest" --tests "*BackAndCardsTest" --tests "*YoutubeMusicTest" --tests "*YoutubeChannelTest" --tests "*FitTest"
-          - name: new
-            test: --tests "*EffectsStayTest" --tests "*EffectsPanelTest" --tests "*WatchOnTest" --tests "*PhoneToCarTest"
-    name: ${{ matrix.name }}
+          - part: cards
+            filter: --tests "*WatchOnTest" --tests "*EffectsStayTest" --tests "*EffectsPanelTest" --tests "*PhoneToCarTest" --tests "*SyncCardsTest" --tests "*HomeDrawsTest" --tests "*AlternativesTest" --tests "*SpotifyMissingTest" --tests "*SpotifyOriginalsTest"
+          - part: rest
+            filter: --tests "*BackupTest" --tests "*BackupCardTest" --tests "*MenusTest" --tests "*BackAndCardsTest" --tests "*YoutubeMusicTest" --tests "*YoutubeChannelTest"
+          - part: fit
+            filter: --tests "*FitTest"
+          - part: start
+            filter: --tests "*StartTest" --tests "*GaplessTest" --tests "*AfterTheJoinTest" --tests "*DifferentSongsTest" --tests "*SameVolumeTest"
+          - part: more
+            filter: --tests "*PlaylistDragTest" --tests "*PlaylistOrderTest" --tests "*NowPlayingWordsTest" --tests "*TwoScreensTest" --tests "*YoutubeAndOfflineTest" --tests "*NoConnectionTest" --tests "*SettingsSearchTest" --tests "*DiscoverTest"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { java-version: '17', distribution: temurin }
       - uses: gradle/actions/setup-gradle@v4
-      - run: |
+      - name: Tests
+        run: |
           chmod +x gradlew tools/gw tools/setup.sh
           export SHOTS=$PWD/build/pictures; mkdir -p "$SHOTS"
-          [ "${{ matrix.rm }}" != yes ] || rm tools/app-tests/java/me/aap/fermata/playback/{BassShadow,EffectsStayTest}.java tools/app-tests/java/me/aap/fermata/ui/EffectsPanelTest.java
-          for n in 1 2; do
-            t=$(date +%s); r=0
-            timeout 230 tools/gw app-tests --rerun ${{ matrix.test }} > /dev/null || r=$?
-            echo "::warning::TRY $n result=$r seconds=$(( $(date +%s) - t )) $(grep -aE '^[A-Za-z]+Test > .* FAILED|error:' -A4 build/gw.log | tr '\n' '~' | cut -c1-900) $(grep -a 'FIT ' build/gw.log | sort -u | tail -6 | tr '\n' '~' | cut -c1-500)"
-            [ $r = 0 ] || break
-          done
+          r=0
+          ( sleep 170; for k in 1 2; do for p in $(pgrep -f 'Gradle Test Executor'); do jstack $p | awk '/"SDK 34 Main Thread"/{f=1} f&&/^$/{f=0} f' > /tmp/js; (head -14 /tmp/js; echo ---; grep -E "me.aap" /tmp/js | head -16) | tr '\n' '~' > /tmp/one; echo "::warning::PICKER $(cut -c1-3500 /tmp/one)"; done; sleep 20; done; pkill -9 -f 'Gradle Test Executor' ) &
+          tools/gw app-tests ${{ matrix.filter }} || r=$?
+          grep -rhoE "PICKER.*" build/gw.log | sort -u | head -8 | while read -r l; do echo "::warning::$l"; done
+          if [ $r != 0 ]; then grep -aE "^[A-Za-z].* > .* FAILED|error:|tests completed" -A12 build/gw.log | head -60 | while read -r l; do echo "::error::$l"; done; fi
+          if [ "${{ matrix.part }}" = cards ]; then
+            git fetch origin
+            git checkout --orphan scratch/alternatives-pictures; git rm -rqf --cached .
+            git -c user.name=ci -c user.email=ci@localhost add -f build/gw.log build/pictures
+            git -c user.name=ci -c user.email=ci@localhost commit -qm "Pictures of a test run"
+            git push -f origin scratch/alternatives-pictures
+          fi
+          exit $r
