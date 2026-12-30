@@ -10,24 +10,27 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: [head, 1bc0f951b08276f08b63fd297db71450e55c8f88]
-        test:
-          - --tests "*BackupTest" --tests "*BackupCardTest" --tests "*MenusTest" --tests "*BackAndCardsTest" --tests "*YoutubeMusicTest" --tests "*YoutubeChannelTest" --tests "*FitTest"
-          - --tests "*StartTest" --tests "*GaplessTest" --tests "*AfterTheJoinTest" --tests "*DifferentSongsTest" --tests "*SameVolumeTest"
+        include:
+          - name: rest-without-fit
+            test: --tests "*BackupTest" --tests "*BackupCardTest" --tests "*MenusTest" --tests "*BackAndCardsTest" --tests "*YoutubeMusicTest" --tests "*YoutubeChannelTest"
+          - name: rest-without-new-files
+            rm: yes
+            test: --tests "*BackupTest" --tests "*BackupCardTest" --tests "*MenusTest" --tests "*BackAndCardsTest" --tests "*YoutubeMusicTest" --tests "*YoutubeChannelTest" --tests "*FitTest"
+          - name: new
+            test: --tests "*EffectsStayTest" --tests "*EffectsPanelTest" --tests "*WatchOnTest" --tests "*PhoneToCarTest"
+    name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      - if: matrix.ref != 'head'
-        run: git checkout -q ${{ matrix.ref }}
       - uses: actions/setup-java@v4
         with: { java-version: '17', distribution: temurin }
       - uses: gradle/actions/setup-gradle@v4
       - run: |
           chmod +x gradlew tools/gw tools/setup.sh
           export SHOTS=$PWD/build/pictures; mkdir -p "$SHOTS"
+          [ "${{ matrix.rm }}" != yes ] || rm tools/app-tests/java/me/aap/fermata/playback/{BassShadow,EffectsStayTest}.java tools/app-tests/java/me/aap/fermata/ui/EffectsPanelTest.java
           for n in 1 2; do
             t=$(date +%s); r=0
-            pkill -f 'Gradle Test Executor' || true
-            timeout 330 tools/gw app-tests --rerun ${{ matrix.test }} > /dev/null || r=$?
-            echo "::warning::TRY $n result=$r seconds=$(( $(date +%s) - t )) $(grep -aE '^[A-Za-z]+Test > .* FAILED' -A3 build/gw.log | tr '\n' '~' | cut -c1-600) $(grep -a 'FIT slow' build/gw.log | sort | uniq | head -8 | tr '\n' '~' | cut -c1-700)"
+            timeout 230 tools/gw app-tests --rerun ${{ matrix.test }} > /dev/null || r=$?
+            echo "::warning::TRY $n result=$r seconds=$(( $(date +%s) - t )) $(grep -aE '^[A-Za-z]+Test > .* FAILED|error:' -A4 build/gw.log | tr '\n' '~' | cut -c1-900) $(grep -a 'FIT ' build/gw.log | sort -u | tail -6 | tr '\n' '~' | cut -c1-500)"
+            [ $r = 0 ] || break
           done

@@ -760,10 +760,11 @@ public final class MusicPlayer {
 			// A video was watched (YouTube's, or a downloaded one fullscreen) and this track has only
 			// its sound: the Music tab, as for any track played as music. Left to itself, the watched
 			// page's fullscreen just went away and the YouTube tab's page was what stayed on screen.
-			DiagnosticLog.log(LogCat.MUSIC, "sound-only track after a watched video: to the Music tab", "item=" + t);
+			boolean leave = showsVideoPage(act);
+			DiagnosticLog.log(LogCat.MUSIC, "sound-only track after a watched video", "item=" + t, "toMusicTab=" + leave);
 			setYoutubeAudioMode(true);
 			MainActivityDelegate a = act;
-			if (a != null) a.post(() -> open(a));
+			if (leave) a.post(() -> open(a));
 			return;
 		}
 		if (!watching) {
@@ -1007,6 +1008,23 @@ public final class MusicPlayer {
 		}
 	}
 
+	/** Whether the screen shows a video or YouTube's page: gone with the video, there something else has to be shown. */
+	private static boolean showsVideoPage(@Nullable MainActivityDelegate a) {
+		if (a == null) return false;
+		ActivityFragment f = a.getActiveFragment();
+		return a.isVideoMode() || ((f != null) && (f.getFragmentId() == R.id.youtube_fragment));
+	}
+
+	/**
+	 * What is on the phone takes over from what streamed (a stalled connection, saving data): the user did not ask for another tab, so
+	 * the one shown stays, unless it is the video that goes.
+	 */
+	public static void playInstead(MainActivityDelegate a, List<? extends PlayableItem> items, int startIdx) {
+		boolean show = showsVideoPage(a);
+		DiagnosticLog.log(LogCat.MUSIC, "stored songs take over", "count=" + items.size(), "toMusicTab=" + show);
+		play(a, items, startIdx, show, 0);
+	}
+
 	/** Replaces the queue with {@code items} and plays from {@code startIdx}. */
 	public static void play(MainActivityDelegate a, List<? extends PlayableItem> items,
 													int startIdx) {
@@ -1160,7 +1178,7 @@ public final class MusicPlayer {
 		// Nothing offline in the queue: everything that was downloaded becomes the queue.
 		if (t == null) return YtOffline.playAllDownloaded(a);
 		List<MusicTrackItem> offline = offlineTracks(getQueue(a), t);
-		play(a, offline, Math.max(0, offline.indexOf(t)));
+		playInstead(a, offline, Math.max(0, offline.indexOf(t)));
 		return true;
 	}
 

@@ -193,7 +193,7 @@ public final class YtOffline {
 		if (i == list.size()) {
 			if (out.isEmpty()) return;
 			silenceYoutubePage(a);
-			MusicPlayer.play(a, out, 0);
+			MusicPlayer.playInstead(a, out, 0);
 			return;
 		}
 
