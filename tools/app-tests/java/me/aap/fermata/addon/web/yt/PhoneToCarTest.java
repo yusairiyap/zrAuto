@@ -165,9 +165,7 @@ public class PhoneToCarTest {
 		phoneCtrl = Robolectric.buildActivity(MainActivity.class).setup();
 		phone = (MainActivityDelegate) get(phoneCtrl.get().getActivityDelegate());
 		cb = phone.getMediaSessionCallback();
-		// Tests have no internet, which the app may have found out by now.
-		for (String f : new String[]{"online", "told"}) ReflectionHelpers.setStaticField(NetworkState.class, f, true);
-		ReflectionHelpers.setStaticField(NetworkState.class, "probeDown", false);
+		online();
 
 		page = new Page(phoneCtrl.get());
 		eng = new YoutubeMediaEngine(page, phone);
@@ -382,6 +380,18 @@ public class PhoneToCarTest {
 		assertEquals(PlaybackStateCompat.STATE_PAUSED, cb.getPlaybackState().getState());
 	}
 
+	private static void online() {
+		// Tests have no internet, which the app may have found out by now.
+		for (String f : new String[]{"online", "told"}) ReflectionHelpers.setStaticField(NetworkState.class, f, true);
+		ReflectionHelpers.setStaticField(NetworkState.class, "probeDown", false);
+	}
+
+	/** The page goes on with a video that the app did not choose. */
+	private void pageGoesOnWith(String id) {
+		online();
+		eng.playing(id + "|0|Next|Channel|blob:" + id);
+	}
+
 	/** Home passes for YouTube's tab, which cannot be opened here. */
 	private void youtubeTab(boolean on) {
 		if (WatchOnTest.Tab.youtube == on) return;
@@ -414,19 +424,22 @@ public class PhoneToCarTest {
 		downloaded("pagenext002");
 		page.addon.setQueueItem(null);
 		MusicPlayer.setYoutubeAudioMode(false);
+		phone.showFragment(R.id.home_fragment);
+		run(300);
 		youtubeTab(true);
+		assertEquals(R.id.youtube_fragment, phone.getActiveFragment().getFragmentId());
 		pagePlays();
 		// Next.
 		cb.onSkipToNext();
 		run(500);
 		int p = page.paused;
-		eng.playing("pagenext001|0|Next|Channel|blob:2");
+		pageGoesOnWith("pagenext001");
 		watched("pagenext001", p);
 		// It says so again after buffering.
-		eng.playing("pagenext001|0|Next|Channel|blob:2");
+		pageGoesOnWith("pagenext001");
 		watched("pagenext001", p);
 		// YouTube's autoplay.
-		eng.playing("pagenext002|0|After|Channel|blob:3");
+		pageGoesOnWith("pagenext002");
 		watched("pagenext002", p);
 		// Listened to from here on: the file, not the page's stream.
 		MusicPlayer.playCurrentAsMusic(phone);
@@ -446,7 +459,7 @@ public class PhoneToCarTest {
 		run(300);
 		assertEquals(R.id.home_fragment, phone.getActiveFragmentId());
 		int p = page.paused;
-		eng.playing("pagenext003|0|Next|Channel|blob:2");
+		pageGoesOnWith("pagenext003");
 		run(100);
 		assertNotSame("still the page", eng, cb.getEngine());
 		assertTrue(page.paused > p);
