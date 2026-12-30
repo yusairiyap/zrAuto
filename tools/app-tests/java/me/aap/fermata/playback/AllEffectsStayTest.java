@@ -33,7 +33,7 @@ import me.aap.fermata.media.pref.MediaPrefs;
 import me.aap.fermata.ytdl.YtDownloads;
 
 /** Every effect, not only bass boost, stays as it was set: over songs, off and on again, and with "Same volume for all songs" on. */
-@Config(shadows = {BassShadow.class, BassShadow.Virt.class, BassShadow.Eq.class, BassShadow.Hall.class}, instrumentedPackages = "me.aap.withvirtualizer")
+@Config(shadows = {BassShadow.class, BassShadow.Virt.class, BassShadow.Eq.class, BassShadow.Hall.class})
 public class AllEffectsStayTest extends QueueTest {
 	private static final int[] KINDS = {EffectsControls.EQ, EffectsControls.BASS, EffectsControls.VIRT, EffectsControls.EXTRA};
 	private static int ids;

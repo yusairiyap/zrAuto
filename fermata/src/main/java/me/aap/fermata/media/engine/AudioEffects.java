@@ -24,7 +24,8 @@ public class AudioEffects {
 	private static final byte BASS_BOOST = 4;
 	private static final byte LOUDNESS_ENHANCER = 8;
 	private static final byte PRESET_REVERB = 16;
-	private static final byte supported;
+	// (Not final: a test stands for phones with other effects.)
+	private static byte supported;
 	private final Equalizer equalizer;
 	private final Virtualizer virtualizer;
 	private final BassBoost bassBoost;

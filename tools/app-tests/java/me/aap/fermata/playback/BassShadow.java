@@ -11,6 +11,7 @@ import org.robolectric.annotation.Implements;
 import org.robolectric.annotation.RealObject;
 import org.robolectric.shadow.api.Shadow;
 import org.robolectric.shadows.ShadowAudioEffect;
+import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
 import java.nio.ByteBuffer;
@@ -18,6 +19,8 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.UUID;
+
+import me.aap.fermata.media.engine.AudioEffects;
 
 /** The audio effects of a phone: what they are set to is kept as Android's own do, and which player's sound each was made for. */
 @Implements(BassBoost.class)
@@ -119,6 +122,11 @@ public class BassShadow extends ShadowAudioEffect {
 		return Optional.of(ByteBuffer.wrap(b.array()));
 	}
 
+	/** The app asks for the effects once, the tests of a process may each have another phone. */
+	private static void supported(int bits) {
+		ReflectionHelpers.setStaticField(AudioEffects.class, "supported", (byte) bits);
+	}
+
 	private static void add(UUID type) {
 		ShadowAudioEffect.addEffect(new AudioEffect.Descriptor(type.toString(), UUID.randomUUID().toString(), AudioEffect.EFFECT_INSERT, "effect", "test"));
 	}
@@ -129,11 +137,13 @@ public class BassShadow extends ShadowAudioEffect {
 		add(AudioEffect.EFFECT_TYPE_BASS_BOOST);
 		add(AudioEffect.EFFECT_TYPE_LOUDNESS_ENHANCER);
 		add(AudioEffect.EFFECT_TYPE_PRESET_REVERB);
+		supported(1 | 4 | 8 | 16);
 	}
 
-	/** With the virtualizer. The app looks once per process: a test with this one needs its own {@code instrumentedPackages}. */
+	/** With the virtualizer. */
 	public static void olderPhone() {
 		phone();
 		add(AudioEffect.EFFECT_TYPE_VIRTUALIZER);
+		supported(1 | 2 | 4 | 8 | 16);
 	}
 }
