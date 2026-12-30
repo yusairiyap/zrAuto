@@ -3,41 +3,28 @@ on:
   push:
     branches: [scratch/alternatives-tests]
 permissions:
-  contents: write
+  contents: read
 jobs:
-  tests:
+  compare:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - part: cards
-            filter: --tests "*EffectsStayTest" --tests "*EffectsPanelTest" --tests "*PhoneToCarTest" --tests "*SyncCardsTest" --tests "*HomeDrawsTest" --tests "*AlternativesTest" --tests "*SpotifyMissingTest" --tests "*SpotifyOriginalsTest"
-          - part: rest
-            filter: --tests "*BackupTest" --tests "*BackupCardTest" --tests "*MenusTest" --tests "*BackAndCardsTest" --tests "*YoutubeMusicTest" --tests "*YoutubeChannelTest" --tests "*FitTest"
-          - part: start
-            filter: --tests "*StartTest" --tests "*GaplessTest" --tests "*AfterTheJoinTest" --tests "*DifferentSongsTest" --tests "*SameVolumeTest"
-          - part: more
-            filter: --tests "*PlaylistDragTest" --tests "*PlaylistOrderTest" --tests "*NowPlayingWordsTest" --tests "*TwoScreensTest" --tests "*YoutubeAndOfflineTest" --tests "*NoConnectionTest" --tests "*WatchOnTest" --tests "*SettingsSearchTest" --tests "*DiscoverTest"
+        ref: [head, 1bc0f951b08276f08b63fd297db71450e55c8f88]
+        test: [FitTest, DifferentSongsTest, NoConnectionTest]
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - if: matrix.ref != 'head'
+        run: git checkout -q ${{ matrix.ref }}
       - uses: actions/setup-java@v4
         with: { java-version: '17', distribution: temurin }
       - uses: gradle/actions/setup-gradle@v4
-      - name: Tests
-        run: |
+      - run: |
           chmod +x gradlew tools/gw tools/setup.sh
           export SHOTS=$PWD/build/pictures; mkdir -p "$SHOTS"
-          r=0
-          ( sleep 170; for k in 1 2; do for p in $(pgrep -f 'Gradle Test Executor'); do jstack $p | awk '/"SDK 34 Main Thread"/{f=1} f&&/^$/{f=0} f' > /tmp/js; (head -14 /tmp/js; echo ---; grep -E "me.aap" /tmp/js | head -16) | tr '\n' '~' > /tmp/one; echo "::warning::PICKER $(cut -c1-3500 /tmp/one)"; done; sleep 20; done; pkill -9 -f 'Gradle Test Executor' ) &
-          tools/gw app-tests ${{ matrix.filter }} || r=$?
-          grep -rhoE "PICKER.*" build/gw.log | sort -u | head -8 | while read -r l; do echo "::warning::$l"; done
-          if [ $r != 0 ]; then grep -aE "^[A-Za-z].* > .* FAILED|error:|tests completed" -A12 build/gw.log | head -60 | while read -r l; do echo "::error::$l"; done; fi
-          if [ "${{ matrix.part }}" = cards ]; then
-            git fetch origin
-            git checkout --orphan scratch/alternatives-pictures; git rm -rqf --cached .
-            git -c user.name=ci -c user.email=ci@localhost add -f build/gw.log build/pictures
-            git -c user.name=ci -c user.email=ci@localhost commit -qm "Pictures of a test run"
-            git push -f origin scratch/alternatives-pictures
-          fi
-          exit $r
+          for n in 1 2 3; do
+            t=$(date +%s); r=0
+            timeout 200 tools/gw app-tests --rerun --tests "*${{ matrix.test }}" > /dev/null || r=$?
+            echo "::warning::TRY $n result=$r seconds=$(( $(date +%s) - t )) $(grep -aE '^[A-Za-z]+Test > .* FAILED' -A3 build/gw.log | tr '\n' '~' | cut -c1-600)"
+          done
