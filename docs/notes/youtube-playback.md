@@ -244,7 +244,7 @@ pause source.
 - **Audio effects are a panel, never a page**: every entry point ends in `SidePanels.effects`, which puts the full screen (`AudioEffectsView` for local engines, the
   YouTube equalizer view for YouTube and downloaded YouTube) in a `SidePanel` (docked beside fullscreen video, else a centred modal card). `AudioEffectsFragment` is deleted;
   `showFragment(audio_effects_fragment)` is intercepted in `MainActivityDelegate`. There is **no "Apply to" (track/folder)** any more: effects are one setting for all playback
-  (`AudioEffectsView#apply` writes the control prefs and drops leftover track/folder overrides of the current item).
+  (`EffectsPrefs` writes the control prefs and drops leftover track/folder overrides of the current item, see home.md).
 - **Screen snap** (`Action.SNAPSHOT`, `ui/view/VideoSnapshot`, log category `SNAPSHOT`): YouTube page via canvas (`YoutubeWebView#captureFrame`, JPEG 95 at the stream's
   size), local/downloaded video via `MediaMetadataRetriever` at the playing position, else `PixelCopy` of the video surface. Saved to Pictures/zrAuto (MediaStore on 10+,
   the app's Pictures folder before). In the FAB list, FAB long-press Screen group, All in One and key bindings. Never run on a device.

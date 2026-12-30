@@ -1249,6 +1249,7 @@ public class YoutubeAddon extends WebBrowserAddon
 	}
 
 	void setBassEnabled(boolean enabled) {
+		DiagnosticLog.log(LogCat.YT, "bass boost switched", "on=" + enabled, "strength=" + bassStrength());
 		getPreferenceStore().applyBooleanPref(YT_BASS_ENABLED, enabled);
 	}
 

@@ -453,6 +453,32 @@ public final class MusicPlayer {
 		return (h == null) ? null : h.effects();
 	}
 
+	/**
+	 * Whether what {@code eng} plays has YouTube's effects: its page, and a YouTube song played from its file or directly, whose
+	 * sound ExoPlayer processes with the very same settings. (Also with nothing playing.)
+	 */
+	public static boolean hasYoutubeEffects(@Nullable MediaEngine eng) {
+		if (eng == null) return true;
+		int id = eng.getId();
+		return (id == MediaPrefs.MEDIA_ENG_YT) || ((id == MediaPrefs.MEDIA_ENG_EXO) && (YtDownloads.videoIdOf(eng.getSource()) != null));
+	}
+
+	/** The effects that are heard in what plays: YouTube's, or Android's own; null for a player without any. */
+	@Nullable
+	public static me.aap.fermata.media.engine.EffectsControls effectsOf(MediaSessionCallback cb) {
+		MediaEngine eng = cb.getEngine();
+		if (hasYoutubeEffects(eng)) {
+			me.aap.fermata.media.engine.EffectsControls yt = getYoutubeEffects();
+			if ((yt != null) || (eng == null) || (eng.getId() == MediaPrefs.MEDIA_ENG_YT)) return yt;
+		}
+		if (!eng.supportsAudioEffects()) return null;
+		try {
+			return me.aap.fermata.media.engine.EffectsControls.of(cb, eng);
+		} catch (RuntimeException ex) {
+			return null;
+		}
+	}
+
 	/** See {@link YoutubeHooks#openLink}; false without the YouTube addon. */
 	public static boolean openYoutubeLink(MainActivityDelegate a, String videoId) {
 		YoutubeHooks h = youtube;

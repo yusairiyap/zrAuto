@@ -2967,6 +2967,13 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		engine.start();
 	}
 
+	/** The audio effects screen is open on the engine's effects. */
+	private boolean effectsHeld;
+
+	public void holdAudioEffects(boolean hold) {
+		effectsHeld = hold;
+	}
+
 	private void setAudiEffects(MediaEngine engine, PreferenceStore... stores) {
 		PreferenceStore active = null;
 
@@ -2981,7 +2988,8 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			// Nothing enabled anywhere in the resolution chain for this track -- release any
 			// previously lazily-created platform effect objects instead of just disabling them, so
 			// they aren't kept attached (and consuming resources) for the rest of the session.
-			engine.disposeAudioEffectsIfIdle();
+			// Not under an open effects screen: its switches would do nothing from the next song on.
+			if (!effectsHeld) engine.disposeAudioEffectsIfIdle();
 			return;
 		}
 
@@ -3018,7 +3026,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 						if (bands != null) {
 							eq.setEnabled(true);
 
-							for (short i = 0; (i < bands.length) && (i < num); i++) {
+							for (short i = 0, n = eq.getNumberOfBands(); (i < bands.length) && (i < n); i++) {
 								eq.setBandLevel(i, (short) bands[i]);
 							}
 						} else {
