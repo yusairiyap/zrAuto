@@ -11,7 +11,9 @@ jobs:
       fail-fast: false
       matrix:
         ref: [head, 1bc0f951b08276f08b63fd297db71450e55c8f88]
-        test: [FitTest, DifferentSongsTest, NoConnectionTest]
+        test:
+          - --tests "*BackupTest" --tests "*BackupCardTest" --tests "*MenusTest" --tests "*BackAndCardsTest" --tests "*YoutubeMusicTest" --tests "*YoutubeChannelTest" --tests "*FitTest"
+          - --tests "*StartTest" --tests "*GaplessTest" --tests "*AfterTheJoinTest" --tests "*DifferentSongsTest" --tests "*SameVolumeTest"
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -23,8 +25,9 @@ jobs:
       - run: |
           chmod +x gradlew tools/gw tools/setup.sh
           export SHOTS=$PWD/build/pictures; mkdir -p "$SHOTS"
-          for n in 1 2 3; do
+          for n in 1 2; do
             t=$(date +%s); r=0
-            timeout 200 tools/gw app-tests --rerun --tests "*${{ matrix.test }}" > /dev/null || r=$?
-            echo "::warning::TRY $n result=$r seconds=$(( $(date +%s) - t )) $(grep -aE '^[A-Za-z]+Test > .* FAILED' -A3 build/gw.log | tr '\n' '~' | cut -c1-600)"
+            pkill -f 'Gradle Test Executor' || true
+            timeout 330 tools/gw app-tests --rerun ${{ matrix.test }} > /dev/null || r=$?
+            echo "::warning::TRY $n result=$r seconds=$(( $(date +%s) - t )) $(grep -aE '^[A-Za-z]+Test > .* FAILED' -A3 build/gw.log | tr '\n' '~' | cut -c1-600) $(grep -a 'FIT slow' build/gw.log | sort | uniq | head -8 | tr '\n' '~' | cut -c1-700)"
           done
