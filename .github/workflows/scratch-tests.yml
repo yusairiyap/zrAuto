@@ -10,21 +10,29 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: [head, 1bc0f951b08276f08b63fd297db71450e55c8f88]
+        kind: [head, head-without-new-tests, base-with-new-files]
         copy: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - if: matrix.ref != 'head'
-        run: git checkout -q ${{ matrix.ref }}
+      - run: |
+          T=tools/app-tests/java/me/aap/fermata
+          F="$T/playback/BassShadow.java $T/playback/EffectsStayTest.java $T/playback/AllEffectsStayTest.java $T/ui/EffectsPanelTest.java"
+          case "${{ matrix.kind }}" in
+            head-without-new-tests) rm $F ;;
+            base-with-new-files)
+              git checkout -q 1bc0f951b08276f08b63fd297db71450e55c8f88
+              for f in $F; do c=$(basename $f .java); p=$(dirname ${f#tools/app-tests/java/} | tr / .); echo "package $p; public class $c { @org.junit.Test public void none() { } }" > $f; done ;;
+          esac
       - uses: actions/setup-java@v4
         with: { java-version: '17', distribution: temurin }
       - uses: gradle/actions/setup-gradle@v4
       - run: |
           chmod +x gradlew tools/gw tools/setup.sh
           export SHOTS=$PWD/build/pictures; mkdir -p "$SHOTS"
-          for n in 1 2 3 4; do
+          for n in 1 2; do
             t=$(date +%s); r=0
             timeout 230 tools/gw app-tests --rerun --tests "*PlaylistDragTest" --tests "*PlaylistOrderTest" --tests "*NowPlayingWordsTest" --tests "*TwoScreensTest" --tests "*YoutubeAndOfflineTest" --tests "*NoConnectionTest" --tests "*SettingsSearchTest" --tests "*DiscoverTest" > /dev/null || r=$?
-            echo "::warning::TRY $n result=$r seconds=$(( $(date +%s) - t )) $(grep -aE '^[A-Za-z]+Test > .* FAILED' -A2 build/gw.log | tr '\n' '~' | cut -c1-500)"
+            echo "::warning::TRY $n result=$r seconds=$(( $(date +%s) - t )) $(grep -aE '^[A-Za-z]+Test > .* FAILED' -A2 build/gw.log | tr '\n' '~' | cut -c1-200)"
+            if [ $r != 0 ]; then echo "::warning::DIAG $(sed -n '/aStreamGivesWayToTheDownloadedIfThatIsOn STANDARD_OUT/,/FAILED/p' build/gw.log | grep -aE '^ +[0-9][0-9]-[0-9][0-9] ' | tail -45 | cut -c5-230 | tr '\n' '~')"; fi
           done
