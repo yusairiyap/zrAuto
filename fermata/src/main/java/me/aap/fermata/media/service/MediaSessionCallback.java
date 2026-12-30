@@ -3020,8 +3020,8 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 						if (bands != null) {
 							eq.setEnabled(true);
 
-							for (short i = 0, n = eq.getNumberOfBands(); (i < bands.length) && (i < n); i++) {
-								eq.setBandLevel(i, (short) bands[i]);
+							for (short b = 0, n = eq.getNumberOfBands(); (b < bands.length) && (b < n); b++) {
+								eq.setBandLevel(b, (short) bands[b]);
 							}
 						} else {
 							eq.setEnabled(false);
