@@ -112,7 +112,13 @@ public class EffectsStayTest extends QueueTest {
 		assertTrue(YtDownloads.get().importFile(id, id, "Channel", LEN, 0, f));
 		t = r.queue(List.of(new YoutubeVideoItem(id, r.queue)));
 		r.cb.playItem(t.get(0), 0);
+		// Android's own, set for other songs, are not laid over them.
+		r.cb.getPlaybackControlPrefs().applyBooleanPref(MediaPrefs.AE_ENABLED, true);
+		r.cb.getPlaybackControlPrefs().applyBooleanPref(MediaPrefs.BASS_ENABLED, true);
+		r.cb.getPlaybackControlPrefs().applyIntPref(MediaPrefs.BASS_STRENGTH, 900);
+		r.cb.reconcileAudioEffects();
 		r.until("the song", 60_000, () -> r.cb.isPlaying());
+		org.junit.Assert.assertNull("bass boost twice", r.cb.getEngine().getAudioEffects());
 		assertEquals(MediaPrefs.MEDIA_ENG_EXO, r.cb.getEngine().getId());
 		assertBass(true, 0.7f);
 	}

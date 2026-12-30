@@ -16,7 +16,7 @@ jobs:
           - part: rest
             filter: --tests "*BackupTest" --tests "*BackupCardTest" --tests "*MenusTest" --tests "*BackAndCardsTest" --tests "*YoutubeMusicTest" --tests "*YoutubeChannelTest" --tests "*FitTest"
           - part: start
-            filter: --tests "*StartTest"
+            filter: --tests "*StartTest" --tests "*GaplessTest" --tests "*AfterTheJoinTest" --tests "*DifferentSongsTest" --tests "*SameVolumeTest"
           - part: more
             filter: --tests "*PlaylistDragTest" --tests "*PlaylistOrderTest" --tests "*NowPlayingWordsTest" --tests "*TwoScreensTest" --tests "*YoutubeAndOfflineTest" --tests "*NoConnectionTest" --tests "*WatchOnTest" --tests "*SettingsSearchTest" --tests "*DiscoverTest"
     steps:

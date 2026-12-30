@@ -103,7 +103,7 @@ what each widget shows is set on the widget (edit mode > its gear).
 - **Effects** (`EffectsWidget`, `media/engine/EffectsControls`): switches for the equalizer, bass, virtualizer and a fourth (YouTube's
   reverb, the platform's loudness), the equalizer's bands as bars and a preset stepper. Source: always `MusicPlayer.effectsOf(cb)`,
   the effects that are *heard*: YouTube's (`getYoutubeEffects()`, prefs the page follows, so they work with nothing playing) for the page **and for
-  a YouTube song ExoPlayer plays** (its `StageAudioProcessor` uses the same prefs), else the platform's (`Platform`). A new effect source implements
+  a YouTube song ExoPlayer plays** (its `StageAudioProcessor` uses the same prefs), else the platform's (`Platform`). `MediaSessionCallback#setAudiEffects` leaves the platform's off for those YouTube songs, so nothing sounds twice. A new effect source implements
   `EffectsControls`.
 - **Android's own effects are only as good as their prefs**: the `AudioEffects` objects are released and made anew between songs, so a change made only on
   them is gone with the next song (that was "bass boost goes back to 0"). `media/engine/EffectsPrefs` is the one place that stores them: `Platform` writes

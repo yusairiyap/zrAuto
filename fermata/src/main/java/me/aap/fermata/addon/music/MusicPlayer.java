@@ -458,9 +458,13 @@ public final class MusicPlayer {
 	 * sound ExoPlayer processes with the very same settings. (Also with nothing playing.)
 	 */
 	public static boolean hasYoutubeEffects(@Nullable MediaEngine eng) {
-		if (eng == null) return true;
+		return (eng == null) || hasYoutubeEffects(eng, eng.getSource());
+	}
+
+	/** Same, for {@code i} in {@code eng}. */
+	public static boolean hasYoutubeEffects(MediaEngine eng, @Nullable PlayableItem i) {
 		int id = eng.getId();
-		return (id == MediaPrefs.MEDIA_ENG_YT) || ((id == MediaPrefs.MEDIA_ENG_EXO) && (YtDownloads.videoIdOf(eng.getSource()) != null));
+		return (id == MediaPrefs.MEDIA_ENG_YT) || ((id == MediaPrefs.MEDIA_ENG_EXO) && (YtDownloads.videoIdOf(i) != null));
 	}
 
 	/** The effects that are heard in what plays: YouTube's, or Android's own; null for a player without any. */
