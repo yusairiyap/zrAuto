@@ -486,10 +486,13 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 		// the alternatives); a quality change used to send it back to the file here, and the file was refused.
 		// Nor the video being left for another one: the streaming was for as long as it was watched, and it may still
 		// report 'playing' while it fades out.
+		// One downloaded as sound only that the page went on with by itself (its own next video, or one tapped there) stays a
+		// video while videos are watched: the file ended the fullscreen and opened the Music tab.
 		String going = addon.getPendingVideoId();
 		boolean leaving = (going != null) && !going.equals(actualId) && Objects.equals(actualId, currentVideoId);
 		if (!leaving && (cb.getEngine() == this) && Objects.equals(actualId, currentVideoId)) YtOffline.keepForcedStream(actualId);
-		if ((actualId != null) && !leaving && YtOffline.useLocal(actualId) && (cb.getEngine() == this)) {
+		if ((actualId != null) && !leaving && YtOffline.useLocal(actualId) && (cb.getEngine() == this) &&
+				!MusicPlayer.streamIfWatching(currentAsItem(MainActivityDelegate.get(web.getContext()), actualId), this)) {
 			switchPageToDownload(actualId);
 			return;
 		}

@@ -28,12 +28,15 @@ import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
 
+import java.io.File;
 import java.lang.reflect.Proxy;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import me.aap.fermata.FermataApplication;
+import me.aap.fermata.R;
 import me.aap.fermata.addon.music.MusicPlayer;
 import me.aap.fermata.addon.music.MusicTrackItem;
 import me.aap.fermata.media.engine.MediaEngine;
@@ -44,10 +47,14 @@ import me.aap.fermata.media.service.MediaSessionCallback;
 import me.aap.fermata.ui.activity.MainActivity;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.activity.MainActivityPrefs;
+import me.aap.fermata.ui.fragment.MainActivityFragment;
 import me.aap.fermata.ui.welcome.WelcomeWizard;
 import me.aap.fermata.util.NetworkState;
+import me.aap.fermata.ytdl.YtDownloads;
+import me.aap.fermata.ytdl.YtOffline;
 import me.aap.utils.async.Completed;
 import me.aap.utils.async.FutureSupplier;
+import me.aap.utils.ui.activity.ActivityDelegate;
 
 /**
  * A song started in the phone's YouTube page, then Android Auto connects: what is asked for from then on is played by the
@@ -58,6 +65,19 @@ import me.aap.utils.async.FutureSupplier;
 public class PhoneToCarTest {
 	private static final String ONE = "abcdefghijk";
 	private static final String TWO = "bcdefghijkl";
+
+	/** Passes for YouTube's tab, which cannot be opened here. */
+	public static class Tab extends MainActivityFragment {
+		@Override
+		public int getFragmentId() {
+			return R.id.youtube_fragment;
+		}
+
+		@Override
+		public CharSequence getTitle() {
+			return "YouTube";
+		}
+	}
 
 	public static class Car extends MainActivity {
 		@Override
@@ -158,9 +178,7 @@ public class PhoneToCarTest {
 		phoneCtrl = Robolectric.buildActivity(MainActivity.class).setup();
 		phone = (MainActivityDelegate) get(phoneCtrl.get().getActivityDelegate());
 		cb = phone.getMediaSessionCallback();
-		// Tests have no internet, which the app may have found out by now.
-		for (String f : new String[]{"online", "told"}) ReflectionHelpers.setStaticField(NetworkState.class, f, true);
-		ReflectionHelpers.setStaticField(NetworkState.class, "probeDown", false);
+		online();
 
 		page = new Page(phoneCtrl.get());
 		eng = new YoutubeMediaEngine(page, phone);
@@ -198,6 +216,7 @@ public class PhoneToCarTest {
 
 	@After
 	public void tearDown() {
+		YtOffline.clearForcedStream();
 		ReflectionHelpers.setStaticField(MainActivityDelegate.class, "carActivityActive", false);
 		MusicPlayer.setYoutubeHooks(null);
 		MusicPlayer.setYoutubeAudioMode(false);
@@ -371,6 +390,91 @@ public class PhoneToCarTest {
 		run(2000);
 		assertEquals(p + 1, page.played);
 		assertEquals(PlaybackStateCompat.STATE_PAUSED, cb.getPlaybackState().getState());
+	}
+
+	private static void online() {
+		// Tests have no internet, which the app may have found out by now.
+		for (String f : new String[]{"online", "told"}) ReflectionHelpers.setStaticField(NetworkState.class, f, true);
+		ReflectionHelpers.setStaticField(NetworkState.class, "probeDown", false);
+	}
+
+	/** The page goes on with a video that the app did not choose. */
+	private void pageGoesOnWith(String id) {
+		online();
+		eng.playing(id + "|0|Next|Channel|blob:" + id);
+	}
+
+	private void showYoutubeTab() {
+		phone.getSupportFragmentManager().beginTransaction().add(new Tab(), "youtube").commitNow();
+		ReflectionHelpers.setField(ActivityDelegate.class, phone, "activeFragmentId", R.id.youtube_fragment);
+		assertEquals(R.id.youtube_fragment, phone.getActiveFragment().getFragmentId());
+	}
+
+	/** On the phone as sound only. */
+	private static void downloaded(String id) throws Exception {
+		File f = new File(FermataApplication.get().getFilesDir(), id);
+		Files.write(f.toPath(), new byte[1000]);
+		assertTrue(YtDownloads.get().importFile(id, "Next", "Channel", 60_000, 0, f));
+		assertTrue(YtOffline.useLocal(id));
+	}
+
+	private void watched(String id, int paused) {
+		run(300);
+		assertSame("left the page", eng, cb.getEngine());
+		assertTrue(cb.isPlaying());
+		assertEquals("the page was stopped", paused, page.paused);
+		assertTrue(YtOffline.isForcedStream(id));
+		assertFalse(MusicPlayer.isYoutubeAudioMode());
+		assertEquals("sent to another tab", R.id.youtube_fragment, phone.getActiveFragment().getFragmentId());
+	}
+
+	/** Watching a video of YouTube's own list, whose next ones are on the phone as sound only: they are watched too. */
+	@Test
+	public void whatThePageGoesOnWithIsWatched() throws Exception {
+		downloaded("pagenext001");
+		downloaded("pagenext002");
+		page.addon.setQueueItem(null);
+		MusicPlayer.setYoutubeAudioMode(false);
+		phone.showFragment(R.id.home_fragment);
+		run(300);
+		showYoutubeTab();
+		pagePlays();
+		// Next.
+		cb.onSkipToNext();
+		run(500);
+		int p = page.paused;
+		pageGoesOnWith("pagenext001");
+		watched("pagenext001", p);
+		// It says so again after buffering.
+		pageGoesOnWith("pagenext001");
+		watched("pagenext001", p);
+		// YouTube's autoplay.
+		pageGoesOnWith("pagenext002");
+		watched("pagenext002", p);
+		// Listened to from here on: the file, not the page's stream.
+		MusicPlayer.playCurrentAsMusic(phone);
+		run(100);
+		assertNotSame("still the page", eng, cb.getEngine());
+		assertTrue(page.paused > p);
+		assertFalse(YtOffline.isForcedStream("pagenext002"));
+		assertEquals("youtube:pagenext002", MusicPlayer.getQueue(phone).getPlayOrder().get(0).getSourceId());
+	}
+
+	/** Listening, from Home: the file, and Home stays. */
+	@Test
+	public void whatThePageGoesOnWithIsHeard() throws Exception {
+		downloaded("pagenext003");
+		page.addon.setQueueItem(null);
+		phone.showFragment(R.id.home_fragment);
+		run(300);
+		assertEquals(R.id.home_fragment, phone.getActiveFragmentId());
+		int p = page.paused;
+		pageGoesOnWith("pagenext003");
+		run(100);
+		assertNotSame("still the page", eng, cb.getEngine());
+		assertTrue(page.paused > p);
+		assertTrue(MusicPlayer.isYoutubeAudioMode());
+		assertEquals("sent to another tab", R.id.home_fragment, phone.getActiveFragmentId());
 	}
 
 	/** Without a car the video is the page's own, as ever. */

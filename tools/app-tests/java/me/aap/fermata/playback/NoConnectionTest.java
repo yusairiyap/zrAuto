@@ -29,6 +29,7 @@ import me.aap.fermata.ytdl.YtDownloads;
 /** No connection, with only Android Auto's own media screen there (no window of the app). */
 public class NoConnectionTest extends QueueTest {
 	private static int ids;
+	private Object addresses;
 
 	@Before
 	public void setUp() {
@@ -40,6 +41,7 @@ public class NoConnectionTest extends QueueTest {
 
 	@After
 	public void tearDown() {
+		if (addresses != null) me.aap.fermata.ytdl.YtDirectTest.use(addresses);
 		connected(true);
 		stall(false);
 		MusicPlayer.setYoutubeHooks(null);
@@ -123,6 +125,8 @@ public class NoConnectionTest extends QueueTest {
 
 	private void streamThatFails() {
 		t = r.queue(List.of(song(0), song(1)));
+		// (Refused at once: the real YouTube, asked from a machine with a connection, took longer than the test waits now and then.)
+		if (addresses == null) addresses = me.aap.fermata.ytdl.YtDirectTest.use(me.aap.fermata.ytdl.YtDirectTest.source(0, 0, new java.util.ArrayList<>()));
 		r.cb.playItem(t.get(0), 5000);
 		// Its address is asked for in real time, which the test's clock runs far ahead of: that wait is not part of what is tested.
 		r.get(t.get(0).prepareSource());

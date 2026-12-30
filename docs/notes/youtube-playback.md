@@ -242,7 +242,7 @@ pause source.
   FrameLayout host (YouTube tab, browser tab, Spotify import is wrapped in a frame for it); `compact` is the Home card kind, switched on by a widget returning
   true from `HomeWidgetView#needsNetwork` (YouTube suggestions, Comments, Search) and reloading in `onNetworkBack`. New network-only screens should use it.
 - **What takes over by itself does not change the tab**: stored songs that go on for a stalled stream go through `MusicPlayer.playInstead`, which shows the Music tab
-  only when the screen showed the video that is gone (`showsVideoPage`). `play(a, items, idx)` always shows it: for what the user tapped. Test: `WatchOnTest`.
+  only when the screen showed the video that is gone (`showsVideoPage`). So does `YtOffline.switchToDownloaded`. `play(a, items, idx)` always shows it: for what the user tapped. Test: `WatchOnTest`.
 - **Audio effects are a panel, never a page**: every entry point ends in `SidePanels.effects`, which puts the full screen (`AudioEffectsView` for local engines, the
   YouTube equalizer view for YouTube and downloaded YouTube) in a `SidePanel` (docked beside fullscreen video, else a centred modal card). `AudioEffectsFragment` is deleted;
   `showFragment(audio_effects_fragment)` is intercepted in `MainActivityDelegate`. There is **no "Apply to" (track/folder)** any more: effects are one setting for all playback
@@ -365,8 +365,9 @@ Play as music / video) and asks YouTube from any tab; Play as video of a song do
 
 **Watched stays watched** (`MusicPlayer#goesOnAsVideo` / `streamIfWatching`): while a YouTube video is on screen (streamed, or a downloaded one with
 its picture), a next/previous song downloaded as sound only is streamed too (`YtOffline#forceStream`), on the same page, so the fullscreen stays. It used to
-give way to the file and open the Music tab. Asked in `MusicTrackItem#getMediaEngine` (Music queue) and `MediaSessionCallback#handOverYoutube`
-(Favorites, playlists). Still from the file as music: offline, the app out of sight, music mode, or tapped in the Music tab. Only one id is streamed
+give way to the file and open the Music tab. Asked in `MusicTrackItem#getMediaEngine` (Music queue), `MediaSessionCallback#handOverYoutube`
+(Favorites, playlists) and `YoutubeMediaEngine#playing` (what the page goes on with by itself: YouTube's own next, autoplay, a video tapped there;
+`PhoneToCarTest`). Then made music, it goes on from its file (`MusicPlayer#backToFile`). Still from the file as music: offline, the app out of sight, music mode, or tapped in the Music tab. Only one id is streamed
 on purpose at a time, so the video being left may report `playing` once it is no longer the one: `YoutubeMediaEngine#playing` ignores that (`leaving`).
 Log: `MUSIC goes on as video (streamed: the download is sound only)`. `WatchOnTest`. Not confirmed on a device.
 

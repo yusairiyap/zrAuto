@@ -94,6 +94,11 @@ public final class YtOffline {
 	 * a downloaded video or should be streamed, so the caller carries on as usual.
 	 */
 	public static boolean tryPlayLocal(MainActivityDelegate a, PlayableItem item, long pos) {
+		return tryPlayLocal(a, item, pos, true);
+	}
+
+	/** @param show whether a song with no picture brings the Music tab up, or the tab shown stays */
+	private static boolean tryPlayLocal(MainActivityDelegate a, PlayableItem item, long pos, boolean show) {
 		String id = YtDownloads.videoIdOf(item);
 		if (!useLocal(id)) return false;
 		YtDownloads.Entry e = YtDownloads.get().getEntry(id);
@@ -113,7 +118,7 @@ public final class YtOffline {
 			a.getBody().playLocalVideo(item);
 		} else if (MusicPlayer.isEnabled()) {
 			// Just the sound: the Music tab, like a track.
-			MusicPlayer.play(a, item, true, pos);
+			MusicPlayer.play(a, item, show, pos);
 		} else {
 			a.getMediaServiceBinder().playItem(item);
 		}
@@ -125,9 +130,12 @@ public final class YtOffline {
 		return useLocal(YtDownloads.videoIdOf(item));
 	}
 
-	/** Same, from where the page's player was when the connection gave out. */
+	/**
+	 * Same, from where the page's player is (the connection gave out, or the page went on with a video that is downloaded). The
+	 * tab shown stays, unless it is the video that goes.
+	 */
 	public static void switchToDownloaded(MainActivityDelegate a, PlayableItem item, long pos) {
-		if (!tryPlayLocal(a, item, pos)) {
+		if (!tryPlayLocal(a, item, pos, MusicPlayer.showsVideoPage(a))) {
 			TopToast.show(R.drawable.download, R.string.ytdl_not_downloaded);
 			return;
 		}

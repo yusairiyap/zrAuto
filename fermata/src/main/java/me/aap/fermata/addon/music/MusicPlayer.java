@@ -1009,7 +1009,7 @@ public final class MusicPlayer {
 	}
 
 	/** Whether the screen shows a video or YouTube's page: gone with the video, there something else has to be shown. */
-	private static boolean showsVideoPage(@Nullable MainActivityDelegate a) {
+	public static boolean showsVideoPage(@Nullable MainActivityDelegate a) {
 		if (a == null) return false;
 		ActivityFragment f = a.getActiveFragment();
 		return a.isVideoMode() || ((f != null) && (f.getFragmentId() == R.id.youtube_fragment));
@@ -1298,21 +1298,9 @@ public final class MusicPlayer {
 				boolean yt = (eng.getId() == MediaPrefs.MEDIA_ENG_YT);
 				// A song downloaded as sound only, watched streamed (switchToVideo): back to music it plays the file
 				// again, from where the video is.
-				if (yt && (playing != null) && YtOffline.isForcedStream(playing.getVideoId()) &&
-						playing.isAudioOnlyDownload()) {
+				if (yt && (playing != null) && isSoundOnlyStreamed(playing)) {
 					open(a);
-					eng.getPosition().main().onSuccess(pos -> {
-						if (cb.getEngine() != eng) return;
-						long at = (pos == null) ? 0 : pos;
-						DiagnosticLog.log(LogCat.MUSIC, "back to music: the downloaded copy", "id=" + playing.getVideoId(), "pos=" + (at / 1000) + 's');
-						YtOffline.clearForcedStream();
-						playing.getPrefs().setPositionPref(at);
-						startTrack(a, playing, at, false);
-						// Music mode (the page's lowest quality) only once the file is the player: switched while the page
-						// still played, the page reloaded its video for the new quality, saw it was downloaded now and handed
-						// it to the file from where the reload started (the song began again).
-						a.getHandler().postDelayed(() -> setYoutubeAudioMode(true), 1000);
-					});
+					backToFile(a, eng, playing);
 					return;
 				}
 				boolean local = !yt && (playing != null) && playing.isDownloaded();
@@ -1616,6 +1604,10 @@ public final class MusicPlayer {
 		MediaSessionCallback cb = a.getMediaSessionCallback();
 
 		if (eng.getId() == MediaPrefs.MEDIA_ENG_YT) {
+			if (isSoundOnlyStreamed(t)) {
+				backToFile(a, eng, t);
+				return;
+			}
 			YoutubeHooks h = youtube;
 			if (h != null) h.setQueueItem(t);
 			setYoutubeAudioMode(true);
@@ -1626,6 +1618,28 @@ public final class MusicPlayer {
 		eng.getPosition().main().onSuccess(pos -> {
 			if (cb.getEngine() != eng) return;
 			if (!cb.switchItem(t)) playTrack(a, t, pos);
+		});
+	}
+
+	/** Whether {@code t}, downloaded as sound only, is streamed because it is watched. */
+	private static boolean isSoundOnlyStreamed(MusicTrackItem t) {
+		return YtOffline.isForcedStream(t.getVideoId()) && t.isAudioOnlyDownload();
+	}
+
+	/** A song {@link #isSoundOnlyStreamed}, now to be listened to: from its file again, from where the video in {@code eng} is. */
+	private static void backToFile(MainActivityDelegate a, MediaEngine eng, MusicTrackItem t) {
+		MediaSessionCallback cb = a.getMediaSessionCallback();
+		eng.getPosition().main().onSuccess(pos -> {
+			if (cb.getEngine() != eng) return;
+			long at = (pos == null) ? 0 : pos;
+			DiagnosticLog.log(LogCat.MUSIC, "back to music: the downloaded copy", "id=" + t.getVideoId(), "pos=" + (at / 1000) + 's');
+			YtOffline.clearForcedStream();
+			t.getPrefs().setPositionPref(at);
+			startTrack(a, t, at, false);
+			// Music mode (the page's lowest quality) only once the file is the player: switched while the page
+			// still played, the page reloaded its video for the new quality, saw it was downloaded now and handed
+			// it to the file from where the reload started (the song began again).
+			a.getHandler().postDelayed(() -> setYoutubeAudioMode(true), 1000);
 		});
 	}
 
