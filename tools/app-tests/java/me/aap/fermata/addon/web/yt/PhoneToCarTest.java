@@ -442,13 +442,16 @@ public class PhoneToCarTest {
 	public void whatThePageGoesOnWithIsHeard() throws Exception {
 		downloaded("pagenext003");
 		page.addon.setQueueItem(null);
+		phone.showFragment(R.id.home_fragment);
+		run(300);
+		assertEquals(R.id.home_fragment, phone.getActiveFragmentId());
 		int p = page.paused;
 		eng.playing("pagenext003|0|Next|Channel|blob:2");
 		run(100);
 		assertNotSame("still the page", eng, cb.getEngine());
 		assertTrue(page.paused > p);
 		assertTrue(MusicPlayer.isYoutubeAudioMode());
-		assertEquals("sent to another tab", R.id.home_fragment, phone.getActiveFragment().getFragmentId());
+		assertEquals("sent to another tab", R.id.home_fragment, phone.getActiveFragmentId());
 	}
 
 	/** Without a car the video is the page's own, as ever. */
