@@ -101,9 +101,18 @@ what each widget shows is set on the widget (edit mode > its gear).
 - **Lists inside a card scroll** (`LibraryWidget#listScroll`, a ScrollView with fading edges); such a widget returns `GESTURE_V` from
   `gestures()` only while its list is taller than the card. `focusRow` scrolls a row into view (the queue's playing song).
 - **Effects** (`EffectsWidget`, `media/engine/EffectsControls`): switches for the equalizer, bass, virtualizer and a fourth (YouTube's
-  reverb, the platform's loudness), the equalizer's bands as bars and a preset stepper. Source: the playing engine's platform effects
-  (`Platform`), or YouTube's (`MusicPlayer.getYoutubeEffects()`, whose settings are prefs the page follows, so they work with nothing
-  playing). A new effect source implements `EffectsControls`.
+  reverb, the platform's loudness), the equalizer's bands as bars and a preset stepper. Source: always `MusicPlayer.effectsOf(cb)`,
+  the effects that are *heard*: YouTube's (`getYoutubeEffects()`, prefs the page follows, so they work with nothing playing) for the page **and for
+  a YouTube song ExoPlayer plays** (its `StageAudioProcessor` uses the same prefs), else the platform's (`Platform`). `MediaSessionCallback#setAudiEffects` leaves the platform's off for those YouTube songs, so nothing sounds twice. A new effect source implements
+  `EffectsControls`.
+- **Android's own effects are only as good as their prefs**: the `AudioEffects` objects are released and made anew between songs, so a change made only on
+  them is gone with the next song (that was "bass boost goes back to 0"). `media/engine/EffectsPrefs` is the one place that stores them: `Platform` writes
+  there at once and reads its state from there, `AudioEffectsView` saves 300 ms after each change. Never read "what is set" off an effect object that the user
+  did not just change (a new one says off and 0), never `requireNonNull` one (no virtualizer from Android 15 on: saving threw and was swallowed), and an
+  effect switched off keeps its strength. An open effects panel holds the effects (`MediaSessionCallback#holdAudioEffects`).
+- **ExoPlayer says "session 0" right after it is made** (media3 gets its sound session in the background), and the effects are made before the first song is
+  prepared: they were attached to no player at all. That is why bass boost was not heard with "Same volume for all songs" or gapless on (ExoPlayer plays the
+  files then) and was with both off (Android's player). `ExoPlayerEngine` now asks for a session itself. Tests: `EffectsStayTest`, `EffectsPanelTest`.
 - **Info overlay widget** embeds the real `InfoOverlayView` and applies the prefs as the Music tab does (`applyInfoOverlayPrefs`);
   it scales down to fit the card. **Queue widget** is a `LibraryWidget` over `MusicQueue#getPlayOrder`.
 - **Ambience look**: its own `autoStyle()` is Colour (the sky); Solid and Glass make it a plain card (`ownBackground()` follows the

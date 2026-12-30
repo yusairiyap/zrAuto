@@ -119,6 +119,7 @@ import me.aap.fermata.addon.music.MusicPlayer;
 import me.aap.fermata.addon.music.MusicTrackItem;
 import me.aap.fermata.discover.DiscoverPrefs;
 import me.aap.fermata.media.engine.AudioEffects;
+import me.aap.fermata.media.engine.EffectsPrefs;
 import me.aap.fermata.media.engine.BufferingIndicator;
 import me.aap.fermata.media.engine.MediaEngine;
 import me.aap.fermata.media.engine.MediaEngineManager;
@@ -1881,10 +1882,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		}
 
 		float speed = getSpeed(i);
-		PlayableItemPrefs prefs = i.getPrefs();
-		BrowsableItemPrefs parentPrefs = i.getParent().getPrefs();
-		PlaybackControlPrefs playbackPrefs = getPlaybackControlPrefs();
-		runWithRetry(() -> setAudiEffects(engine, prefs, parentPrefs, playbackPrefs));
+		runWithRetry(() -> setAudiEffects(engine, i));
 
 		if (playOnPrepared) {
 			setLastPlayed(i, pos);
@@ -2039,7 +2037,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		getEngineManager().resetFreshTried();
 		if (!from.isExternal()) from.getPrefs().setPositionPref(0);
 		setLastPlayed(i, 0);
-		runWithRetry(() -> setAudiEffects(engine, i.getPrefs(), i.getParent().getPrefs(), getPlaybackControlPrefs()));
+		runWithRetry(() -> setAudiEffects(engine, i));
 		onEngineStarted(engine);
 		if (playbackTimerWaitingForTrackEnd) {
 			// The sleep timer ran out in the song's very last moment.
@@ -2967,21 +2965,25 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		engine.start();
 	}
 
-	private void setAudiEffects(MediaEngine engine, PreferenceStore... stores) {
-		PreferenceStore active = null;
+	/** The audio effects screen is open on the engine's effects. */
+	private boolean effectsHeld;
 
-		for (PreferenceStore st : stores) {
-			if (st.getBooleanPref(AE_ENABLED)) {
-				active = st;
-				break;
-			}
-		}
+	public void holdAudioEffects(boolean hold) {
+		effectsHeld = hold;
+	}
+
+	private void setAudiEffects(MediaEngine engine, PlayableItem i) {
+		PreferenceStore active = EffectsPrefs.of(i, getPlaybackControlPrefs());
+		// A YouTube song in ExoPlayer has YouTube's effects: Android's own on top would be bass boost twice, with only one of them shown.
+		if (!active.getBooleanPref(AE_ENABLED) ||
+				(MusicPlayer.hasYoutubeEffects(engine, i) && (MusicPlayer.getYoutubeEffects() != null))) active = null;
 
 		if (active == null) {
 			// Nothing enabled anywhere in the resolution chain for this track -- release any
 			// previously lazily-created platform effect objects instead of just disabling them, so
 			// they aren't kept attached (and consuming resources) for the rest of the session.
-			engine.disposeAudioEffectsIfIdle();
+			// Not under an open effects screen: its switches would do nothing from the next song on.
+			if (!effectsHeld) engine.disposeAudioEffectsIfIdle();
 			return;
 		}
 
@@ -3018,8 +3020,8 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 						if (bands != null) {
 							eq.setEnabled(true);
 
-							for (short i = 0; (i < bands.length) && (i < num); i++) {
-								eq.setBandLevel(i, (short) bands[i]);
+							for (short b = 0, n = eq.getNumberOfBands(); (b < bands.length) && (b < n); b++) {
+								eq.setBandLevel(b, (short) bands[b]);
 							}
 						} else {
 							eq.setEnabled(false);
@@ -3100,7 +3102,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		if (eng == null) return;
 		PlayableItem i = eng.getSource();
 		if (i == null) return;
-		setAudiEffects(eng, i.getPrefs(), i.getParent().getPrefs(), getPlaybackControlPrefs());
+		setAudiEffects(eng, i);
 	}
 
 	/**
@@ -3115,8 +3117,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	 * has something to attach.
 	 */
 	private void ensureAudioEffectsBeforePrepare(MediaEngine engine, PlayableItem i) {
-		runWithRetry(() -> setAudiEffects(engine, i.getPrefs(), i.getParent().getPrefs(),
-				getPlaybackControlPrefs()));
+		runWithRetry(() -> setAudiEffects(engine, i));
 	}
 
 	private FutureSupplier<PlayableItem> prepareItem(PlayableItem i) {

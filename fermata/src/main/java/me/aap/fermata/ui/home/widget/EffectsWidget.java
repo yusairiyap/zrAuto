@@ -25,7 +25,6 @@ import me.aap.fermata.action.Action;
 import me.aap.fermata.addon.music.MusicPlayer;
 import me.aap.fermata.media.engine.EffectsControls;
 import me.aap.fermata.media.engine.MediaEngine;
-import me.aap.fermata.media.pref.MediaPrefs;
 import me.aap.fermata.media.service.MediaSessionCallback;
 import me.aap.fermata.ui.home.HomeHost;
 import me.aap.fermata.ui.home.HomeOption;
@@ -189,15 +188,7 @@ final class EffectsWidget extends HomeWidgetView {
 	/** The effects of what plays; YouTube's when nothing does, none for a player without any. */
 	@Nullable
 	private EffectsControls pick() {
-		MediaEngine eng = host.activity().getMediaSessionCallback().getEngine();
-		if (eng == null) return MusicPlayer.getYoutubeEffects();
-		if (eng.getId() == MediaPrefs.MEDIA_ENG_YT) return MusicPlayer.getYoutubeEffects();
-		if (!eng.supportsAudioEffects()) return null;
-		try {
-			return EffectsControls.of(eng.ensureAudioEffects());
-		} catch (RuntimeException ex) {
-			return null;
-		}
+		return MusicPlayer.effectsOf(host.activity().getMediaSessionCallback());
 	}
 
 	private void read() {

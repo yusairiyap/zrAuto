@@ -241,10 +241,12 @@ pause source.
 - **`ui/view/NoNetworkView`**: the shared placeholder (rings, big crossed signal, three hints, Network settings / Try again). `attach(host, onRestored)` covers a
   FrameLayout host (YouTube tab, browser tab, Spotify import is wrapped in a frame for it); `compact` is the Home card kind, switched on by a widget returning
   true from `HomeWidgetView#needsNetwork` (YouTube suggestions, Comments, Search) and reloading in `onNetworkBack`. New network-only screens should use it.
+- **What takes over by itself does not change the tab**: stored songs that go on for a stalled stream go through `MusicPlayer.playInstead`, which shows the Music tab
+  only when the screen showed the video that is gone (`showsVideoPage`). `play(a, items, idx)` always shows it: for what the user tapped. Test: `WatchOnTest`.
 - **Audio effects are a panel, never a page**: every entry point ends in `SidePanels.effects`, which puts the full screen (`AudioEffectsView` for local engines, the
   YouTube equalizer view for YouTube and downloaded YouTube) in a `SidePanel` (docked beside fullscreen video, else a centred modal card). `AudioEffectsFragment` is deleted;
   `showFragment(audio_effects_fragment)` is intercepted in `MainActivityDelegate`. There is **no "Apply to" (track/folder)** any more: effects are one setting for all playback
-  (`AudioEffectsView#apply` writes the control prefs and drops leftover track/folder overrides of the current item).
+  (`EffectsPrefs` writes the control prefs and drops leftover track/folder overrides of the current item, see home.md).
 - **Screen snap** (`Action.SNAPSHOT`, `ui/view/VideoSnapshot`, log category `SNAPSHOT`): YouTube page via canvas (`YoutubeWebView#captureFrame`, JPEG 95 at the stream's
   size), local/downloaded video via `MediaMetadataRetriever` at the playing position, else `PixelCopy` of the video surface. Saved to Pictures/zrAuto (MediaStore on 10+,
   the app's Pictures folder before). In the FAB list, FAB long-press Screen group, All in One and key bindings. Never run on a device.

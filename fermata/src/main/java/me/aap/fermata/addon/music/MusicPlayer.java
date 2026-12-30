@@ -453,6 +453,36 @@ public final class MusicPlayer {
 		return (h == null) ? null : h.effects();
 	}
 
+	/**
+	 * Whether what {@code eng} plays has YouTube's effects: its page, and a YouTube song played from its file or directly, whose
+	 * sound ExoPlayer processes with the very same settings. (Also with nothing playing.)
+	 */
+	public static boolean hasYoutubeEffects(@Nullable MediaEngine eng) {
+		return (eng == null) || hasYoutubeEffects(eng, eng.getSource());
+	}
+
+	/** Same, for {@code i} in {@code eng}. */
+	public static boolean hasYoutubeEffects(MediaEngine eng, @Nullable PlayableItem i) {
+		int id = eng.getId();
+		return (id == MediaPrefs.MEDIA_ENG_YT) || ((id == MediaPrefs.MEDIA_ENG_EXO) && (YtDownloads.videoIdOf(i) != null));
+	}
+
+	/** The effects that are heard in what plays: YouTube's, or Android's own; null for a player without any. */
+	@Nullable
+	public static me.aap.fermata.media.engine.EffectsControls effectsOf(MediaSessionCallback cb) {
+		MediaEngine eng = cb.getEngine();
+		if (hasYoutubeEffects(eng)) {
+			me.aap.fermata.media.engine.EffectsControls yt = getYoutubeEffects();
+			if ((yt != null) || (eng == null) || (eng.getId() == MediaPrefs.MEDIA_ENG_YT)) return yt;
+		}
+		if (!eng.supportsAudioEffects()) return null;
+		try {
+			return me.aap.fermata.media.engine.EffectsControls.of(cb, eng);
+		} catch (RuntimeException ex) {
+			return null;
+		}
+	}
+
 	/** See {@link YoutubeHooks#openLink}; false without the YouTube addon. */
 	public static boolean openYoutubeLink(MainActivityDelegate a, String videoId) {
 		YoutubeHooks h = youtube;
@@ -730,10 +760,11 @@ public final class MusicPlayer {
 			// A video was watched (YouTube's, or a downloaded one fullscreen) and this track has only
 			// its sound: the Music tab, as for any track played as music. Left to itself, the watched
 			// page's fullscreen just went away and the YouTube tab's page was what stayed on screen.
-			DiagnosticLog.log(LogCat.MUSIC, "sound-only track after a watched video: to the Music tab", "item=" + t);
+			boolean leave = showsVideoPage(act);
+			DiagnosticLog.log(LogCat.MUSIC, "sound-only track after a watched video", "item=" + t, "toMusicTab=" + leave);
 			setYoutubeAudioMode(true);
 			MainActivityDelegate a = act;
-			if (a != null) a.post(() -> open(a));
+			if (leave) a.post(() -> open(a));
 			return;
 		}
 		if (!watching) {
@@ -977,6 +1008,23 @@ public final class MusicPlayer {
 		}
 	}
 
+	/** Whether the screen shows a video or YouTube's page: gone with the video, there something else has to be shown. */
+	private static boolean showsVideoPage(@Nullable MainActivityDelegate a) {
+		if (a == null) return false;
+		ActivityFragment f = a.getActiveFragment();
+		return a.isVideoMode() || ((f != null) && (f.getFragmentId() == R.id.youtube_fragment));
+	}
+
+	/**
+	 * What is on the phone takes over from what streamed (a stalled connection, saving data): the user did not ask for another tab, so
+	 * the one shown stays, unless it is the video that goes.
+	 */
+	public static void playInstead(MainActivityDelegate a, List<? extends PlayableItem> items, int startIdx) {
+		boolean show = showsVideoPage(a);
+		DiagnosticLog.log(LogCat.MUSIC, "stored songs take over", "count=" + items.size(), "toMusicTab=" + show);
+		play(a, items, startIdx, show, 0);
+	}
+
 	/** Replaces the queue with {@code items} and plays from {@code startIdx}. */
 	public static void play(MainActivityDelegate a, List<? extends PlayableItem> items,
 													int startIdx) {
@@ -1130,7 +1178,7 @@ public final class MusicPlayer {
 		// Nothing offline in the queue: everything that was downloaded becomes the queue.
 		if (t == null) return YtOffline.playAllDownloaded(a);
 		List<MusicTrackItem> offline = offlineTracks(getQueue(a), t);
-		play(a, offline, Math.max(0, offline.indexOf(t)));
+		playInstead(a, offline, Math.max(0, offline.indexOf(t)));
 		return true;
 	}
 

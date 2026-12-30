@@ -108,7 +108,7 @@ public final class OfflineFallback {
 						// never goes back to streaming.
 						List<PlayableItem> offline = offlineFrom(list, next);
 						DiagnosticLog.log(LogCat.YTDL, "offline fallback: the list's downloaded songs", "first=" + next, "count=" + offline.size());
-						MusicPlayer.play(a, offline, 0);
+						MusicPlayer.playInstead(a, offline, 0);
 					} else if (next != null) {
 						DiagnosticLog.log(LogCat.YTDL, "offline fallback: next downloaded in the list", "item=" + next);
 						if (!YtOffline.tryPlayLocal(a, next, 0)) a.getMediaServiceBinder().playItem(next);

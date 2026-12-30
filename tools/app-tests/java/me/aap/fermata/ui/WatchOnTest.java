@@ -126,6 +126,18 @@ public class WatchOnTest extends ScreenTest {
 		run(100);
 	}
 
+	private void stalls() {
+		var cb = a.getMediaSessionCallback();
+		onPage = 0;
+		cb.setEngine(page);
+		cb.onEngineStarted(page);
+		me.aap.fermata.ytdl.OfflineFallback.prefs().applyBooleanPref(me.aap.fermata.ytdl.OfflineFallback.ON_STALL, true);
+		assertTrue(me.aap.fermata.ytdl.OfflineFallback.onStall(a));
+		run(300);
+		MediaEngine now = cb.getEngine();
+		assertTrue("still the page", (now == null) || (now.getId() != MediaPrefs.MEDIA_ENG_YT));
+	}
+
 	/** On one screen, one after the other: each new one in a process asks the image cache the last one closed. */
 	@Test
 	public void onlyWhatIsWatchedGoesOnAsVideo() {
@@ -173,5 +185,15 @@ public class WatchOnTest extends ScreenTest {
 		assertTrue("still the page", (now == null) || (now.getId() != MediaPrefs.MEDIA_ENG_YT));
 		assertTrue(MusicPlayer.isYoutubeAudioMode());
 		assertFalse(YtOffline.isForcedStream(t.get(1).getVideoId()));
+		// YouTube stalls and a downloaded song takes over by itself: the tab stays ...
+		youtubeTab(false);
+		a.showFragment(R.id.home_fragment);
+		run(300);
+		stalls();
+		assertEquals("sent to another tab", R.id.home_fragment, a.getActiveFragment().getFragmentId());
+		// ... unless YouTube's own page was what was shown.
+		youtubeTab(true);
+		stalls();
+		assertEquals(R.id.music_addon, a.getActiveFragment().getFragmentId());
 	}
 }

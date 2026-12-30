@@ -11,20 +11,16 @@ import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
-import androidx.annotation.Nullable;
 import androidx.appcompat.widget.SwitchCompat;
 
 import me.aap.fermata.R;
 import me.aap.fermata.addon.music.MusicPlayer;
-import me.aap.fermata.media.engine.EffectsControls;
 import me.aap.fermata.media.engine.MediaEngine;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
 import me.aap.fermata.media.service.MediaSessionCallback;
-import me.aap.fermata.media.pref.MediaPrefs;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.activity.MainActivityPrefs;
 import me.aap.fermata.ytcaptions.CaptionsHub;
-import me.aap.fermata.ytdl.YtOffline;
 
 /**
  * The audio effects and the captions settings as {@link SidePanel}s, for use without leaving fullscreen video. Outside
@@ -46,10 +42,9 @@ public final class SidePanels {
 		}
 		MediaEngine eng = a.getMediaSessionCallback().getEngine();
 		PlayableItem src = (eng == null) ? null : eng.getSource();
-		boolean ytPage = (eng != null) && (eng.getId() == MediaPrefs.MEDIA_ENG_YT);
-		// YouTube's page, and a downloaded YouTube video played from its file, use the YouTube equalizer (the same settings,
-		// which the native player applies to the file's sound).
-		if ((eng == null) || ytPage || YtOffline.isDownloadedYoutube(src)) {
+		// YouTube's page, and a YouTube song played from its file or directly, use the YouTube equalizer (the same settings,
+		// which the native player applies to the sound).
+		if (MusicPlayer.hasYoutubeEffects(eng)) {
 			View yt = MusicPlayer.youtubeEffectsView(a);
 			if (yt != null) {
 				SidePanel.toggle(a, "effects", R.drawable.equalizer, R.string.action_audio_effects, MainActivityPrefs.SIDE_PANEL_EFFECTS_PERCENT, p -> {
@@ -107,57 +102,6 @@ public final class SidePanels {
 		fix.run();
 		// The bars' insets are put back on every layout: put away again.
 		v.addOnLayoutChangeListener((x, l, t, r, b, ol, ot, or, ob) -> fix.run());
-	}
-
-	/** The effects of what plays; YouTube's own for its page, none for a player without any. */
-	@Nullable
-	private static EffectsControls effectsOf(MainActivityDelegate a) {
-		MediaEngine eng = a.getMediaSessionCallback().getEngine();
-		if (eng == null) return MusicPlayer.getYoutubeEffects();
-		if (eng.getId() == MediaPrefs.MEDIA_ENG_YT) return MusicPlayer.getYoutubeEffects();
-		if (!eng.supportsAudioEffects()) return null;
-		try {
-			return EffectsControls.of(eng.ensureAudioEffects());
-		} catch (RuntimeException ex) {
-			return null;
-		}
-	}
-
-	private static View effectsBody(SidePanel p) {
-		ScrollView sv = new ScrollView(p.ctx);
-		LinearLayout col = new LinearLayout(p.ctx);
-		col.setOrientation(LinearLayout.VERTICAL);
-		sv.addView(col, new ScrollView.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
-		EffectsControls fx = effectsOf(p.activity());
-		if (fx == null) return sv;
-		int[] kinds = {EffectsControls.EQ, EffectsControls.BASS, EffectsControls.VIRT, EffectsControls.EXTRA};
-		for (int kind : kinds) {
-			if (!fx.has(kind)) continue;
-			col.addView(switchRow(p, p.ctx.getString(fx.label(kind)), fx.isOn(kind), on -> fx.setOn(kind, on)));
-			if (fx.hasLevel(kind)) {
-				col.addView(slider(p, Math.round(fx.level(kind) * 100), v -> fx.setLevel(kind, v / 100f)));
-			}
-			if (kind == EffectsControls.EQ) {
-				String preset = fx.preset(p.ctx);
-				LinearLayout row = p.row(p.ctx.getString(R.string.preset), (preset == null) ? "" : preset, () -> {
-				});
-				TextView value = (TextView) row.getChildAt(1);
-				row.setOnClickListener(v -> {
-					fx.nextPreset();
-					String n = fx.preset(p.ctx);
-					if (value != null) value.setText((n == null) ? "" : n);
-				});
-				col.addView(row);
-				float[] bands = fx.bands();
-				if (bands != null) {
-					for (int i = 0; i < bands.length; i++) {
-						int band = i;
-						col.addView(slider(p, Math.round(bands[i] * 100), v -> fx.setBand(band, v / 100f)));
-					}
-				}
-			}
-		}
-		return sv;
 	}
 
 	private interface OnBool {
