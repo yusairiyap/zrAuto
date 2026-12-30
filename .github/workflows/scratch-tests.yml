@@ -29,7 +29,7 @@ jobs:
           chmod +x gradlew tools/gw tools/setup.sh
           export SHOTS=$PWD/build/pictures; mkdir -p "$SHOTS"
           r=0
-          ( sleep 240; for p in $(pgrep -f 'Gradle Test Executor'); do jstack $p | grep -A45 -E '"(SDK|Test worker|main)' > /tmp/js; grep -E "me.aap|SDK" /tmp/js | head -12 | while read -r l; do echo "::warning::PICKER $l"; done; kill -9 $p; done ) &
+          ( sleep 170; for k in 1 2; do for p in $(pgrep -f 'Gradle Test Executor'); do jstack $p | awk '/"SDK 34 Main Thread"/{f=1} f&&/^$/{f=0} f' > /tmp/js; (head -14 /tmp/js; echo ---; grep -E "me.aap" /tmp/js | head -16) | tr '\n' '~' > /tmp/one; echo "::warning::PICKER $(cut -c1-3500 /tmp/one)"; done; sleep 20; done; pkill -9 -f 'Gradle Test Executor' ) &
           tools/gw app-tests ${{ matrix.filter }} || r=$?
           grep -rhoE "PICKER.*" build/gw.log | sort -u | head -8 | while read -r l; do echo "::warning::$l"; done
           if [ $r != 0 ]; then grep -aE "^[A-Za-z].* > .* FAILED|error:|tests completed" -A12 build/gw.log | head -60 | while read -r l; do echo "::error::$l"; done; fi

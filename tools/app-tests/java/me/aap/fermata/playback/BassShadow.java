@@ -3,8 +3,12 @@ package me.aap.fermata.playback;
 import android.media.audiofx.AudioEffect;
 import android.media.audiofx.BassBoost;
 
+import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
+import org.robolectric.annotation.RealObject;
+import org.robolectric.shadow.api.Shadow;
 import org.robolectric.shadows.ShadowAudioEffect;
+import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -14,6 +18,17 @@ import java.util.UUID;
 /** A phone with bass boost and a loudness boost, and no virtualizer (as from Android 15 on). */
 @Implements(BassBoost.class)
 public class BassShadow extends ShadowAudioEffect {
+	@RealObject
+	private BassBoost bass;
+	/** The sound it was made for; 0 is none in particular. */
+	public int session = -1;
+
+	@Implementation
+	protected void __constructor__(int priority, int audioSession) {
+		session = audioSession;
+		Shadow.invokeConstructor(BassBoost.class, bass, ClassParameter.from(int.class, priority), ClassParameter.from(int.class, audioSession));
+	}
+
 	@Override
 	protected Optional<ByteBuffer> getDefaultParameter(ByteBuffer parameter) {
 		// "Is the strength supported?" is asked with 0.

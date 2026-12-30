@@ -10,6 +10,8 @@ import android.media.audiofx.BassBoost;
 import org.junit.Before;
 import org.junit.Test;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadow.api.Shadow;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -20,6 +22,7 @@ import me.aap.fermata.addon.web.yt.YoutubeAddon;
 import me.aap.fermata.addon.web.yt.YoutubeVideoItem;
 import me.aap.fermata.media.engine.EffectsControls;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
+import me.aap.fermata.media.pref.MediaLibPrefs;
 import me.aap.fermata.media.pref.MediaPrefs;
 import me.aap.fermata.ytdl.YtDownloads;
 
@@ -77,6 +80,42 @@ public class EffectsStayTest extends QueueTest {
 		fx().setOn(EffectsControls.BASS, true);
 		assertTrue(bass().getEnabled());
 		assertEquals(600, bass().getRoundedStrength());
+	}
+
+	/** What ExoPlayer itself says right after it is made. */
+	private static int freshSession() throws Exception {
+		Object b = Class.forName("androidx.media3.exoplayer.ExoPlayer$Builder").getConstructor(android.content.Context.class)
+				.newInstance(me.aap.fermata.FermataApplication.get());
+		Object p = b.getClass().getMethod("build").invoke(b);
+		return (int) Class.forName("androidx.media3.exoplayer.ExoPlayer").getMethod("getAudioSessionId").invoke(p);
+	}
+
+	/** "Same volume for all songs" has ExoPlayer play the files: bass boost, set before, is on that player's own sound from the first song on. */
+	@Test
+	public void bassWithSameVolume() throws Exception {
+		System.out.println("SESSION fresh ExoPlayer: " + freshSession());
+		r.lib.getPrefs().setAudioEnginePref(MediaPrefs.MEDIA_ENG_MP);
+		r.lib.getPrefs().applyBooleanPref(MediaLibPrefs.NORMALIZE, true);
+		r.cb.getPlaybackControlPrefs().applyBooleanPref(MediaPrefs.AE_ENABLED, true);
+		r.cb.getPlaybackControlPrefs().applyBooleanPref(MediaPrefs.BASS_ENABLED, true);
+		r.cb.getPlaybackControlPrefs().applyIntPref(MediaPrefs.BASS_STRENGTH, 500);
+		start(2, false);
+		Object eng = r.cb.getEngine();
+		assertEquals(MediaPrefs.MEDIA_ENG_EXO, r.cb.getEngine().getId());
+		int own = (int) Class.forName("androidx.media3.exoplayer.ExoPlayer").getMethod("getAudioSessionId")
+				.invoke(ReflectionHelpers.getField(eng, "player"));
+		BassShadow b = Shadow.extract(bass());
+		System.out.println("SESSION player=" + own + " bass=" + b.session);
+		assertTrue(own > 0);
+		assertEquals(own, b.session);
+		assertTrue(bass().getEnabled());
+		assertEquals(500, bass().getRoundedStrength());
+		assertBass(true, 0.5f);
+		r.cb.onSkipToNext();
+		untilSong(1);
+		b = Shadow.extract(bass());
+		assertEquals(own, b.session);
+		assertTrue(bass().getEnabled());
 	}
 
 	/** What an older version stored for one song alone becomes the setting for all of them. */

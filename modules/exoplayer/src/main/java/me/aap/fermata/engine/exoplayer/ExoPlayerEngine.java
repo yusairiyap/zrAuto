@@ -137,6 +137,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 	private final PendingLoadAudioProcessor audioProc = new PendingLoadAudioProcessor(accessor);
 	private final StageAudioProcessor stageProc = new StageAudioProcessor();
 	private final JoinAudioProcessor joinProc = new JoinAudioProcessor();
+	private final int sessionId;
 	// What was left out at the start of the song playing, which joined the one before (see JoinAudioProcessor).
 	private long headMs;
 	private final ExoPlayer player;
@@ -187,6 +188,10 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 								new DefaultAudioSink.DefaultAudioProcessorChain(joinProc, audioProc, stageProc)).build();
 			}
 		}).setMediaSourceFactory(msFactory).setLoadControl(loadControl).setWakeMode(C.WAKE_MODE_LOCAL).build();
+		// ExoPlayer gets itself a sound session in the background, and says "none" (0) until then. Effects are made before the first song is
+		// prepared: they went to session 0 instead of this player's, and the song had none of them.
+		sessionId = ((android.media.AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE)).generateAudioSessionId();
+		if (sessionId > 0) player.setAudioSessionId(sessionId);
 		player.addListener(this);
 		player.addAnalyticsListener(new androidx.media3.exoplayer.analytics.AnalyticsListener() {
 			// The player gets over these by itself, or tries to: a silence may be one that it did not.
@@ -845,7 +850,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 	@Override
 	public AudioEffects ensureAudioEffects() {
 		if (audioEffects == null) {
-			audioEffects = AudioEffects.create(0, player.getAudioSessionId());
+			audioEffects = AudioEffects.create(0, (sessionId > 0) ? sessionId : player.getAudioSessionId());
 			attachAuxEffect();
 		}
 		return audioEffects;
