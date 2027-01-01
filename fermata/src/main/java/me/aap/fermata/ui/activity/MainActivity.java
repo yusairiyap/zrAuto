@@ -280,8 +280,7 @@ public class MainActivity extends SplitCompatActivityBase
 			// Whatever the gesture before left.
 			menuTapSwallowed = false;
 			rightClick = false;
-			// (A touchpad is a mouse by its source only.)
-			mouseOnPage = (ev.isFromSource(InputDevice.SOURCE_MOUSE) || (ev.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE)) &&
+			mouseOnPage = isMouse(ev) &&
 					RightClick.isPage(getWindow().getDecorView(), ev.getX(), ev.getY());
 			if (focusRing != null) focusRing.hide();
 		}
@@ -353,6 +352,11 @@ public class MainActivity extends SplitCompatActivityBase
 	/** A right click was dealt with, and the button is still down. */
 	private boolean rightClick;
 
+	/** (A touchpad is a mouse by its source only.) */
+	private static boolean isMouse(MotionEvent ev) {
+		return ev.isFromSource(InputDevice.SOURCE_MOUSE) || (ev.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE);
+	}
+
 	/** The mouse button went down on a web page, and not on something over it. */
 	private boolean mouseOnPage;
 
@@ -366,6 +370,10 @@ public class MainActivity extends SplitCompatActivityBase
 		if (((action == MotionEvent.ACTION_BUTTON_PRESS) || (action == MotionEvent.ACTION_BUTTON_RELEASE)) &&
 				(rightClick || menuTapSwallowed || !mouseOnPage)) {
 			return true;
+		}
+		if ((action == MotionEvent.ACTION_HOVER_MOVE) && isMouse(ev)) {
+			MainActivityDelegate a = getActivityDelegate().peek();
+			if ((a != null) && a.isVideoMode()) a.getControlPanel().onMouseMove(ev.getRawX(), ev.getRawY());
 		}
 		return super.dispatchGenericMotionEvent(ev);
 	}

@@ -1290,6 +1290,7 @@ public class ControlPanelView extends ConstraintLayout
 
 		if (shown) {
 			hideVideoUi(a);
+			hiddenByTap = SystemClock.uptimeMillis();
 		} else {
 			if (getVisibility() != VISIBLE) fadeIn(this, true);
 			if (fb.getVisibility() != VISIBLE) fadeIn(fb, false);
@@ -1304,6 +1305,41 @@ public class ControlPanelView extends ConstraintLayout
 
 		checkPlaybackTimer(a);
 		return true;
+	}
+
+	/** A hand on the mouse is never quite still: what counts as moving it (dp), and how often that is looked at (ms). */
+	private static final float MOUSE_MOVE_DP = 3;
+	private static final long MOUSE_MOVE_MS = 200;
+	/** For this long after a click took the controls away, the mouse doesn't bring them back (ms). */
+	private static final long AFTER_TAP_MS = 700;
+	private float mouseX = Float.NaN;
+	private float mouseY = Float.NaN;
+	private long mouseAt;
+	private long hiddenByTap;
+
+	/**
+	 * The mouse is at (x, y) of the screen: moved over fullscreen video it brings up what a tap would, and keeps it there until it
+	 * rests. (Android also reports a mouse that lies still, whenever something under it changes.)
+	 */
+	public void onMouseMove(float x, float y) {
+		if ((mask & MASK_VIDEO_MODE) == 0) {
+			mouseX = Float.NaN;
+			return;
+		}
+		boolean first = Float.isNaN(mouseX);
+		long now = SystemClock.uptimeMillis();
+		if (!first && (((now - mouseAt) < MOUSE_MOVE_MS) ||
+				(Math.hypot(x - mouseX, y - mouseY) < MOUSE_MOVE_DP * getResources().getDisplayMetrics().density))) {
+			return;
+		}
+		mouseX = x;
+		mouseY = y;
+		mouseAt = now;
+		if (first) return;
+		MainActivityDelegate a = getActivity();
+		VideoView vv = a.getActiveVideoView();
+		if (getVisibility() == VISIBLE) restartVideoHideTimer();
+		else if ((vv != null) && !a.isMenuActive() && ((now - hiddenByTap) > AFTER_TAP_MS)) onTouch(vv);
 	}
 
 	/**

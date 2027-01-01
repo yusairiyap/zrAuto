@@ -324,5 +324,7 @@ colour), `fermata_bg` (the gradient elsewhere) and `docs/logo.svg`; `tools/pictu
   since a web page keeps every key. Single letters do nothing while typing (`onCheckIsTextEditor`, which a web view answers too) or on a page of the Browser tab. Keys with a binding (`Key`) are not
   touched, but for the menu key of a real keyboard with something selected. A new shortcut also goes in the card.
 - **Focus** (`ui/view/FocusRing`): an accent outline over everything around what Tab and the arrows are on, until the next touch or click; not in the car, which has its own.
+- **Mouse over fullscreen video**: moving it (`ControlPanelView#onMouseMove`, more than 3 dp, since a still mouse is reported too) brings up what a tap does and keeps it up. `VideoView` always answers
+  with the arrow: YouTube's page sets an empty pointer for its player in fullscreen, and the innermost view's pointer wins otherwise.
 - **Wheel**: the volume only over a video and on the Music tab.
 - Tests: `DesktopTest` (`tools/app-tests`), with a window moved off the screen's corner. **Not seen on a device, nor with a real mouse or DeX.**
