@@ -48,7 +48,6 @@ public class DesktopTest extends Pictures {
 	private static final float WIN_X = 420, WIN_Y = 260;
 	private float winX;
 	private float winY;
-	private String closedBy;
 
 	@Override
 	@Before
@@ -151,15 +150,9 @@ public class DesktopTest extends Pictures {
 	private String[] menu() {
 		String[] picked = new String[1];
 		OverlayMenu m = a.getContextMenu();
-		closedBy = null;
+		// Long after the last touch, so it opens in its own place: Robolectric gives a moved view's touches to what is under it.
+		run(1700);
 		m.show(b -> {
-			b.setCloseHandlerHandler(x -> {
-				StringBuilder s = new StringBuilder();
-				for (StackTraceElement e : new Throwable().getStackTrace()) {
-					if (s.length() < 1500) s.append(e.getClassName().replaceAll(".*\\.", "")).append('.').append(e.getMethodName()).append(':').append(e.getLineNumber()).append(' ');
-				}
-				closedBy = s.toString();
-			});
 			for (int i = 0; i < 2; i++) {
 				String t = "Entry " + i;
 				b.addItem(View.generateViewId(), t).setHandler(x -> {
@@ -176,17 +169,9 @@ public class DesktopTest extends Pictures {
 	private void entryCanBePicked(int buttons) {
 		String[] picked = menu();
 		OverlayMenuItem i = a.getActiveMenu().getItems().get(1);
-		Rect ir = new Rect(), mr = new Rect();
-		((View) i).getGlobalVisibleRect(ir);
-		((View) a.getActiveMenu()).getGlobalVisibleRect(mr);
-		long down = SystemClock.uptimeMillis();
-		send(MotionEvent.ACTION_DOWN, down, ir.centerX(), ir.centerY(), buttons);
-		String info = "item " + ir + " menu " + mr + " active " + a.getActiveMenu() + " pressed " + ((View) i).isPressed();
-		run(150);
-		info += " then " + ((View) i).isPressed() + " " + a.getActiveMenu();
-		send(MotionEvent.ACTION_UP, down, ir.centerX(), ir.centerY(), buttons);
-		run(500);
-		assertEquals(info + " closed by " + closedBy, "Entry 1", picked[0]);
+		assertEquals(0f, ((View) a.getActiveMenu()).getTranslationY(), 0f);
+		click((View) i, buttons);
+		assertEquals("Entry 1", picked[0]);
 		assertNull(a.getActiveMenu());
 
 		// Beside it: it closes, and what is there is not clicked.
@@ -224,8 +209,8 @@ public class DesktopTest extends Pictures {
 				return true;
 			}
 		};
-		ViewGroup body = a.getBody();
-		body.addView(page, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+		// Over the tab, under the menus.
+		((ViewGroup) a.findViewById(R.id.main_activity)).addView(page, new ViewGroup.LayoutParams(1400, 900));
 		run(300);
 		Rect r = new Rect();
 		assertTrue(page.getGlobalVisibleRect(r));
