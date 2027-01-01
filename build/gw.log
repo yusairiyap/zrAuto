@@ -1,0 +1,1952 @@
+Starting a Gradle Daemon (subsequent builds will be faster)
+
+> Configure project :whisper
+WARNING: abiFilters should not be declared in dynamic-features. Dynamic-features use the abiFilters declared in the application module.
+
+> Task :exoplayer:preBuild UP-TO-DATE
+> Task :exoplayer:preAutoDebugBuild UP-TO-DATE
+> Task :utils:preBuild UP-TO-DATE
+> Task :utils:preDebugBuild UP-TO-DATE
+> Task :utils:generateDebugBuildConfig
+> Task :utils:generateDebugResValues
+> Task :utils:generateDebugResources
+> Task :utils:packageDebugResources
+> Task :utils:processDebugNavigationResources
+> Task :fermata:preBuild UP-TO-DATE
+> Task :utils:javaPreCompileDebug
+> Task :exoplayer:generateAutoDebugResValues
+> Task :exoplayer:generateAutoDebugResources
+> Task :exoplayer:packageAutoDebugResources
+> Task :cast:preBuild UP-TO-DATE
+> Task :cast:preAutoDebugBuild UP-TO-DATE
+> Task :utils:parseDebugLocalResources
+> Task :utils:writeDebugAarMetadata
+> Task :cast:generateAutoDebugResValues
+> Task :cast:featureAutoDebugWriter
+> Task :chat:preBuild UP-TO-DATE
+> Task :chat:preAutoDebugBuild UP-TO-DATE
+> Task :chat:featureAutoDebugWriter
+> Task :exoplayer:featureAutoDebugWriter
+> Task :felex:preBuild UP-TO-DATE
+> Task :felex:preAutoDebugBuild UP-TO-DATE
+> Task :felex:featureAutoDebugWriter
+> Task :mlkit:preBuild UP-TO-DATE
+> Task :mlkit:preAutoDebugBuild UP-TO-DATE
+> Task :mlkit:featureAutoDebugWriter
+> Task :opusmt:preBuild UP-TO-DATE
+> Task :opusmt:preAutoDebugBuild UP-TO-DATE
+> Task :utils:generateDebugRFile
+> Task :opusmt:featureAutoDebugWriter
+> Task :utils:compileDebugKotlin NO-SOURCE
+
+> Task :utils:compileDebugJavaWithJavac
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: Some input files use unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+
+> Task :utils:processDebugJavaRes NO-SOURCE
+> Task :poi:preBuild UP-TO-DATE
+> Task :poi:preAutoDebugBuild UP-TO-DATE
+> Task :poi:featureAutoDebugWriter
+> Task :sftp:preBuild UP-TO-DATE
+> Task :sftp:preAutoDebugBuild UP-TO-DATE
+> Task :sftp:featureAutoDebugWriter
+> Task :smb:preBuild UP-TO-DATE
+> Task :smb:preAutoDebugBuild UP-TO-DATE
+> Task :smb:featureAutoDebugWriter
+> Task :tv:preBuild UP-TO-DATE
+> Task :tv:preAutoDebugBuild UP-TO-DATE
+> Task :tv:featureAutoDebugWriter
+> Task :vlc:preBuild UP-TO-DATE
+> Task :vlc:preAutoDebugBuild UP-TO-DATE
+> Task :utils:bundleLibCompileToJarDebug
+> Task :vlc:featureAutoDebugWriter
+> Task :web:preBuild UP-TO-DATE
+> Task :web:preAutoDebugBuild UP-TO-DATE
+> Task :web:featureAutoDebugWriter
+> Task :utils:bundleLibRuntimeToJarDebug
+> Task :whisper:preBuild UP-TO-DATE
+> Task :utils:createFullJarDebug
+> Task :fermata:generateAutoDebugFeatureTransitiveDeps
+> Task :cast:generateAutoDebugFeatureTransitiveDeps
+> Task :chat:generateAutoDebugFeatureTransitiveDeps
+> Task :exoplayer:generateAutoDebugFeatureTransitiveDeps
+> Task :felex:generateAutoDebugFeatureTransitiveDeps
+> Task :mlkit:generateAutoDebugFeatureTransitiveDeps
+> Task :opusmt:generateAutoDebugFeatureTransitiveDeps
+> Task :poi:generateAutoDebugFeatureTransitiveDeps
+> Task :sftp:generateAutoDebugFeatureTransitiveDeps
+> Task :smb:generateAutoDebugFeatureTransitiveDeps
+> Task :tv:generateAutoDebugFeatureTransitiveDeps
+> Task :vlc:generateAutoDebugFeatureTransitiveDeps
+> Task :web:generateAutoDebugFeatureTransitiveDeps
+> Task :whisper:generateAutoDebugFeatureTransitiveDeps
+> Task :fermata:checkAutoDebugLibraries
+> Task :fermata:preAutoDebugBuild
+> Task :fermata:writeAutoDebugModuleMetadata
+> Task :exoplayer:generateAutoDebugBuildConfig
+> Task :exoplayer:processAutoDebugNavigationResources
+> Task :fermata:generateAutoDebugBuildConfig
+> Task :fermata:generateAutoDebugResValues
+> Task :exoplayer:parseAutoDebugLocalResources
+> Task :fermata:generateAutoDebugResources
+> Task :exoplayer:generateAutoDebugRFile
+> Task :fermata:packageAutoDebugResources
+> Task :fermata:processAutoDebugNavigationResources
+> Task :fermata:javaPreCompileAutoDebug
+> Task :fermata:parseAutoDebugLocalResources
+> Task :fermata:checkAutoDebugAarMetadata
+> Task :fermata:mapAutoDebugSourceSetPaths
+> Task :fermata:compileAutoDebugNavigationResources
+> Task :fermata:generateAutoDebugRFile
+> Task :fermata:compileAutoDebugKotlin NO-SOURCE
+
+> Task :fermata:mergeAutoDebugResources
+/home/runner/work/zrAuto/zrAuto/fermata/src/main/res/values-km/strings.xml:364:4: Multiple substitutions specified in non-positional format of string resource string/about_html. Did you mean to add the formatted="false" attribute?
+
+> Task :fermata:compileAutoDebugJavaWithJavac
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: Some input files use unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+
+> Task :fermata:createAutoDebugCompatibleScreenManifests
+> Task :cast:extractDeepLinksAutoDebug
+> Task :fermata:extractDeepLinksAutoDebug
+> Task :whisper:preAutoDebugBuild UP-TO-DATE
+> Task :whisper:featureAutoDebugWriter
+> Task :utils:extractDeepLinksDebug
+> Task :fermata:generateAutoDebugFeatureMetadata
+> Task :chat:generateAutoDebugResValues
+> Task :chat:extractDeepLinksAutoDebug
+> Task :exoplayer:extractDeepLinksAutoDebug
+> Task :felex:generateAutoDebugResValues
+> Task :felex:extractDeepLinksAutoDebug
+> Task :mlkit:generateAutoDebugResValues
+> Task :utils:processDebugManifest
+> Task :mlkit:extractDeepLinksAutoDebug
+
+> Task :cast:processAutoDebugMainManifest
+/home/runner/work/zrAuto/zrAuto/modules/cast/src/main/AndroidManifest.xml Warning:
+	Attribute 'split' was removed from AndroidManifest.xml:3:5-17.
+The Android Gradle plugin includes it for you when building your project.
+See https://d.android.com/r/studio-ui/dynamic-delivery/dynamic-feature-manifest for details.
+
+> Task :cast:copyAutoDebugMergedManifest
+> Task :cast:processApplicationManifestAutoDebugForBundle
+> Task :cast:processManifestAutoDebugForFeature
+
+> Task :chat:processAutoDebugMainManifest
+/home/runner/work/zrAuto/zrAuto/modules/chat/src/main/AndroidManifest.xml Warning:
+	Attribute 'split' was removed from AndroidManifest.xml:3:5-17.
+The Android Gradle plugin includes it for you when building your project.
+See https://d.android.com/r/studio-ui/dynamic-delivery/dynamic-feature-manifest for details.
+
+> Task :chat:copyAutoDebugMergedManifest
+> Task :chat:processApplicationManifestAutoDebugForBundle
+> Task :chat:processManifestAutoDebugForFeature
+
+> Task :exoplayer:processAutoDebugMainManifest
+/home/runner/work/zrAuto/zrAuto/modules/exoplayer/src/main/AndroidManifest.xml Warning:
+	Attribute 'split' was removed from AndroidManifest.xml:3:5-22.
+The Android Gradle plugin includes it for you when building your project.
+See https://d.android.com/r/studio-ui/dynamic-delivery/dynamic-feature-manifest for details.
+
+> Task :exoplayer:copyAutoDebugMergedManifest
+> Task :exoplayer:processApplicationManifestAutoDebugForBundle
+> Task :exoplayer:processManifestAutoDebugForFeature
+
+> Task :felex:processAutoDebugMainManifest
+/home/runner/work/zrAuto/zrAuto/modules/felex/src/main/AndroidManifest.xml Warning:
+	Attribute 'split' was removed from AndroidManifest.xml:3:5-18.
+The Android Gradle plugin includes it for you when building your project.
+See https://d.android.com/r/studio-ui/dynamic-delivery/dynamic-feature-manifest for details.
+
+> Task :felex:copyAutoDebugMergedManifest
+> Task :felex:processApplicationManifestAutoDebugForBundle
+> Task :felex:processManifestAutoDebugForFeature
+
+> Task :mlkit:processAutoDebugMainManifest
+/home/runner/work/zrAuto/zrAuto/modules/mlkit/src/main/AndroidManifest.xml Warning:
+	Attribute 'split' was removed from AndroidManifest.xml:3:5-18.
+The Android Gradle plugin includes it for you when building your project.
+See https://d.android.com/r/studio-ui/dynamic-delivery/dynamic-feature-manifest for details.
+
+> Task :mlkit:copyAutoDebugMergedManifest
+> Task :mlkit:processApplicationManifestAutoDebugForBundle
+> Task :opusmt:generateAutoDebugResValues
+> Task :mlkit:processManifestAutoDebugForFeature
+> Task :opusmt:extractDeepLinksAutoDebug
+
+> Task :opusmt:processAutoDebugMainManifest
+/home/runner/work/zrAuto/zrAuto/modules/opusmt/src/main/AndroidManifest.xml Warning:
+	Attribute 'split' was removed from AndroidManifest.xml:3:5-19.
+The Android Gradle plugin includes it for you when building your project.
+See https://d.android.com/r/studio-ui/dynamic-delivery/dynamic-feature-manifest for details.
+
+> Task :opusmt:copyAutoDebugMergedManifest
+> Task :opusmt:processApplicationManifestAutoDebugForBundle
+> Task :opusmt:processManifestAutoDebugForFeature
+> Task :poi:generateAutoDebugResValues
+> Task :poi:extractDeepLinksAutoDebug
+
+> Task :poi:processAutoDebugMainManifest
+/home/runner/work/zrAuto/zrAuto/modules/poi/src/main/AndroidManifest.xml Warning:
+	Attribute 'split' was removed from AndroidManifest.xml:3:5-19.
+The Android Gradle plugin includes it for you when building your project.
+See https://d.android.com/r/studio-ui/dynamic-delivery/dynamic-feature-manifest for details.
+
+> Task :poi:copyAutoDebugMergedManifest
+> Task :poi:processApplicationManifestAutoDebugForBundle
+> Task :sftp:generateAutoDebugResValues
+> Task :poi:processManifestAutoDebugForFeature
+> Task :sftp:extractDeepLinksAutoDebug
+
+> Task :sftp:processAutoDebugMainManifest
+/home/runner/work/zrAuto/zrAuto/modules/sftp/src/main/AndroidManifest.xml Warning:
+	Attribute 'split' was removed from AndroidManifest.xml:3:5-17.
+The Android Gradle plugin includes it for you when building your project.
+See https://d.android.com/r/studio-ui/dynamic-delivery/dynamic-feature-manifest for details.
+
+> Task :sftp:copyAutoDebugMergedManifest
+> Task :sftp:processApplicationManifestAutoDebugForBundle
+> Task :smb:generateAutoDebugResValues
+> Task :sftp:processManifestAutoDebugForFeature
+> Task :smb:extractDeepLinksAutoDebug
+
+> Task :smb:processAutoDebugMainManifest
+/home/runner/work/zrAuto/zrAuto/modules/smb/src/main/AndroidManifest.xml Warning:
+	Attribute 'split' was removed from AndroidManifest.xml:3:5-16.
+The Android Gradle plugin includes it for you when building your project.
+See https://d.android.com/r/studio-ui/dynamic-delivery/dynamic-feature-manifest for details.
+
+> Task :smb:copyAutoDebugMergedManifest
+> Task :smb:processApplicationManifestAutoDebugForBundle
+> Task :smb:processManifestAutoDebugForFeature
+> Task :tv:generateAutoDebugResValues
+> Task :tv:extractDeepLinksAutoDebug
+
+> Task :tv:processAutoDebugMainManifest
+/home/runner/work/zrAuto/zrAuto/modules/tv/src/main/AndroidManifest.xml Warning:
+	Attribute 'split' was removed from AndroidManifest.xml:3:5-15.
+The Android Gradle plugin includes it for you when building your project.
+See https://d.android.com/r/studio-ui/dynamic-delivery/dynamic-feature-manifest for details.
+
+> Task :tv:copyAutoDebugMergedManifest
+> Task :tv:processApplicationManifestAutoDebugForBundle
+> Task :vlc:generateAutoDebugResValues
+> Task :tv:processManifestAutoDebugForFeature
+> Task :vlc:extractDeepLinksAutoDebug
+
+> Task :vlc:processAutoDebugMainManifest
+/home/runner/work/zrAuto/zrAuto/modules/vlc/src/main/AndroidManifest.xml Warning:
+	Attribute 'split' was removed from AndroidManifest.xml:3:5-16.
+The Android Gradle plugin includes it for you when building your project.
+See https://d.android.com/r/studio-ui/dynamic-delivery/dynamic-feature-manifest for details.
+
+> Task :vlc:copyAutoDebugMergedManifest
+> Task :vlc:processApplicationManifestAutoDebugForBundle
+> Task :web:generateAutoDebugResValues
+> Task :vlc:processManifestAutoDebugForFeature
+> Task :web:extractDeepLinksAutoDebug
+
+> Task :web:processAutoDebugMainManifest
+/home/runner/work/zrAuto/zrAuto/modules/web/src/main/AndroidManifest.xml Warning:
+	Attribute 'split' was removed from AndroidManifest.xml:3:5-16.
+The Android Gradle plugin includes it for you when building your project.
+See https://d.android.com/r/studio-ui/dynamic-delivery/dynamic-feature-manifest for details.
+
+> Task :web:copyAutoDebugMergedManifest
+> Task :web:processApplicationManifestAutoDebugForBundle
+> Task :web:processManifestAutoDebugForFeature
+> Task :whisper:generateAutoDebugResValues
+> Task :whisper:extractDeepLinksAutoDebug
+
+> Task :whisper:processAutoDebugMainManifest
+/home/runner/work/zrAuto/zrAuto/modules/whisper/src/main/AndroidManifest.xml Warning:
+	Attribute 'split' was removed from AndroidManifest.xml:3:5-20.
+The Android Gradle plugin includes it for you when building your project.
+See https://d.android.com/r/studio-ui/dynamic-delivery/dynamic-feature-manifest for details.
+
+> Task :whisper:copyAutoDebugMergedManifest
+> Task :whisper:processApplicationManifestAutoDebugForBundle
+> Task :whisper:processManifestAutoDebugForFeature
+> Task :utils:mapDebugSourceSetPaths
+> Task :fermata:processAutoDebugMainManifest
+> Task :fermata:processAutoDebugManifest
+> Task :fermata:processAutoDebugManifestForPackage
+> Task :exoplayer:javaPreCompileAutoDebug
+> Task :utils:compileDebugLibraryResources
+> Task :exoplayer:checkAutoDebugAarMetadata
+> Task :exoplayer:mapAutoDebugSourceSetPaths
+> Task :exoplayer:compileAutoDebugNavigationResources
+> Task :fermata:preAutoDebugUnitTestBuild UP-TO-DATE
+> Task :web:generateAutoDebugBuildConfig
+> Task :exoplayer:processAutoDebugManifestForPackage
+> Task :web:generateAutoDebugResources
+> Task :exoplayer:mergeAutoDebugResources
+> Task :web:packageAutoDebugResources
+> Task :web:processAutoDebugNavigationResources
+> Task :web:javaPreCompileAutoDebug
+> Task :web:checkAutoDebugAarMetadata
+> Task :web:mapAutoDebugSourceSetPaths
+> Task :web:parseAutoDebugLocalResources
+> Task :web:compileAutoDebugNavigationResources
+> Task :web:generateAutoDebugRFile
+> Task :fermata:javaPreCompileAutoDebugUnitTest
+> Task :fermata:generateAutoDebugAssets UP-TO-DATE
+> Task :utils:generateDebugAssets UP-TO-DATE
+> Task :web:mergeAutoDebugResources
+> Task :utils:mergeDebugAssets
+> Task :web:processAutoDebugManifestForPackage
+> Task :fermata:mergeAutoDebugAssets
+> Task :fermata:processAutoDebugResources
+
+> Task :fermata:processAutoDebugUnitTestManifest
+/home/runner/work/zrAuto/zrAuto/fermata/src/auto/AndroidManifest.xml Warning:
+	provider#com.google.mlkit.common.internal.MlKitInitProvider was tagged at AndroidManifest.xml:0 to remove other declarations but no other declaration present
+/home/runner/work/zrAuto/zrAuto/fermata/build/intermediates/tmp/manifest/test/auto/debug/tempFile2ProcessTestManifest7402672519541408456.xml:1101:9-1104:35 Warning:
+	provider#com.google.mlkit.common.internal.MlKitInitProvider was tagged at tempFile2ProcessTestManifest7402672519541408456.xml:1101 to remove other declarations but no other declaration present
+
+> Task :fermata:bundleAutoDebugClassesToCompileJar
+> Task :exoplayer:compileAutoDebugKotlin NO-SOURCE
+> Task :fermata:bundleAutoDebugClassesToRuntimeJar
+> Task :exoplayer:processAutoDebugResources
+> Task :web:processAutoDebugResources
+
+> Task :exoplayer:compileAutoDebugJavaWithJavac
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :exoplayer:bundleAutoDebugClassesToRuntimeJar
+> Task :exoplayer:processAutoDebugJavaRes
+> Task :exoplayer:bundleAutoDebugClassesToCompileJar
+> Task :web:compileAutoDebugKotlin NO-SOURCE
+
+> Task :web:compileAutoDebugJavaWithJavac
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: /home/runner/work/zrAuto/zrAuto/modules/web/src/main/java/me/aap/fermata/addon/web/yt/YoutubeRootItem.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+
+> Task :web:bundleAutoDebugClassesToCompileJar
+> Task :fermata:packageAutoDebugUnitTestForUnitTest
+> Task :fermata:compileAutoDebugUnitTestKotlin NO-SOURCE
+
+> Task :fermata:compileAutoDebugUnitTestJavaWithJavac
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :fermata:processAutoDebugJavaRes NO-SOURCE
+> Task :fermata:generateAutoDebugUnitTestConfig
+> Task :fermata:processAutoDebugUnitTestJavaRes NO-SOURCE
+> Task :web:processAutoDebugJavaRes NO-SOURCE
+> Task :web:bundleAutoDebugClassesToRuntimeJar
+
+> Task :fermata:testAutoDebugUnitTest
+
+Gradle Test Executor 2 STANDARD_ERROR
+    [Robolectric] WARN: Android SDK 36 requires Java 21 (have Java 17). Tests won't be run on SDK 36 unless explicitly requested.
+
+Gradle Test Executor 1 STANDARD_ERROR
+    [Robolectric] WARN: Android SDK 36 requires Java 21 (have Java 17). Tests won't be run on SDK 36 unless explicitly requested.
+
+Gradle Test Executor 3 STANDARD_ERROR
+    [Robolectric] WARN: Android SDK 36 requires Java 21 (have Java 17). Tests won't be run on SDK 36 unless explicitly requested.
+
+PhoneToCarTest > withoutACar STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+EffectsStayTest > bassStaysForTheNextSongs STANDARD_OUT
+    RIG waited for the database: 243 x 5 ms
+
+PhoneToCarTest > withoutACar STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+EffectsStayTest > bassStaysForTheNextSongs STANDARD_ERROR
+    android.os.ServiceManager$ServiceNotFoundException: No service published for: media_metrics
+    	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1501)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1496)
+    	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1971)
+    	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1645)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java:2212)
+    	at jdk.internal.reflect.GeneratedMethodAccessor9.invoke(Unknown Source)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowContextImpl$ContextImplReflector$$Reflector6.getSystemService(Unknown Source)
+    	at org.robolectric.shadows.ShadowContextImpl.getSystemService(ShadowContextImpl.java:83)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java)
+    	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:934)
+    	at androidx.media3.exoplayer.analytics.MediaMetricsListener.create(MediaMetricsListener.java:107)
+    	at androidx.media3.exoplayer.ExoPlayerImpl$Api31.lambda$registerMediaMetricsListener$0(ExoPlayerImpl.java:3760)
+    	at android.os.Handler.handleCallback(Handler.java:958)
+    	at android.os.Handler.dispatchMessage(Handler.java:99)
+    	at android.os.Looper.loopOnce(Looper.java:205)
+    	at android.os.Looper.loop(Looper.java:294)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowPausedLooper$LooperReflector$$Reflector1.loop(Unknown Source)
+    	at org.robolectric.shadows.ShadowPausedLooper.loop(ShadowPausedLooper.java:509)
+    	at android.os.Looper.loop(Looper.java)
+    	at android.os.HandlerThread.run(HandlerThread.java:67)
+
+AlternativesTest > fitsASmallPhone STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+EffectsStayTest > bassStaysForTheNextSongs STANDARD_OUT
+    01-01 00:00:00.100 I/DIAG logging enabled
+    01-01 00:00:00.100 I/DIAG app | version=1.0.0 code=268 flavor=auto debug=true
+    01-01 00:00:00.100 I/DIAG device | model="robolectric robolectric" android=14 sdk=34 abi=armeabi-v7a
+    01-01 00:00:00.100 I/DIAG resources | heapMax=2048MB heapUsed=77MB memClass=16MB screen=320x470 dpi=160 cpus=4
+    01-01 00:00:01.150 I/STATE playback state | state=CONNECTING pos=0 item=null
+    01-01 00:00:01.150 I/POWER current not reported by this phone
+    01-01 00:00:01.150 I/STATE playback state | state=BUFFERING pos=0 item=track1.wav
+    01-01 00:00:12.610 I/META session metadata | item=track1.wav title=track1.wav loaded=true
+    01-01 00:00:12.610 I/STATE playback state | state=PLAYING pos=0 item=track1.wav
+    01-01 00:00:12.610 I/NOTIF built | state=3 title=track1.wav subtitle=null icon=null
+    01-01 00:00:12.610 W/MUSIC transition screen: no screen registered | key=file:album/track1.wav
+    01-01 00:00:12.610 D/META session queue | list=music songs=3
+    01-01 00:00:13.010 I/META length known late | sec=9 attempt=0 item=track1.wav
+    01-01 00:00:13.050 I/STATE playback state | state=state(10) pos=0 item=track1.wav
+    01-01 00:00:13.050 I/STATE playback state | state=BUFFERING pos=0 item=track2.wav
+    01-01 00:00:13.340 I/META session metadata | item=track2.wav title=track2.wav loaded=true
+    01-01 00:00:13.340 I/STATE playback state | state=PLAYING pos=0 item=track2.wav
+    01-01 00:00:13.340 I/NOTIF built | state=3 title=track2.wav subtitle=null icon=null
+    01-01 00:00:13.340 W/MUSIC transition screen: no screen registered | key=file:album/track2.wav
+    01-01 00:00:13.740 I/META length known late | sec=9 attempt=0 item=track2.wav
+    01-01 00:00:14.280 I/STATE playback state | state=state(10) pos=0 item=track2.wav
+    01-01 00:00:14.280 I/STATE playback state | state=BUFFERING pos=0 item=track3.wav
+    01-01 00:00:14.440 I/META session metadata | item=track3.wav title=track3.wav loaded=true
+    01-01 00:00:14.440 I/STATE playback state | state=PLAYING pos=0 item=track3.wav
+    01-01 00:00:14.440 I/NOTIF built | state=3 title=track3.wav subtitle=null icon=null
+    01-01 00:00:14.440 W/MUSIC transition screen: no screen registered | key=file:album/track3.wav
+    01-01 00:00:14.840 I/META length known late | sec=9 attempt=0 item=track3.wav
+
+
+AlternativesTest > fitsASmallPhone STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+EffectsStayTest > aDownloadedYoutubeSongShowsWhatIsHeard STANDARD_ERROR
+    android.os.ServiceManager$ServiceNotFoundException: No service published for: media_metrics
+    	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1501)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1496)
+    	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1971)
+    	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1645)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java:2212)
+    	at jdk.internal.reflect.GeneratedMethodAccessor9.invoke(Unknown Source)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowContextImpl$ContextImplReflector$$Reflector6.getSystemService(Unknown Source)
+    	at org.robolectric.shadows.ShadowContextImpl.getSystemService(ShadowContextImpl.java:83)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java)
+    	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:934)
+    	at androidx.media3.exoplayer.analytics.MediaMetricsListener.create(MediaMetricsListener.java:107)
+    	at androidx.media3.exoplayer.ExoPlayerImpl$Api31.lambda$registerMediaMetricsListener$0(ExoPlayerImpl.java:3760)
+    	at android.os.Handler.handleCallback(Handler.java:958)
+    	at android.os.Handler.dispatchMessage(Handler.java:99)
+    	at android.os.Looper.loopOnce(Looper.java:205)
+    	at android.os.Looper.loop(Looper.java:294)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowPausedLooper$LooperReflector$$Reflector1.loop(Unknown Source)
+    	at org.robolectric.shadows.ShadowPausedLooper.loop(ShadowPausedLooper.java:509)
+    	at android.os.Looper.loop(Looper.java)
+    	at android.os.HandlerThread.run(HandlerThread.java:67)
+
+EffectsStayTest > aDownloadedYoutubeSongShowsWhatIsHeard STANDARD_OUT
+    01-01 00:00:00.100 I/DIAG logging enabled
+    01-01 00:00:00.100 I/DIAG app | version=1.0.0 code=268 flavor=auto debug=true
+    01-01 00:00:00.100 I/DIAG device | model="robolectric robolectric" android=14 sdk=34 abi=armeabi-v7a
+    01-01 00:00:00.100 I/DIAG resources | heapMax=2048MB heapUsed=77MB memClass=16MB screen=320x470 dpi=160 cpus=4
+    01-01 00:00:01.150 I/STATE playback state | state=CONNECTING pos=0 item=null
+    01-01 00:00:01.150 I/POWER current not reported by this phone
+    01-01 00:00:01.150 I/STATE playback state | state=BUFFERING pos=0 item=track1.wav
+    01-01 00:00:12.610 I/META session metadata | item=track1.wav title=track1.wav loaded=true
+    01-01 00:00:12.610 I/STATE playback state | state=PLAYING pos=0 item=track1.wav
+    01-01 00:00:12.610 I/NOTIF built | state=3 title=track1.wav subtitle=null icon=null
+    01-01 00:00:12.610 W/MUSIC transition screen: no screen registered | key=file:album/track1.wav
+    01-01 00:00:12.610 D/META session queue | list=music songs=3
+    01-01 00:00:13.010 I/META length known late | sec=9 attempt=0 item=track1.wav
+    01-01 00:00:13.050 I/STATE playback state | state=state(10) pos=0 item=track1.wav
+    01-01 00:00:13.050 I/STATE playback state | state=BUFFERING pos=0 item=track2.wav
+    01-01 00:00:13.340 I/META session metadata | item=track2.wav title=track2.wav loaded=true
+    01-01 00:00:13.340 I/STATE playback state | state=PLAYING pos=0 item=track2.wav
+    01-01 00:00:13.340 I/NOTIF built | state=3 title=track2.wav subtitle=null icon=null
+    01-01 00:00:13.340 W/MUSIC transition screen: no screen registered | key=file:album/track2.wav
+    01-01 00:00:13.740 I/META length known late | sec=9 attempt=0 item=track2.wav
+    01-01 00:00:14.280 I/STATE playback state | state=state(10) pos=0 item=track2.wav
+    01-01 00:00:14.280 I/STATE playback state | state=BUFFERING pos=0 item=track3.wav
+    01-01 00:00:14.440 I/META session metadata | item=track3.wav title=track3.wav loaded=true
+    01-01 00:00:14.440 I/STATE playback state | state=PLAYING pos=0 item=track3.wav
+    01-01 00:00:14.440 I/NOTIF built | state=3 title=track3.wav subtitle=null icon=null
+    01-01 00:00:14.440 W/MUSIC transition screen: no screen registered | key=file:album/track3.wav
+    01-01 00:00:14.840 I/META length known late | sec=9 attempt=0 item=track3.wav
+    01-01 00:00:14.950 I/STATE playback state | state=STOPPED pos=0 item=null
+    01-01 00:00:00.100 I/BACKUP automatic backup off, alarm cancelled
+    01-01 00:00:00.100 I/YT bass boost switched | on=true strength=0
+    01-01 00:00:00.100 I/STATE playback state | state=CONNECTING pos=0 item=null
+    01-01 00:00:00.100 I/MUSIC YouTube quality mode | mode="music (lowest video quality)"
+    01-01 00:00:00.100 I/STATE playback state | state=BUFFERING pos=0 item=effectsvid1
+    01-01 00:00:00.100 D/META session queue | list=music songs=1
+    01-01 00:00:01.700 I/META session metadata | item=effectsvid1 title=effectsvid1 loaded=false
+    01-01 00:00:01.700 I/STATE playback state | state=PLAYING pos=0 item=effectsvid1
+    01-01 00:00:01.700 I/NOTIF built | state=3 title=effectsvid1 subtitle=null icon=null
+    01-01 00:00:01.700 W/MUSIC transition screen: no screen registered | key=yt:effectsvid1
+
+
+EffectsStayTest > bassWithSameVolume STANDARD_OUT
+    SESSION fresh ExoPlayer: 0
+
+EffectsStayTest > bassWithSameVolume STANDARD_ERROR
+    android.os.ServiceManager$ServiceNotFoundException: No service published for: media_metrics
+    	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1501)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1496)
+    	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1971)
+    	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1645)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java:2212)
+    	at jdk.internal.reflect.GeneratedMethodAccessor9.invoke(Unknown Source)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowContextImpl$ContextImplReflector$$Reflector6.getSystemService(Unknown Source)
+    	at org.robolectric.shadows.ShadowContextImpl.getSystemService(ShadowContextImpl.java:83)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java)
+    	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:934)
+    	at androidx.media3.exoplayer.analytics.MediaMetricsListener.create(MediaMetricsListener.java:107)
+    	at androidx.media3.exoplayer.ExoPlayerImpl$Api31.lambda$registerMediaMetricsListener$0(ExoPlayerImpl.java:3760)
+    	at android.os.Handler.handleCallback(Handler.java:958)
+    	at android.os.Handler.dispatchMessage(Handler.java:99)
+    	at android.os.Looper.loopOnce(Looper.java:205)
+    	at android.os.Looper.loop(Looper.java:294)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowPausedLooper$LooperReflector$$Reflector1.loop(Unknown Source)
+    	at org.robolectric.shadows.ShadowPausedLooper.loop(ShadowPausedLooper.java:509)
+    	at android.os.Looper.loop(Looper.java)
+    	at android.os.HandlerThread.run(HandlerThread.java:67)
+    android.os.ServiceManager$ServiceNotFoundException: No service published for: media_metrics
+    	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1501)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1496)
+    	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1971)
+    	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1645)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java:2212)
+    	at jdk.internal.reflect.GeneratedMethodAccessor9.invoke(Unknown Source)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowContextImpl$ContextImplReflector$$Reflector6.getSystemService(Unknown Source)
+    	at org.robolectric.shadows.ShadowContextImpl.getSystemService(ShadowContextImpl.java:83)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java)
+    	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:934)
+    	at androidx.media3.exoplayer.analytics.MediaMetricsListener.create(MediaMetricsListener.java:107)
+    	at androidx.media3.exoplayer.ExoPlayerImpl$Api31.lambda$registerMediaMetricsListener$0(ExoPlayerImpl.java:3760)
+    	at android.os.Handler.handleCallback(Handler.java:958)
+    	at android.os.Handler.dispatchMessage(Handler.java:99)
+    	at android.os.Looper.loopOnce(Looper.java:205)
+    	at android.os.Looper.loop(Looper.java:294)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowPausedLooper$LooperReflector$$Reflector1.loop(Unknown Source)
+    	at org.robolectric.shadows.ShadowPausedLooper.loop(ShadowPausedLooper.java:509)
+    	at android.os.Looper.loop(Looper.java)
+    	at android.os.HandlerThread.run(HandlerThread.java:67)
+
+EffectsStayTest > bassWithSameVolume STANDARD_OUT
+    SESSION player=2 bass=2
+    01-01 00:00:00.100 I/DIAG logging enabled
+    01-01 00:00:00.100 I/DIAG app | version=1.0.0 code=268 flavor=auto debug=true
+    01-01 00:00:00.100 I/DIAG device | model="robolectric robolectric" android=14 sdk=34 abi=armeabi-v7a
+    01-01 00:00:00.100 I/DIAG resources | heapMax=2048MB heapUsed=77MB memClass=16MB screen=320x470 dpi=160 cpus=4
+    01-01 00:00:01.150 I/STATE playback state | state=CONNECTING pos=0 item=null
+    01-01 00:00:01.150 I/POWER current not reported by this phone
+    01-01 00:00:01.150 I/STATE playback state | state=BUFFERING pos=0 item=track1.wav
+    01-01 00:00:12.610 I/META session metadata | item=track1.wav title=track1.wav loaded=true
+    01-01 00:00:12.610 I/STATE playback state | state=PLAYING pos=0 item=track1.wav
+    01-01 00:00:12.610 I/NOTIF built | state=3 title=track1.wav subtitle=null icon=null
+    01-01 00:00:12.610 W/MUSIC transition screen: no screen registered | key=file:album/track1.wav
+    01-01 00:00:12.610 D/META session queue | list=music songs=3
+    01-01 00:00:13.010 I/META length known late | sec=9 attempt=0 item=track1.wav
+    01-01 00:00:13.050 I/STATE playback state | state=state(10) pos=0 item=track1.wav
+    01-01 00:00:13.050 I/STATE playback state | state=BUFFERING pos=0 item=track2.wav
+    01-01 00:00:13.340 I/META session metadata | item=track2.wav title=track2.wav loaded=true
+    01-01 00:00:13.340 I/STATE playback state | state=PLAYING pos=0 item=track2.wav
+    01-01 00:00:13.340 I/NOTIF built | state=3 title=track2.wav subtitle=null icon=null
+    01-01 00:00:13.340 W/MUSIC transition screen: no screen registered | key=file:album/track2.wav
+    01-01 00:00:13.740 I/META length known late | sec=9 attempt=0 item=track2.wav
+    01-01 00:00:14.280 I/STATE playback state | state=state(10) pos=0 item=track2.wav
+    01-01 00:00:14.280 I/STATE playback state | state=BUFFERING pos=0 item=track3.wav
+    01-01 00:00:14.440 I/META session metadata | item=track3.wav title=track3.wav loaded=true
+    01-01 00:00:14.440 I/STATE playback state | state=PLAYING pos=0 item=track3.wav
+    01-01 00:00:14.440 I/NOTIF built | state=3 title=track3.wav subtitle=null icon=null
+    01-01 00:00:14.440 W/MUSIC transition screen: no screen registered | key=file:album/track3.wav
+    01-01 00:00:14.840 I/META length known late | sec=9 attempt=0 item=track3.wav
+    01-01 00:00:14.950 I/STATE playback state | state=STOPPED pos=0 item=null
+    01-01 00:00:00.100 I/BACKUP automatic backup off, alarm cancelled
+    01-01 00:00:00.100 I/YT bass boost switched | on=true strength=0
+    01-01 00:00:00.100 I/STATE playback state | state=CONNECTING pos=0 item=null
+    01-01 00:00:00.100 I/MUSIC YouTube quality mode | mode="music (lowest video quality)"
+    01-01 00:00:00.100 I/STATE playback state | state=BUFFERING pos=0 item=effectsvid1
+    01-01 00:00:00.100 D/META session queue | list=music songs=1
+    01-01 00:00:01.700 I/META session metadata | item=effectsvid1 title=effectsvid1 loaded=false
+    01-01 00:00:01.700 I/STATE playback state | state=PLAYING pos=0 item=effectsvid1
+    01-01 00:00:01.700 I/NOTIF built | state=3 title=effectsvid1 subtitle=null icon=null
+    01-01 00:00:01.700 W/MUSIC transition screen: no screen registered | key=yt:effectsvid1
+    01-01 00:00:01.710 I/STATE playback state | state=STOPPED pos=0 item=null
+    01-01 00:00:00.100 I/BACKUP automatic backup off, alarm cancelled
+    01-01 00:00:00.170 I/STATE playback state | state=CONNECTING pos=0 item=null
+    01-01 00:00:00.170 I/STATE playback state | state=BUFFERING pos=0 item=track1.wav
+    01-01 00:00:00.170 W/ENGINE loudness not measured | file=track1.wav error="IOException: No sound in it"
+    01-01 00:00:00.280 D/META session queue | list=music songs=2
+    01-01 00:00:00.410 I/META session metadata | item=track1.wav title=track1.wav loaded=true
+    01-01 00:00:00.410 I/STATE playback state | state=PLAYING pos=0 item=track1.wav
+    01-01 00:00:00.410 I/NOTIF built | state=3 title=track1.wav subtitle=null icon=null
+    01-01 00:00:00.410 W/MUSIC transition screen: no screen registered | key=file:album/track1.wav
+    01-01 00:00:00.810 I/META length known late | sec=9 attempt=0 item=track1.wav
+    01-01 00:00:00.850 I/STATE playback state | state=state(10) pos=0 item=track1.wav
+    01-01 00:00:00.850 W/ENGINE loudness not measured | file=track2.wav error="IOException: No sound in it"
+    01-01 00:00:00.850 I/STATE playback state | state=BUFFERING pos=0 item=track2.wav
+    01-01 00:00:00.990 I/META session metadata | item=track2.wav title=track2.wav loaded=true
+    01-01 00:00:00.990 I/STATE playback state | state=PLAYING pos=0 item=track2.wav
+    01-01 00:00:00.990 I/NOTIF built | state=3 title=track2.wav subtitle=null icon=null
+    01-01 00:00:00.990 W/MUSIC transition screen: no screen registered | key=file:album/track2.wav
+
+
+EffectsStayTest > anOldSettingOfOneSongDoesNotComeBack STANDARD_ERROR
+    android.os.ServiceManager$ServiceNotFoundException: No service published for: media_metrics
+    	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1501)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1496)
+    	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1971)
+    	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1645)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java:2212)
+    	at jdk.internal.reflect.GeneratedMethodAccessor9.invoke(Unknown Source)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowContextImpl$ContextImplReflector$$Reflector6.getSystemService(Unknown Source)
+    	at org.robolectric.shadows.ShadowContextImpl.getSystemService(ShadowContextImpl.java:83)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java)
+    	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:934)
+    	at androidx.media3.exoplayer.analytics.MediaMetricsListener.create(MediaMetricsListener.java:107)
+    	at androidx.media3.exoplayer.ExoPlayerImpl$Api31.lambda$registerMediaMetricsListener$0(ExoPlayerImpl.java:3760)
+    	at android.os.Handler.handleCallback(Handler.java:958)
+    	at android.os.Handler.dispatchMessage(Handler.java:99)
+    	at android.os.Looper.loopOnce(Looper.java:205)
+    	at android.os.Looper.loop(Looper.java:294)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowPausedLooper$LooperReflector$$Reflector1.loop(Unknown Source)
+    	at org.robolectric.shadows.ShadowPausedLooper.loop(ShadowPausedLooper.java:509)
+    	at android.os.Looper.loop(Looper.java)
+    	at android.os.HandlerThread.run(HandlerThread.java:67)
+
+EffectsStayTest > anOldSettingOfOneSongDoesNotComeBack STANDARD_OUT
+    01-01 00:00:00.100 I/DIAG logging enabled
+    01-01 00:00:00.100 I/DIAG app | version=1.0.0 code=268 flavor=auto debug=true
+    01-01 00:00:00.100 I/DIAG device | model="robolectric robolectric" android=14 sdk=34 abi=armeabi-v7a
+    01-01 00:00:00.100 I/DIAG resources | heapMax=2048MB heapUsed=77MB memClass=16MB screen=320x470 dpi=160 cpus=4
+    01-01 00:00:01.150 I/STATE playback state | state=CONNECTING pos=0 item=null
+    01-01 00:00:01.150 I/POWER current not reported by this phone
+    01-01 00:00:01.150 I/STATE playback state | state=BUFFERING pos=0 item=track1.wav
+    01-01 00:00:12.610 I/META session metadata | item=track1.wav title=track1.wav loaded=true
+    01-01 00:00:12.610 I/STATE playback state | state=PLAYING pos=0 item=track1.wav
+    01-01 00:00:12.610 I/NOTIF built | state=3 title=track1.wav subtitle=null icon=null
+    01-01 00:00:12.610 W/MUSIC transition screen: no screen registered | key=file:album/track1.wav
+    01-01 00:00:12.610 D/META session queue | list=music songs=3
+    01-01 00:00:13.010 I/META length known late | sec=9 attempt=0 item=track1.wav
+    01-01 00:00:13.050 I/STATE playback state | state=state(10) pos=0 item=track1.wav
+    01-01 00:00:13.050 I/STATE playback state | state=BUFFERING pos=0 item=track2.wav
+    01-01 00:00:13.340 I/META session metadata | item=track2.wav title=track2.wav loaded=true
+    01-01 00:00:13.340 I/STATE playback state | state=PLAYING pos=0 item=track2.wav
+    01-01 00:00:13.340 I/NOTIF built | state=3 title=track2.wav subtitle=null icon=null
+    01-01 00:00:13.340 W/MUSIC transition screen: no screen registered | key=file:album/track2.wav
+    01-01 00:00:13.740 I/META length known late | sec=9 attempt=0 item=track2.wav
+    01-01 00:00:14.280 I/STATE playback state | state=state(10) pos=0 item=track2.wav
+    01-01 00:00:14.280 I/STATE playback state | state=BUFFERING pos=0 item=track3.wav
+    01-01 00:00:14.440 I/META session metadata | item=track3.wav title=track3.wav loaded=true
+    01-01 00:00:14.440 I/STATE playback state | state=PLAYING pos=0 item=track3.wav
+    01-01 00:00:14.440 I/NOTIF built | state=3 title=track3.wav subtitle=null icon=null
+    01-01 00:00:14.440 W/MUSIC transition screen: no screen registered | key=file:album/track3.wav
+    01-01 00:00:14.840 I/META length known late | sec=9 attempt=0 item=track3.wav
+    01-01 00:00:14.950 I/STATE playback state | state=STOPPED pos=0 item=null
+    01-01 00:00:00.100 I/BACKUP automatic backup off, alarm cancelled
+    01-01 00:00:00.100 I/YT bass boost switched | on=true strength=0
+    01-01 00:00:00.100 I/STATE playback state | state=CONNECTING pos=0 item=null
+    01-01 00:00:00.100 I/MUSIC YouTube quality mode | mode="music (lowest video quality)"
+    01-01 00:00:00.100 I/STATE playback state | state=BUFFERING pos=0 item=effectsvid1
+    01-01 00:00:00.100 D/META session queue | list=music songs=1
+    01-01 00:00:01.700 I/META session metadata | item=effectsvid1 title=effectsvid1 loaded=false
+    01-01 00:00:01.700 I/STATE playback state | state=PLAYING pos=0 item=effectsvid1
+    01-01 00:00:01.700 I/NOTIF built | state=3 title=effectsvid1 subtitle=null icon=null
+    01-01 00:00:01.700 W/MUSIC transition screen: no screen registered | key=yt:effectsvid1
+    01-01 00:00:01.710 I/STATE playback state | state=STOPPED pos=0 item=null
+    01-01 00:00:00.100 I/BACKUP automatic backup off, alarm cancelled
+    01-01 00:00:00.170 I/STATE playback state | state=CONNECTING pos=0 item=null
+    01-01 00:00:00.170 I/STATE playback state | state=BUFFERING pos=0 item=track1.wav
+    01-01 00:00:00.170 W/ENGINE loudness not measured | file=track1.wav error="IOException: No sound in it"
+    01-01 00:00:00.280 D/META session queue | list=music songs=2
+    01-01 00:00:00.410 I/META session metadata | item=track1.wav title=track1.wav loaded=true
+    01-01 00:00:00.410 I/STATE playback state | state=PLAYING pos=0 item=track1.wav
+    01-01 00:00:00.410 I/NOTIF built | state=3 title=track1.wav subtitle=null icon=null
+    01-01 00:00:00.410 W/MUSIC transition screen: no screen registered | key=file:album/track1.wav
+    01-01 00:00:00.810 I/META length known late | sec=9 attempt=0 item=track1.wav
+    01-01 00:00:00.850 I/STATE playback state | state=state(10) pos=0 item=track1.wav
+    01-01 00:00:00.850 W/ENGINE loudness not measured | file=track2.wav error="IOException: No sound in it"
+    01-01 00:00:00.850 I/STATE playback state | state=BUFFERING pos=0 item=track2.wav
+    01-01 00:00:00.990 I/META session metadata | item=track2.wav title=track2.wav loaded=true
+    01-01 00:00:00.990 I/STATE playback state | state=PLAYING pos=0 item=track2.wav
+    01-01 00:00:00.990 I/NOTIF built | state=3 title=track2.wav subtitle=null icon=null
+    01-01 00:00:00.990 W/MUSIC transition screen: no screen registered | key=file:album/track2.wav
+    01-01 00:00:01.000 I/STATE playback state | state=STOPPED pos=0 item=null
+    01-01 00:00:00.100 I/BACKUP automatic backup off, alarm cancelled
+    01-01 00:00:00.130 I/STATE playback state | state=CONNECTING pos=0 item=null
+    01-01 00:00:00.130 I/STATE playback state | state=BUFFERING pos=0 item=track1.wav
+    01-01 00:00:00.240 I/META session metadata | item=track1.wav title=track1.wav loaded=true
+    01-01 00:00:00.240 I/STATE playback state | state=PLAYING pos=0 item=track1.wav
+    01-01 00:00:00.240 I/NOTIF built | state=3 title=track1.wav subtitle=null icon=null
+    01-01 00:00:00.240 D/META session queue | list=music songs=2
+    01-01 00:00:00.240 W/MUSIC transition screen: no screen registered | key=file:album/track1.wav
+    01-01 00:00:00.640 I/META length known late | sec=9 attempt=0 item=track1.wav
+    01-01 00:00:00.680 I/STATE playback state | state=state(10) pos=0 item=track1.wav
+    01-01 00:00:00.680 I/STATE playback state | state=BUFFERING pos=0 item=track2.wav
+    01-01 00:00:00.830 I/META session metadata | item=track2.wav title=track2.wav loaded=true
+    01-01 00:00:00.830 I/STATE playback state | state=PLAYING pos=0 item=track2.wav
+    01-01 00:00:00.830 I/NOTIF built | state=3 title=track2.wav subtitle=null icon=null
+    01-01 00:00:00.830 W/MUSIC transition screen: no screen registered | key=file:album/track2.wav
+
+
+PhoneToCarTest > aPauseThePagePlaysOverIsNone STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+PhoneToCarTest > aPauseThePagePlaysOverIsNone FAILED
+    java.lang.AssertionError
+        at org.junit.Assert.fail(Assert.java:87)
+        at org.junit.Assert.assertTrue(Assert.java:42)
+        at org.junit.Assert.assertFalse(Assert.java:65)
+        at org.junit.Assert.assertFalse(Assert.java:75)
+        at me.aap.fermata.addon.web.yt.PhoneToCarTest.aPauseThePagePlaysOverIsNone(PhoneToCarTest.java:528)
+
+PhoneToCarTest > onRepeatItBeginsOnce STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+PhoneToCarTest > whatThePageGoesOnWithIsHeard STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+EffectsPanelTest > whatIsSetIsKept STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+AlternativesTest > fitsTheCar STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+PhoneToCarTest > whatThePageGoesOnWithIsHeard STANDARD_ERROR
+    android.os.ServiceManager$ServiceNotFoundException: No service published for: media_metrics
+    	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1501)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1496)
+    	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1971)
+    	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1645)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java:2212)
+    	at jdk.internal.reflect.GeneratedMethodAccessor4.invoke(Unknown Source)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowContextImpl$ContextImplReflector$$Reflector6.getSystemService(Unknown Source)
+    	at org.robolectric.shadows.ShadowContextImpl.getSystemService(ShadowContextImpl.java:83)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java)
+    	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:934)
+    	at androidx.media3.exoplayer.analytics.MediaMetricsListener.create(MediaMetricsListener.java:107)
+    	at androidx.media3.exoplayer.ExoPlayerImpl$Api31.lambda$registerMediaMetricsListener$0(ExoPlayerImpl.java:3760)
+    	at android.os.Handler.handleCallback(Handler.java:958)
+    	at android.os.Handler.dispatchMessage(Handler.java:99)
+    	at android.os.Looper.loopOnce(Looper.java:205)
+    	at android.os.Looper.loop(Looper.java:294)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowPausedLooper$LooperReflector$$Reflector1.loop(Unknown Source)
+    	at org.robolectric.shadows.ShadowPausedLooper.loop(ShadowPausedLooper.java:509)
+    	at android.os.Looper.loop(Looper.java)
+    	at android.os.HandlerThread.run(HandlerThread.java:67)
+
+EffectsPanelTest > whatIsSetIsKept STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+PhoneToCarTest > whatThePageGoesOnWithIsHeard STANDARD_ERROR
+    android.os.ServiceManager$ServiceNotFoundException: No service published for: media_metrics
+    	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1501)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1496)
+    	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1971)
+    	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1645)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java:2212)
+    	at jdk.internal.reflect.GeneratedMethodAccessor4.invoke(Unknown Source)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowContextImpl$ContextImplReflector$$Reflector6.getSystemService(Unknown Source)
+    	at org.robolectric.shadows.ShadowContextImpl.getSystemService(ShadowContextImpl.java:83)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java)
+    	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:934)
+    	at androidx.media3.exoplayer.analytics.MediaMetricsListener.create(MediaMetricsListener.java:107)
+    	at androidx.media3.exoplayer.ExoPlayerImpl$Api31.lambda$registerMediaMetricsListener$0(ExoPlayerImpl.java:3760)
+    	at android.os.Handler.handleCallback(Handler.java:958)
+    	at android.os.Handler.dispatchMessage(Handler.java:99)
+    	at android.os.Looper.loopOnce(Looper.java:205)
+    	at android.os.Looper.loop(Looper.java:294)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowPausedLooper$LooperReflector$$Reflector1.loop(Unknown Source)
+    	at org.robolectric.shadows.ShadowPausedLooper.loop(ShadowPausedLooper.java:509)
+    	at android.os.Looper.loop(Looper.java)
+    	at android.os.HandlerThread.run(HandlerThread.java:67)
+
+PhoneToCarTest > pauseThenPlay STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+PhoneToCarTest > next STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+AlternativesTest > fitsAPhoneOnItsSide STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+EffectsPanelTest > whatIsSetIsKept STANDARD_ERROR
+    Invalid ID 0x00000000.
+
+AlternativesTest > fitsAPhoneOnItsSide STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+EffectsPanelTest > whatIsSetIsKept STANDARD_ERROR
+    Invalid ID 0x00000000.
+
+AlternativesTest > fitsAPhoneOnItsSide STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+PhoneToCarTest > next STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+PhoneToCarTest > aStartGivesWay STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+EffectsPanelTest > whatIsSetIsKept STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+PhoneToCarTest > switchToVideo STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+EffectsPanelTest > whatIsSetIsKept STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+PhoneToCarTest > switchToVideo STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+AlternativesTest > searchedForByItsSpotifyTitle STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+EffectsPanelTest > whatIsSetIsKept STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+PhoneToCarTest > thePauseAskedForHolds STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+PhoneToCarTest > staysPaused STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+EffectsPanelTest > whatIsSetIsKept STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+PhoneToCarTest > staysPaused STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+AlternativesTest > addsToAPlaylist STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+PhoneToCarTest > staysPaused STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+AlternativesTest > addsToAPlaylist STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+EffectsPanelTest > whatIsSetIsKept STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+PhoneToCarTest > theVideoOnItsWayGivesWay STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+EffectsPanelTest > whatIsSetIsKept STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+PhoneToCarTest > goesOnAfterBuffering STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+PhoneToCarTest > aPauseInTheAd STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+PhoneToCarTest > whatThePageGoesOnWithIsWatched STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+AlternativesTest > notFromSpotify STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+AlternativesTest > theOriginalGoesWithTheSong STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+AlternativesTest > predictions STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+PhoneToCarTest > whatThePageGoesOnWithIsWatched STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    android.os.ServiceManager$ServiceNotFoundException: No service published for: media_metrics
+    	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1501)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1496)
+    	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1971)
+    	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1645)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java:2212)
+    	at jdk.internal.reflect.GeneratedMethodAccessor4.invoke(Unknown Source)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowContextImpl$ContextImplReflector$$Reflector6.getSystemService(Unknown Source)
+    	at org.robolectric.shadows.ShadowContextImpl.getSystemService(ShadowContextImpl.java:83)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java)
+    	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:934)
+    	at androidx.media3.exoplayer.analytics.MediaMetricsListener.create(MediaMetricsListener.java:107)
+    	at androidx.media3.exoplayer.ExoPlayerImpl$Api31.lambda$registerMediaMetricsListener$0(ExoPlayerImpl.java:3760)
+    	at android.os.Handler.handleCallback(Handler.java:958)
+    	at android.os.Handler.dispatchMessage(Handler.java:99)
+    	at android.os.Looper.loopOnce(Looper.java:205)
+    	at android.os.Looper.loop(Looper.java:294)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowPausedLooper$LooperReflector$$Reflector1.loop(Unknown Source)
+    	at org.robolectric.shadows.ShadowPausedLooper.loop(ShadowPausedLooper.java:509)
+    	at android.os.Looper.loop(Looper.java)
+    	at android.os.HandlerThread.run(HandlerThread.java:67)
+    android.os.ServiceManager$ServiceNotFoundException: No service published for: media_metrics
+    	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1501)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1496)
+    	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1971)
+    	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1645)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java:2212)
+    	at jdk.internal.reflect.GeneratedMethodAccessor4.invoke(Unknown Source)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowContextImpl$ContextImplReflector$$Reflector6.getSystemService(Unknown Source)
+    	at org.robolectric.shadows.ShadowContextImpl.getSystemService(ShadowContextImpl.java:83)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java)
+    	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:934)
+    	at androidx.media3.exoplayer.analytics.MediaMetricsListener.create(MediaMetricsListener.java:107)
+    	at androidx.media3.exoplayer.ExoPlayerImpl$Api31.lambda$registerMediaMetricsListener$0(ExoPlayerImpl.java:3760)
+    	at android.os.Handler.handleCallback(Handler.java:958)
+    	at android.os.Handler.dispatchMessage(Handler.java:99)
+    	at android.os.Looper.loopOnce(Looper.java:205)
+    	at android.os.Looper.loop(Looper.java:294)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowPausedLooper$LooperReflector$$Reflector1.loop(Unknown Source)
+    	at org.robolectric.shadows.ShadowPausedLooper.loop(ShadowPausedLooper.java:509)
+    	at android.os.Looper.loop(Looper.java)
+    	at android.os.HandlerThread.run(HandlerThread.java:67)
+
+HomeDrawsTest > onlyTheWave STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+PhoneToCarTest > aStopAtTheEndIsAnEnd STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+HomeDrawsTest > onlyTheWave STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+AlternativesTest > fitsATablet STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+HomeDrawsTest > onlyTheWave STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+AlternativesTest > ownWords STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+AlternativesTest > fitsAPhoneNotFromSpotify STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+AlternativesTest > fitsAPhone STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+HomeDrawsTest > onlyTheWave STANDARD_ERROR
+    Intent = Intent { act=android.intent.action.BATTERY_CHANGED (has extras) }; Matching wrappers: []
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+AllEffectsStayTest > soundStage STANDARD_OUT
+    RIG waited for the database: 136 x 5 ms
+
+HomeDrawsTest > onlyTheWave STANDARD_ERROR
+    android.os.ServiceManager$ServiceNotFoundException: No service published for: media_metrics
+    	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1501)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1496)
+    	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1971)
+    	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1645)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java:2212)
+    	at jdk.internal.reflect.GeneratedMethodAccessor66.invoke(Unknown Source)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowContextImpl$ContextImplReflector$$Reflector133.getSystemService(Unknown Source)
+    	at org.robolectric.shadows.ShadowContextImpl.getSystemService(ShadowContextImpl.java:83)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java)
+    	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:934)
+    	at androidx.media3.exoplayer.analytics.MediaMetricsListener.create(MediaMetricsListener.java:107)
+    	at androidx.media3.exoplayer.ExoPlayerImpl$Api31.lambda$registerMediaMetricsListener$0(ExoPlayerImpl.java:3760)
+    	at android.os.Handler.handleCallback(Handler.java:958)
+    	at android.os.Handler.dispatchMessage(Handler.java:99)
+    	at android.os.Looper.loopOnce(Looper.java:205)
+    	at android.os.Looper.loop(Looper.java:294)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowPausedLooper$LooperReflector$$Reflector128.loop(Unknown Source)
+    	at org.robolectric.shadows.ShadowPausedLooper.loop(ShadowPausedLooper.java:509)
+    	at android.os.Looper.loop(Looper.java)
+    	at android.os.HandlerThread.run(HandlerThread.java:67)
+
+AllEffectsStayTest > soundStage STANDARD_ERROR
+    android.os.ServiceManager$ServiceNotFoundException: No service published for: media_metrics
+    	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1501)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1496)
+    	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1971)
+    	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1645)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java:2212)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowContextImpl$ContextImplReflector$$Reflector90.getSystemService(Unknown Source)
+    	at org.robolectric.shadows.ShadowContextImpl.getSystemService(ShadowContextImpl.java:83)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java)
+    	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:934)
+    	at androidx.media3.exoplayer.analytics.MediaMetricsListener.create(MediaMetricsListener.java:107)
+    	at androidx.media3.exoplayer.ExoPlayerImpl$Api31.lambda$registerMediaMetricsListener$0(ExoPlayerImpl.java:3760)
+    	at android.os.Handler.handleCallback(Handler.java:958)
+    	at android.os.Handler.dispatchMessage(Handler.java:99)
+    	at android.os.Looper.loopOnce(Looper.java:205)
+    	at android.os.Looper.loop(Looper.java:294)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowPausedLooper$LooperReflector$$Reflector85.loop(Unknown Source)
+    	at org.robolectric.shadows.ShadowPausedLooper.loop(ShadowPausedLooper.java:509)
+    	at android.os.Looper.loop(Looper.java)
+    	at android.os.HandlerThread.run(HandlerThread.java:67)
+
+SyncCardsTest > autoSyncOnAPhone STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+AllEffectsStayTest > soundStage STANDARD_OUT
+    01-01 00:00:00.100 I/DIAG logging enabled
+    01-01 00:00:00.100 I/DIAG app | version=1.0.0 code=268 flavor=auto debug=true
+    01-01 00:00:00.100 I/DIAG device | model="robolectric robolectric" android=14 sdk=34 abi=armeabi-v7a
+    01-01 00:00:00.100 I/DIAG resources | heapMax=2048MB heapUsed=590MB memClass=16MB screen=320x470 dpi=160 cpus=4
+    01-01 00:00:00.910 I/STATE playback state | state=CONNECTING pos=0 item=null
+    01-01 00:00:00.910 W/ENGINE loudness not measured | file=track1.wav error="IOException: No sound in it"
+    01-01 00:00:00.910 I/STATE playback state | state=BUFFERING pos=0 item=track1.wav
+    01-01 00:00:02.970 D/META session queue | list=music songs=2
+    01-01 00:00:02.970 I/POWER current not reported by this phone
+    01-01 00:00:08.620 I/META session metadata | item=track1.wav title=track1.wav loaded=true
+    01-01 00:00:08.620 I/STATE playback state | state=PLAYING pos=0 item=track1.wav
+    01-01 00:00:08.620 I/NOTIF built | state=3 title=track1.wav subtitle=null icon=null
+    01-01 00:00:08.620 W/MUSIC transition screen: no screen registered | key=file:album/track1.wav
+    01-01 00:00:09.020 I/META length known late | sec=9 attempt=0 item=track1.wav
+    01-01 00:00:09.060 I/STATE playback state | state=state(10) pos=0 item=track1.wav
+    01-01 00:00:09.060 W/ENGINE loudness not measured | file=track2.wav error="IOException: No sound in it"
+    01-01 00:00:09.060 I/STATE playback state | state=BUFFERING pos=0 item=track2.wav
+    01-01 00:00:09.280 I/META session metadata | item=track2.wav title=track2.wav loaded=true
+    01-01 00:00:09.280 I/STATE playback state | state=PLAYING pos=0 item=track2.wav
+    01-01 00:00:09.280 I/NOTIF built | state=3 title=track2.wav subtitle=null icon=null
+    01-01 00:00:09.280 W/MUSIC transition screen: no screen registered | key=file:album/track2.wav
+    01-01 00:00:09.680 I/META length known late | sec=9 attempt=0 item=track2.wav
+
+
+AllEffectsStayTest > downloadedYoutubeSongs STANDARD_ERROR
+    android.os.ServiceManager$ServiceNotFoundException: No service published for: media_metrics
+    	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1501)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1496)
+    	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1971)
+    	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1645)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java:2212)
+    	at jdk.internal.reflect.GeneratedMethodAccessor87.invoke(Unknown Source)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowContextImpl$ContextImplReflector$$Reflector90.getSystemService(Unknown Source)
+    	at org.robolectric.shadows.ShadowContextImpl.getSystemService(ShadowContextImpl.java:83)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java)
+    	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:934)
+    	at androidx.media3.exoplayer.analytics.MediaMetricsListener.create(MediaMetricsListener.java:107)
+    	at androidx.media3.exoplayer.ExoPlayerImpl$Api31.lambda$registerMediaMetricsListener$0(ExoPlayerImpl.java:3760)
+    	at android.os.Handler.handleCallback(Handler.java:958)
+    	at android.os.Handler.dispatchMessage(Handler.java:99)
+    	at android.os.Looper.loopOnce(Looper.java:205)
+    	at android.os.Looper.loop(Looper.java:294)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowPausedLooper$LooperReflector$$Reflector85.loop(Unknown Source)
+    	at org.robolectric.shadows.ShadowPausedLooper.loop(ShadowPausedLooper.java:509)
+    	at android.os.Looper.loop(Looper.java)
+    	at android.os.HandlerThread.run(HandlerThread.java:67)
+
+SyncCardsTest > picksInTheCar STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+AllEffectsStayTest > downloadedYoutubeSongs STANDARD_OUT
+    01-01 00:00:00.100 I/DIAG logging enabled
+    01-01 00:00:00.100 I/DIAG app | version=1.0.0 code=268 flavor=auto debug=true
+    01-01 00:00:00.100 I/DIAG device | model="robolectric robolectric" android=14 sdk=34 abi=armeabi-v7a
+    01-01 00:00:00.100 I/DIAG resources | heapMax=2048MB heapUsed=590MB memClass=16MB screen=320x470 dpi=160 cpus=4
+    01-01 00:00:00.910 I/STATE playback state | state=CONNECTING pos=0 item=null
+    01-01 00:00:00.910 W/ENGINE loudness not measured | file=track1.wav error="IOException: No sound in it"
+    01-01 00:00:00.910 I/STATE playback state | state=BUFFERING pos=0 item=track1.wav
+    01-01 00:00:02.970 D/META session queue | list=music songs=2
+    01-01 00:00:02.970 I/POWER current not reported by this phone
+    01-01 00:00:08.620 I/META session metadata | item=track1.wav title=track1.wav loaded=true
+    01-01 00:00:08.620 I/STATE playback state | state=PLAYING pos=0 item=track1.wav
+    01-01 00:00:08.620 I/NOTIF built | state=3 title=track1.wav subtitle=null icon=null
+    01-01 00:00:08.620 W/MUSIC transition screen: no screen registered | key=file:album/track1.wav
+    01-01 00:00:09.020 I/META length known late | sec=9 attempt=0 item=track1.wav
+    01-01 00:00:09.060 I/STATE playback state | state=state(10) pos=0 item=track1.wav
+    01-01 00:00:09.060 W/ENGINE loudness not measured | file=track2.wav error="IOException: No sound in it"
+    01-01 00:00:09.060 I/STATE playback state | state=BUFFERING pos=0 item=track2.wav
+    01-01 00:00:09.280 I/META session metadata | item=track2.wav title=track2.wav loaded=true
+    01-01 00:00:09.280 I/STATE playback state | state=PLAYING pos=0 item=track2.wav
+    01-01 00:00:09.280 I/NOTIF built | state=3 title=track2.wav subtitle=null icon=null
+    01-01 00:00:09.280 W/MUSIC transition screen: no screen registered | key=file:album/track2.wav
+    01-01 00:00:09.680 I/META length known late | sec=9 attempt=0 item=track2.wav
+    01-01 00:00:09.790 I/STATE playback state | state=STOPPED pos=0 item=null
+    01-01 00:00:00.100 I/BACKUP automatic backup off, alarm cancelled
+    01-01 00:00:00.100 I/STATE playback state | state=CONNECTING pos=0 item=null
+    01-01 00:00:00.100 I/MUSIC YouTube quality mode | mode="music (lowest video quality)"
+    01-01 00:00:00.100 W/ENGINE loudness not measured | file=alleffect01.m4a error="IOException: No sound in it"
+    01-01 00:00:00.100 I/STATE playback state | state=BUFFERING pos=0 item=alleffect01
+    01-01 00:00:00.100 D/META session queue | list=music songs=3
+    01-01 00:00:00.310 I/META session metadata | item=alleffect01 title=alleffect01 loaded=false
+    01-01 00:00:00.310 I/STATE playback state | state=PLAYING pos=0 item=alleffect01
+    01-01 00:00:00.310 I/NOTIF built | state=3 title=alleffect01 subtitle=null icon=null
+    01-01 00:00:00.310 W/MUSIC transition screen: no screen registered | key=yt:alleffect01
+    01-01 00:00:00.320 I/YT bass boost switched | on=true strength=0
+    01-01 00:00:00.710 I/META length known late | sec=9 attempt=0 item=alleffect01
+    01-01 00:00:00.750 I/STATE playback state | state=state(10) pos=0 item=alleffect01
+    01-01 00:00:00.750 W/ENGINE loudness not measured | file=alleffect02.m4a error="IOException: No sound in it"
+    01-01 00:00:00.750 I/META album art | size=120x67
+    01-01 00:00:00.750 I/STATE playback state | state=BUFFERING pos=0 item=alleffect02
+    01-01 00:00:01.450 I/META session metadata | item=alleffect02 title=alleffect02 loaded=false
+    01-01 00:00:01.450 I/STATE playback state | state=PLAYING pos=0 item=alleffect02
+    01-01 00:00:01.450 I/NOTIF built | state=3 title=alleffect02 subtitle=null icon=null
+    01-01 00:00:01.450 W/MUSIC transition screen: no screen registered | key=yt:alleffect02
+    01-01 00:00:01.730 I/META album art | size=120x67
+    01-01 00:00:01.960 I/YT bass boost switched | on=false strength=600
+    01-01 00:00:02.390 I/STATE playback state | state=state(10) pos=0 item=alleffect02
+    01-01 00:00:02.390 W/ENGINE loudness not measured | file=alleffect03.m4a error="IOException: No sound in it"
+    01-01 00:00:02.390 I/STATE playback state | state=BUFFERING pos=0 item=alleffect03
+    01-01 00:00:02.660 I/META session metadata | item=alleffect03 title=alleffect03 loaded=false
+    01-01 00:00:02.660 I/STATE playback state | state=PLAYING pos=0 item=alleffect03
+    01-01 00:00:02.660 I/NOTIF built | state=3 title=alleffect03 subtitle=null icon=null
+    01-01 00:00:02.660 W/MUSIC transition screen: no screen registered | key=yt:alleffect03
+    01-01 00:00:02.970 I/META album art | size=120x67
+    01-01 00:00:03.170 I/YT bass boost switched | on=true strength=600
+
+
+AllEffectsStayTest > liveHall STANDARD_ERROR
+    android.os.ServiceManager$ServiceNotFoundException: No service published for: media_metrics
+    	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1501)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1496)
+    	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1971)
+    	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1645)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java:2212)
+    	at jdk.internal.reflect.GeneratedMethodAccessor87.invoke(Unknown Source)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowContextImpl$ContextImplReflector$$Reflector90.getSystemService(Unknown Source)
+    	at org.robolectric.shadows.ShadowContextImpl.getSystemService(ShadowContextImpl.java:83)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java)
+    	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:934)
+    	at androidx.media3.exoplayer.analytics.MediaMetricsListener.create(MediaMetricsListener.java:107)
+    	at androidx.media3.exoplayer.ExoPlayerImpl$Api31.lambda$registerMediaMetricsListener$0(ExoPlayerImpl.java:3760)
+    	at android.os.Handler.handleCallback(Handler.java:958)
+    	at android.os.Handler.dispatchMessage(Handler.java:99)
+    	at android.os.Looper.loopOnce(Looper.java:205)
+    	at android.os.Looper.loop(Looper.java:294)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowPausedLooper$LooperReflector$$Reflector85.loop(Unknown Source)
+    	at org.robolectric.shadows.ShadowPausedLooper.loop(ShadowPausedLooper.java:509)
+    	at android.os.Looper.loop(Looper.java)
+    	at android.os.HandlerThread.run(HandlerThread.java:67)
+
+SyncCardsTest > picksSongs STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+AllEffectsStayTest > liveHall STANDARD_OUT
+    01-01 00:00:00.100 I/DIAG logging enabled
+    01-01 00:00:00.100 I/DIAG app | version=1.0.0 code=268 flavor=auto debug=true
+    01-01 00:00:00.100 I/DIAG device | model="robolectric robolectric" android=14 sdk=34 abi=armeabi-v7a
+    01-01 00:00:00.100 I/DIAG resources | heapMax=2048MB heapUsed=590MB memClass=16MB screen=320x470 dpi=160 cpus=4
+    01-01 00:00:00.910 I/STATE playback state | state=CONNECTING pos=0 item=null
+    01-01 00:00:00.910 W/ENGINE loudness not measured | file=track1.wav error="IOException: No sound in it"
+    01-01 00:00:00.910 I/STATE playback state | state=BUFFERING pos=0 item=track1.wav
+    01-01 00:00:02.970 D/META session queue | list=music songs=2
+    01-01 00:00:02.970 I/POWER current not reported by this phone
+    01-01 00:00:08.620 I/META session metadata | item=track1.wav title=track1.wav loaded=true
+    01-01 00:00:08.620 I/STATE playback state | state=PLAYING pos=0 item=track1.wav
+    01-01 00:00:08.620 I/NOTIF built | state=3 title=track1.wav subtitle=null icon=null
+    01-01 00:00:08.620 W/MUSIC transition screen: no screen registered | key=file:album/track1.wav
+    01-01 00:00:09.020 I/META length known late | sec=9 attempt=0 item=track1.wav
+    01-01 00:00:09.060 I/STATE playback state | state=state(10) pos=0 item=track1.wav
+    01-01 00:00:09.060 W/ENGINE loudness not measured | file=track2.wav error="IOException: No sound in it"
+    01-01 00:00:09.060 I/STATE playback state | state=BUFFERING pos=0 item=track2.wav
+    01-01 00:00:09.280 I/META session metadata | item=track2.wav title=track2.wav loaded=true
+    01-01 00:00:09.280 I/STATE playback state | state=PLAYING pos=0 item=track2.wav
+    01-01 00:00:09.280 I/NOTIF built | state=3 title=track2.wav subtitle=null icon=null
+    01-01 00:00:09.280 W/MUSIC transition screen: no screen registered | key=file:album/track2.wav
+    01-01 00:00:09.680 I/META length known late | sec=9 attempt=0 item=track2.wav
+    01-01 00:00:09.790 I/STATE playback state | state=STOPPED pos=0 item=null
+    01-01 00:00:00.100 I/BACKUP automatic backup off, alarm cancelled
+    01-01 00:00:00.100 I/STATE playback state | state=CONNECTING pos=0 item=null
+    01-01 00:00:00.100 I/MUSIC YouTube quality mode | mode="music (lowest video quality)"
+    01-01 00:00:00.100 W/ENGINE loudness not measured | file=alleffect01.m4a error="IOException: No sound in it"
+    01-01 00:00:00.100 I/STATE playback state | state=BUFFERING pos=0 item=alleffect01
+    01-01 00:00:00.100 D/META session queue | list=music songs=3
+    01-01 00:00:00.310 I/META session metadata | item=alleffect01 title=alleffect01 loaded=false
+    01-01 00:00:00.310 I/STATE playback state | state=PLAYING pos=0 item=alleffect01
+    01-01 00:00:00.310 I/NOTIF built | state=3 title=alleffect01 subtitle=null icon=null
+    01-01 00:00:00.310 W/MUSIC transition screen: no screen registered | key=yt:alleffect01
+    01-01 00:00:00.320 I/YT bass boost switched | on=true strength=0
+    01-01 00:00:00.710 I/META length known late | sec=9 attempt=0 item=alleffect01
+    01-01 00:00:00.750 I/STATE playback state | state=state(10) pos=0 item=alleffect01
+    01-01 00:00:00.750 W/ENGINE loudness not measured | file=alleffect02.m4a error="IOException: No sound in it"
+    01-01 00:00:00.750 I/META album art | size=120x67
+    01-01 00:00:00.750 I/STATE playback state | state=BUFFERING pos=0 item=alleffect02
+    01-01 00:00:01.450 I/META session metadata | item=alleffect02 title=alleffect02 loaded=false
+    01-01 00:00:01.450 I/STATE playback state | state=PLAYING pos=0 item=alleffect02
+    01-01 00:00:01.450 I/NOTIF built | state=3 title=alleffect02 subtitle=null icon=null
+    01-01 00:00:01.450 W/MUSIC transition screen: no screen registered | key=yt:alleffect02
+    01-01 00:00:01.730 I/META album art | size=120x67
+    01-01 00:00:01.960 I/YT bass boost switched | on=false strength=600
+    01-01 00:00:02.390 I/STATE playback state | state=state(10) pos=0 item=alleffect02
+    01-01 00:00:02.390 W/ENGINE loudness not measured | file=alleffect03.m4a error="IOException: No sound in it"
+    01-01 00:00:02.390 I/STATE playback state | state=BUFFERING pos=0 item=alleffect03
+    01-01 00:00:02.660 I/META session metadata | item=alleffect03 title=alleffect03 loaded=false
+    01-01 00:00:02.660 I/STATE playback state | state=PLAYING pos=0 item=alleffect03
+    01-01 00:00:02.660 I/NOTIF built | state=3 title=alleffect03 subtitle=null icon=null
+    01-01 00:00:02.660 W/MUSIC transition screen: no screen registered | key=yt:alleffect03
+    01-01 00:00:02.970 I/META album art | size=120x67
+    01-01 00:00:03.170 I/YT bass boost switched | on=true strength=600
+    01-01 00:00:03.170 I/STATE playback state | state=STOPPED pos=0 item=null
+    01-01 00:00:00.100 I/BACKUP automatic backup off, alarm cancelled
+    01-01 00:00:00.160 I/STATE playback state | state=CONNECTING pos=0 item=null
+    01-01 00:00:00.160 W/ENGINE loudness not measured | file=track1.wav error="IOException: No sound in it"
+    01-01 00:00:00.160 I/STATE playback state | state=BUFFERING pos=0 item=track1.wav
+    01-01 00:00:00.210 D/META session queue | list=music songs=2
+    01-01 00:00:00.350 I/META session metadata | item=track1.wav title=track1.wav loaded=true
+    01-01 00:00:00.350 I/STATE playback state | state=PLAYING pos=0 item=track1.wav
+    01-01 00:00:00.350 I/NOTIF built | state=3 title=track1.wav subtitle=null icon=null
+    01-01 00:00:00.350 W/MUSIC transition screen: no screen registered | key=file:album/track1.wav
+    01-01 00:00:00.750 I/META length known late | sec=9 attempt=0 item=track1.wav
+    01-01 00:00:00.790 I/STATE playback state | state=state(10) pos=0 item=track1.wav
+    01-01 00:00:00.790 W/ENGINE loudness not measured | file=track2.wav error="IOException: No sound in it"
+    01-01 00:00:00.790 I/STATE playback state | state=BUFFERING pos=0 item=track2.wav
+    01-01 00:00:00.900 I/META session metadata | item=track2.wav title=track2.wav loaded=true
+    01-01 00:00:00.900 I/STATE playback state | state=PLAYING pos=0 item=track2.wav
+    01-01 00:00:00.900 I/NOTIF built | state=3 title=track2.wav subtitle=null icon=null
+    01-01 00:00:00.900 W/MUSIC transition screen: no screen registered | key=file:album/track2.wav
+    01-01 00:00:01.300 I/META length known late | sec=9 attempt=0 item=track2.wav
+
+
+AllEffectsStayTest > filesOnThePhone STANDARD_ERROR
+    android.os.ServiceManager$ServiceNotFoundException: No service published for: media_metrics
+    	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1501)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1496)
+    	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1971)
+    	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1645)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java:2212)
+    	at jdk.internal.reflect.GeneratedMethodAccessor87.invoke(Unknown Source)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowContextImpl$ContextImplReflector$$Reflector90.getSystemService(Unknown Source)
+    	at org.robolectric.shadows.ShadowContextImpl.getSystemService(ShadowContextImpl.java:83)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java)
+    	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:934)
+    	at androidx.media3.exoplayer.analytics.MediaMetricsListener.create(MediaMetricsListener.java:107)
+    	at androidx.media3.exoplayer.ExoPlayerImpl$Api31.lambda$registerMediaMetricsListener$0(ExoPlayerImpl.java:3760)
+    	at android.os.Handler.handleCallback(Handler.java:958)
+    	at android.os.Handler.dispatchMessage(Handler.java:99)
+    	at android.os.Looper.loopOnce(Looper.java:205)
+    	at android.os.Looper.loop(Looper.java:294)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowPausedLooper$LooperReflector$$Reflector85.loop(Unknown Source)
+    	at org.robolectric.shadows.ShadowPausedLooper.loop(ShadowPausedLooper.java:509)
+    	at android.os.Looper.loop(Looper.java)
+    	at android.os.HandlerThread.run(HandlerThread.java:67)
+
+AllEffectsStayTest > filesOnThePhone STANDARD_OUT
+    01-01 00:00:00.100 I/DIAG logging enabled
+    01-01 00:00:00.100 I/DIAG app | version=1.0.0 code=268 flavor=auto debug=true
+    01-01 00:00:00.100 I/DIAG device | model="robolectric robolectric" android=14 sdk=34 abi=armeabi-v7a
+    01-01 00:00:00.100 I/DIAG resources | heapMax=2048MB heapUsed=590MB memClass=16MB screen=320x470 dpi=160 cpus=4
+    01-01 00:00:00.910 I/STATE playback state | state=CONNECTING pos=0 item=null
+    01-01 00:00:00.910 W/ENGINE loudness not measured | file=track1.wav error="IOException: No sound in it"
+    01-01 00:00:00.910 I/STATE playback state | state=BUFFERING pos=0 item=track1.wav
+    01-01 00:00:02.970 D/META session queue | list=music songs=2
+    01-01 00:00:02.970 I/POWER current not reported by this phone
+    01-01 00:00:08.620 I/META session metadata | item=track1.wav title=track1.wav loaded=true
+    01-01 00:00:08.620 I/STATE playback state | state=PLAYING pos=0 item=track1.wav
+    01-01 00:00:08.620 I/NOTIF built | state=3 title=track1.wav subtitle=null icon=null
+    01-01 00:00:08.620 W/MUSIC transition screen: no screen registered | key=file:album/track1.wav
+    01-01 00:00:09.020 I/META length known late | sec=9 attempt=0 item=track1.wav
+    01-01 00:00:09.060 I/STATE playback state | state=state(10) pos=0 item=track1.wav
+    01-01 00:00:09.060 W/ENGINE loudness not measured | file=track2.wav error="IOException: No sound in it"
+    01-01 00:00:09.060 I/STATE playback state | state=BUFFERING pos=0 item=track2.wav
+    01-01 00:00:09.280 I/META session metadata | item=track2.wav title=track2.wav loaded=true
+    01-01 00:00:09.280 I/STATE playback state | state=PLAYING pos=0 item=track2.wav
+    01-01 00:00:09.280 I/NOTIF built | state=3 title=track2.wav subtitle=null icon=null
+    01-01 00:00:09.280 W/MUSIC transition screen: no screen registered | key=file:album/track2.wav
+    01-01 00:00:09.680 I/META length known late | sec=9 attempt=0 item=track2.wav
+    01-01 00:00:09.790 I/STATE playback state | state=STOPPED pos=0 item=null
+    01-01 00:00:00.100 I/BACKUP automatic backup off, alarm cancelled
+    01-01 00:00:00.100 I/STATE playback state | state=CONNECTING pos=0 item=null
+    01-01 00:00:00.100 I/MUSIC YouTube quality mode | mode="music (lowest video quality)"
+    01-01 00:00:00.100 W/ENGINE loudness not measured | file=alleffect01.m4a error="IOException: No sound in it"
+    01-01 00:00:00.100 I/STATE playback state | state=BUFFERING pos=0 item=alleffect01
+    01-01 00:00:00.100 D/META session queue | list=music songs=3
+    01-01 00:00:00.310 I/META session metadata | item=alleffect01 title=alleffect01 loaded=false
+    01-01 00:00:00.310 I/STATE playback state | state=PLAYING pos=0 item=alleffect01
+    01-01 00:00:00.310 I/NOTIF built | state=3 title=alleffect01 subtitle=null icon=null
+    01-01 00:00:00.310 W/MUSIC transition screen: no screen registered | key=yt:alleffect01
+    01-01 00:00:00.320 I/YT bass boost switched | on=true strength=0
+    01-01 00:00:00.710 I/META length known late | sec=9 attempt=0 item=alleffect01
+    01-01 00:00:00.750 I/STATE playback state | state=state(10) pos=0 item=alleffect01
+    01-01 00:00:00.750 W/ENGINE loudness not measured | file=alleffect02.m4a error="IOException: No sound in it"
+    01-01 00:00:00.750 I/META album art | size=120x67
+    01-01 00:00:00.750 I/STATE playback state | state=BUFFERING pos=0 item=alleffect02
+    01-01 00:00:01.450 I/META session metadata | item=alleffect02 title=alleffect02 loaded=false
+    01-01 00:00:01.450 I/STATE playback state | state=PLAYING pos=0 item=alleffect02
+    01-01 00:00:01.450 I/NOTIF built | state=3 title=alleffect02 subtitle=null icon=null
+    01-01 00:00:01.450 W/MUSIC transition screen: no screen registered | key=yt:alleffect02
+    01-01 00:00:01.730 I/META album art | size=120x67
+    01-01 00:00:01.960 I/YT bass boost switched | on=false strength=600
+    01-01 00:00:02.390 I/STATE playback state | state=state(10) pos=0 item=alleffect02
+    01-01 00:00:02.390 W/ENGINE loudness not measured | file=alleffect03.m4a error="IOException: No sound in it"
+    01-01 00:00:02.390 I/STATE playback state | state=BUFFERING pos=0 item=alleffect03
+    01-01 00:00:02.660 I/META session metadata | item=alleffect03 title=alleffect03 loaded=false
+    01-01 00:00:02.660 I/STATE playback state | state=PLAYING pos=0 item=alleffect03
+    01-01 00:00:02.660 I/NOTIF built | state=3 title=alleffect03 subtitle=null icon=null
+    01-01 00:00:02.660 W/MUSIC transition screen: no screen registered | key=yt:alleffect03
+    01-01 00:00:02.970 I/META album art | size=120x67
+    01-01 00:00:03.170 I/YT bass boost switched | on=true strength=600
+    01-01 00:00:03.170 I/STATE playback state | state=STOPPED pos=0 item=null
+    01-01 00:00:00.100 I/BACKUP automatic backup off, alarm cancelled
+    01-01 00:00:00.160 I/STATE playback state | state=CONNECTING pos=0 item=null
+    01-01 00:00:00.160 W/ENGINE loudness not measured | file=track1.wav error="IOException: No sound in it"
+    01-01 00:00:00.160 I/STATE playback state | state=BUFFERING pos=0 item=track1.wav
+    01-01 00:00:00.210 D/META session queue | list=music songs=2
+    01-01 00:00:00.350 I/META session metadata | item=track1.wav title=track1.wav loaded=true
+    01-01 00:00:00.350 I/STATE playback state | state=PLAYING pos=0 item=track1.wav
+    01-01 00:00:00.350 I/NOTIF built | state=3 title=track1.wav subtitle=null icon=null
+    01-01 00:00:00.350 W/MUSIC transition screen: no screen registered | key=file:album/track1.wav
+    01-01 00:00:00.750 I/META length known late | sec=9 attempt=0 item=track1.wav
+    01-01 00:00:00.790 I/STATE playback state | state=state(10) pos=0 item=track1.wav
+    01-01 00:00:00.790 W/ENGINE loudness not measured | file=track2.wav error="IOException: No sound in it"
+    01-01 00:00:00.790 I/STATE playback state | state=BUFFERING pos=0 item=track2.wav
+    01-01 00:00:00.900 I/META session metadata | item=track2.wav title=track2.wav loaded=true
+    01-01 00:00:00.900 I/STATE playback state | state=PLAYING pos=0 item=track2.wav
+    01-01 00:00:00.900 I/NOTIF built | state=3 title=track2.wav subtitle=null icon=null
+    01-01 00:00:00.900 W/MUSIC transition screen: no screen registered | key=file:album/track2.wav
+    01-01 00:00:01.300 I/META length known late | sec=9 attempt=0 item=track2.wav
+    01-01 00:00:01.410 I/STATE playback state | state=STOPPED pos=0 item=null
+    01-01 00:00:00.100 I/BACKUP automatic backup off, alarm cancelled
+    01-01 00:00:00.230 I/STATE playback state | state=CONNECTING pos=0 item=null
+    01-01 00:00:00.230 W/ENGINE loudness not measured | file=track1.wav error="IOException: No sound in it"
+    01-01 00:00:00.230 I/STATE playback state | state=BUFFERING pos=0 item=track1.wav
+    01-01 00:00:00.290 D/META session queue | list=music songs=5
+    01-01 00:00:00.320 I/META session metadata | item=track1.wav title=track1.wav loaded=true
+    01-01 00:00:00.320 I/STATE playback state | state=PLAYING pos=0 item=track1.wav
+    01-01 00:00:00.320 I/NOTIF built | state=3 title=track1.wav subtitle=null icon=null
+    01-01 00:00:00.320 W/MUSIC transition screen: no screen registered | key=file:album/track1.wav
+    01-01 00:00:00.720 I/META length known late | sec=9 attempt=0 item=track1.wav
+    01-01 00:00:00.750 I/STATE playback state | state=state(10) pos=0 item=track1.wav
+    01-01 00:00:00.750 W/ENGINE loudness not measured | file=track2.wav error="IOException: No sound in it"
+    01-01 00:00:00.750 I/STATE playback state | state=BUFFERING pos=0 item=track2.wav
+    01-01 00:00:00.800 I/META session metadata | item=track2.wav title=track2.wav loaded=true
+    01-01 00:00:00.800 I/STATE playback state | state=PLAYING pos=0 item=track2.wav
+    01-01 00:00:00.800 I/NOTIF built | state=3 title=track2.wav subtitle=null icon=null
+    01-01 00:00:00.800 W/MUSIC transition screen: no screen registered | key=file:album/track2.wav
+    01-01 00:00:01.200 I/META length known late | sec=9 attempt=0 item=track2.wav
+    01-01 00:00:01.740 I/STATE playback state | state=state(10) pos=0 item=track2.wav
+    01-01 00:00:01.740 W/ENGINE loudness not measured | file=track3.wav error="IOException: No sound in it"
+    01-01 00:00:01.740 I/STATE playback state | state=BUFFERING pos=0 item=track3.wav
+    01-01 00:00:01.780 I/META session metadata | item=track3.wav title=track3.wav loaded=true
+    01-01 00:00:01.780 I/STATE playback state | state=PLAYING pos=0 item=track3.wav
+    01-01 00:00:01.780 I/NOTIF built | state=3 title=track3.wav subtitle=null icon=null
+    01-01 00:00:01.780 W/MUSIC transition screen: no screen registered | key=file:album/track3.wav
+    01-01 00:00:02.180 I/META length known late | sec=9 attempt=0 item=track3.wav
+    01-01 00:00:02.720 I/STATE playback state | state=state(10) pos=0 item=track3.wav
+    01-01 00:00:02.720 W/ENGINE loudness not measured | file=track4.wav error="IOException: No sound in it"
+    01-01 00:00:02.720 I/STATE playback state | state=BUFFERING pos=0 item=track4.wav
+    01-01 00:00:02.780 I/META session metadata | item=track4.wav title=track4.wav loaded=true
+    01-01 00:00:02.780 I/STATE playback state | state=PLAYING pos=0 item=track4.wav
+    01-01 00:00:02.780 I/NOTIF built | state=3 title=track4.wav subtitle=null icon=null
+    01-01 00:00:02.780 W/MUSIC transition screen: no screen registered | key=file:album/track4.wav
+    01-01 00:00:03.180 I/META length known late | sec=9 attempt=0 item=track4.wav
+    01-01 00:00:03.720 I/STATE playback state | state=state(10) pos=0 item=track4.wav
+    01-01 00:00:03.720 W/ENGINE loudness not measured | file=track5.wav error="IOException: No sound in it"
+    01-01 00:00:03.720 I/STATE playback state | state=BUFFERING pos=0 item=track5.wav
+    01-01 00:00:03.770 I/META session metadata | item=track5.wav title=track5.wav loaded=true
+    01-01 00:00:03.770 I/STATE playback state | state=PLAYING pos=0 item=track5.wav
+    01-01 00:00:03.770 I/NOTIF built | state=3 title=track5.wav subtitle=null icon=null
+    01-01 00:00:03.770 W/MUSIC transition screen: no screen registered | key=file:album/track5.wav
+    01-01 00:00:04.170 I/META length known late | sec=9 attempt=0 item=track5.wav
+
+
+SyncCardsTest > doneIsSaidOnReturn STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+SyncCardsTest > autoSyncOnATablet STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+SyncCardsTest > backAddsNothing STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+SyncCardsTest > aWaveLeavesTheBarsAlone STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+SyncCardsTest > tellsWhichSong STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+SyncCardsTest > autoSyncOnASmallPhone STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+SyncCardsTest > autoSyncInALightTheme STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+SyncCardsTest > noSourceIsNotSaved STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+SyncCardsTest > outAndBackAgain STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+SyncCardsTest > autoSyncInTheCar STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+HomeDrawsTest > onlyTheWave STANDARD_OUT
+    PICKER home playing 5 s: frames=82 layouts=12 {AppCompatImageView=13, BackdropView=1, FabPillView=1, FadeImageView=2, FermataNavBarView>Ext=1, FloatingBarsView=13, HomeBackgroundView=2, ImageView=113, LyricsView=3, MediaWidget>FrameLayout=1, MeterBar=1, NavButtonView=12, NoNetworkView>Rings=1, PowerGaugeView=12, RecyclerView>LinearLayout=9, Seek=82, TextView=100, TileFlow>LinearLayout=14, TileGlow=9, View=1, YoutubeWidget>LinearLayout=2}
+
+WatchOnTest > onlyWhatIsWatchedGoesOnAsVideo STANDARD_ERROR
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+
+HomeDrawsTest > onlyTheWave STANDARD_OUT
+    PICKER home paused 5 s: frames=10 layouts=10 {FloatingBarsView=10, ImageView=3, LyricsView=1, PowerGaugeView=10, Seek=1, TextView=31}
+
+WatchOnTest > onlyWhatIsWatchedGoesOnAsVideo STANDARD_ERROR
+    android.os.ServiceManager$ServiceNotFoundException: No service published for: media_metrics
+    	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1501)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1496)
+    	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1971)
+    	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1645)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java:2212)
+    	at jdk.internal.reflect.GeneratedMethodAccessor125.invoke(Unknown Source)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowContextImpl$ContextImplReflector$$Reflector131.getSystemService(Unknown Source)
+    	at org.robolectric.shadows.ShadowContextImpl.getSystemService(ShadowContextImpl.java:83)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java)
+    	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:934)
+    	at androidx.media3.exoplayer.analytics.MediaMetricsListener.create(MediaMetricsListener.java:107)
+    	at androidx.media3.exoplayer.ExoPlayerImpl$Api31.lambda$registerMediaMetricsListener$0(ExoPlayerImpl.java:3760)
+    	at android.os.Handler.handleCallback(Handler.java:958)
+    	at android.os.Handler.dispatchMessage(Handler.java:99)
+    	at android.os.Looper.loopOnce(Looper.java:205)
+    	at android.os.Looper.loop(Looper.java:294)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowPausedLooper$LooperReflector$$Reflector126.loop(Unknown Source)
+    	at org.robolectric.shadows.ShadowPausedLooper.loop(ShadowPausedLooper.java:509)
+    	at android.os.Looper.loop(Looper.java)
+    	at android.os.HandlerThread.run(HandlerThread.java:67)
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    android.os.ServiceManager$ServiceNotFoundException: No service published for: media_metrics
+    	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1501)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1496)
+    	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1971)
+    	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1645)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java:2212)
+    	at jdk.internal.reflect.GeneratedMethodAccessor125.invoke(Unknown Source)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowContextImpl$ContextImplReflector$$Reflector131.getSystemService(Unknown Source)
+    	at org.robolectric.shadows.ShadowContextImpl.getSystemService(ShadowContextImpl.java:83)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java)
+    	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:934)
+    	at androidx.media3.exoplayer.analytics.MediaMetricsListener.create(MediaMetricsListener.java:107)
+    	at androidx.media3.exoplayer.ExoPlayerImpl$Api31.lambda$registerMediaMetricsListener$0(ExoPlayerImpl.java:3760)
+    	at android.os.Handler.handleCallback(Handler.java:958)
+    	at android.os.Handler.dispatchMessage(Handler.java:99)
+    	at android.os.Looper.loopOnce(Looper.java:205)
+    	at android.os.Looper.loop(Looper.java:294)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowPausedLooper$LooperReflector$$Reflector126.loop(Unknown Source)
+    	at org.robolectric.shadows.ShadowPausedLooper.loop(ShadowPausedLooper.java:509)
+    	at android.os.Looper.loop(Looper.java)
+    	at android.os.HandlerThread.run(HandlerThread.java:67)
+    android.os.ServiceManager$ServiceNotFoundException: No service published for: media_metrics
+    	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1501)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1496)
+    	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1971)
+    	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1645)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java:2212)
+    	at jdk.internal.reflect.GeneratedMethodAccessor125.invoke(Unknown Source)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowContextImpl$ContextImplReflector$$Reflector131.getSystemService(Unknown Source)
+    	at org.robolectric.shadows.ShadowContextImpl.getSystemService(ShadowContextImpl.java:83)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java)
+    	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:934)
+    	at androidx.media3.exoplayer.analytics.MediaMetricsListener.create(MediaMetricsListener.java:107)
+    	at androidx.media3.exoplayer.ExoPlayerImpl$Api31.lambda$registerMediaMetricsListener$0(ExoPlayerImpl.java:3760)
+    	at android.os.Handler.handleCallback(Handler.java:958)
+    	at android.os.Handler.dispatchMessage(Handler.java:99)
+    	at android.os.Looper.loopOnce(Looper.java:205)
+    	at android.os.Looper.loop(Looper.java:294)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowPausedLooper$LooperReflector$$Reflector126.loop(Unknown Source)
+    	at org.robolectric.shadows.ShadowPausedLooper.loop(ShadowPausedLooper.java:509)
+    	at android.os.Looper.loop(Looper.java)
+    	at android.os.HandlerThread.run(HandlerThread.java:67)
+    android.os.ServiceManager$ServiceNotFoundException: No service published for: media_metrics
+    	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1501)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1496)
+    	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1971)
+    	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1645)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java:2212)
+    	at jdk.internal.reflect.GeneratedMethodAccessor125.invoke(Unknown Source)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowContextImpl$ContextImplReflector$$Reflector131.getSystemService(Unknown Source)
+    	at org.robolectric.shadows.ShadowContextImpl.getSystemService(ShadowContextImpl.java:83)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java)
+    	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:934)
+    	at androidx.media3.exoplayer.analytics.MediaMetricsListener.create(MediaMetricsListener.java:107)
+    	at androidx.media3.exoplayer.ExoPlayerImpl$Api31.lambda$registerMediaMetricsListener$0(ExoPlayerImpl.java:3760)
+    	at android.os.Handler.handleCallback(Handler.java:958)
+    	at android.os.Handler.dispatchMessage(Handler.java:99)
+    	at android.os.Looper.loopOnce(Looper.java:205)
+    	at android.os.Looper.loop(Looper.java:294)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowPausedLooper$LooperReflector$$Reflector126.loop(Unknown Source)
+    	at org.robolectric.shadows.ShadowPausedLooper.loop(ShadowPausedLooper.java:509)
+    	at android.os.Looper.loop(Looper.java)
+    	at android.os.HandlerThread.run(HandlerThread.java:67)
+    android.os.ServiceManager$ServiceNotFoundException: No service published for: media_metrics
+    	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1501)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1496)
+    	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1971)
+    	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1645)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java:2212)
+    	at jdk.internal.reflect.GeneratedMethodAccessor125.invoke(Unknown Source)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowContextImpl$ContextImplReflector$$Reflector131.getSystemService(Unknown Source)
+    	at org.robolectric.shadows.ShadowContextImpl.getSystemService(ShadowContextImpl.java:83)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java)
+    	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:934)
+    	at androidx.media3.exoplayer.analytics.MediaMetricsListener.create(MediaMetricsListener.java:107)
+    	at androidx.media3.exoplayer.ExoPlayerImpl$Api31.lambda$registerMediaMetricsListener$0(ExoPlayerImpl.java:3760)
+    	at android.os.Handler.handleCallback(Handler.java:958)
+    	at android.os.Handler.dispatchMessage(Handler.java:99)
+    	at android.os.Looper.loopOnce(Looper.java:205)
+    	at android.os.Looper.loop(Looper.java:294)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowPausedLooper$LooperReflector$$Reflector126.loop(Unknown Source)
+    	at org.robolectric.shadows.ShadowPausedLooper.loop(ShadowPausedLooper.java:509)
+    	at android.os.Looper.loop(Looper.java)
+    	at android.os.HandlerThread.run(HandlerThread.java:67)
+    android.os.ServiceManager$ServiceNotFoundException: No service published for: media_metrics
+    	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1501)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1496)
+    	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1971)
+    	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1645)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java:2212)
+    	at jdk.internal.reflect.GeneratedMethodAccessor125.invoke(Unknown Source)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowContextImpl$ContextImplReflector$$Reflector131.getSystemService(Unknown Source)
+    	at org.robolectric.shadows.ShadowContextImpl.getSystemService(ShadowContextImpl.java:83)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java)
+    	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:934)
+    	at androidx.media3.exoplayer.analytics.MediaMetricsListener.create(MediaMetricsListener.java:107)
+    	at androidx.media3.exoplayer.ExoPlayerImpl$Api31.lambda$registerMediaMetricsListener$0(ExoPlayerImpl.java:3760)
+    	at android.os.Handler.handleCallback(Handler.java:958)
+    	at android.os.Handler.dispatchMessage(Handler.java:99)
+    	at android.os.Looper.loopOnce(Looper.java:205)
+    	at android.os.Looper.loop(Looper.java:294)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowPausedLooper$LooperReflector$$Reflector126.loop(Unknown Source)
+    	at org.robolectric.shadows.ShadowPausedLooper.loop(ShadowPausedLooper.java:509)
+    	at android.os.Looper.loop(Looper.java)
+    	at android.os.HandlerThread.run(HandlerThread.java:67)
+    android.os.ServiceManager$ServiceNotFoundException: No service published for: media_metrics
+    	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1501)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1496)
+    	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1971)
+    	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1645)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java:2212)
+    	at jdk.internal.reflect.GeneratedMethodAccessor125.invoke(Unknown Source)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowContextImpl$ContextImplReflector$$Reflector131.getSystemService(Unknown Source)
+    	at org.robolectric.shadows.ShadowContextImpl.getSystemService(ShadowContextImpl.java:83)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java)
+    	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:934)
+    	at androidx.media3.exoplayer.analytics.MediaMetricsListener.create(MediaMetricsListener.java:107)
+    	at androidx.media3.exoplayer.ExoPlayerImpl$Api31.lambda$registerMediaMetricsListener$0(ExoPlayerImpl.java:3760)
+    	at android.os.Handler.handleCallback(Handler.java:958)
+    	at android.os.Handler.dispatchMessage(Handler.java:99)
+    	at android.os.Looper.loopOnce(Looper.java:205)
+    	at android.os.Looper.loop(Looper.java:294)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowPausedLooper$LooperReflector$$Reflector126.loop(Unknown Source)
+    	at org.robolectric.shadows.ShadowPausedLooper.loop(ShadowPausedLooper.java:509)
+    	at android.os.Looper.loop(Looper.java)
+    	at android.os.HandlerThread.run(HandlerThread.java:67)
+    android.os.ServiceManager$ServiceNotFoundException: No service published for: media_metrics
+    	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1501)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1496)
+    	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1971)
+    	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1645)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java:2212)
+    	at jdk.internal.reflect.GeneratedMethodAccessor125.invoke(Unknown Source)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowContextImpl$ContextImplReflector$$Reflector131.getSystemService(Unknown Source)
+    	at org.robolectric.shadows.ShadowContextImpl.getSystemService(ShadowContextImpl.java:83)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java)
+    	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:934)
+    	at androidx.media3.exoplayer.analytics.MediaMetricsListener.create(MediaMetricsListener.java:107)
+    	at androidx.media3.exoplayer.ExoPlayerImpl$Api31.lambda$registerMediaMetricsListener$0(ExoPlayerImpl.java:3760)
+    	at android.os.Handler.handleCallback(Handler.java:958)
+    	at android.os.Handler.dispatchMessage(Handler.java:99)
+    	at android.os.Looper.loopOnce(Looper.java:205)
+    	at android.os.Looper.loop(Looper.java:294)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowPausedLooper$LooperReflector$$Reflector126.loop(Unknown Source)
+    	at org.robolectric.shadows.ShadowPausedLooper.loop(ShadowPausedLooper.java:509)
+    	at android.os.Looper.loop(Looper.java)
+    	at android.os.HandlerThread.run(HandlerThread.java:67)
+    android.os.ServiceManager$ServiceNotFoundException: No service published for: media_metrics
+    	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1501)
+    	at android.app.SystemServiceRegistry$129.createService(SystemServiceRegistry.java:1496)
+    	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1971)
+    	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1645)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java:2212)
+    	at jdk.internal.reflect.GeneratedMethodAccessor125.invoke(Unknown Source)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowContextImpl$ContextImplReflector$$Reflector131.getSystemService(Unknown Source)
+    	at org.robolectric.shadows.ShadowContextImpl.getSystemService(ShadowContextImpl.java:83)
+    	at android.app.ContextImpl.getSystemService(ContextImpl.java)
+    	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:934)
+    	at androidx.media3.exoplayer.analytics.MediaMetricsListener.create(MediaMetricsListener.java:107)
+    	at androidx.media3.exoplayer.ExoPlayerImpl$Api31.lambda$registerMediaMetricsListener$0(ExoPlayerImpl.java:3760)
+    	at android.os.Handler.handleCallback(Handler.java:958)
+    	at android.os.Handler.dispatchMessage(Handler.java:99)
+    	at android.os.Looper.loopOnce(Looper.java:205)
+    	at android.os.Looper.loop(Looper.java:294)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+    	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+    	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    	at org.robolectric.shadows.ShadowPausedLooper$LooperReflector$$Reflector126.loop(Unknown Source)
+    	at org.robolectric.shadows.ShadowPausedLooper.loop(ShadowPausedLooper.java:509)
+    	at android.os.Looper.loop(Looper.java)
+    	at android.os.HandlerThread.run(HandlerThread.java:67)
+
+68 tests completed, 1 failed
+
+> Task :fermata:testAutoDebugUnitTest FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798797940824.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/zrAuto/zrAuto/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':fermata:testAutoDebugUnitTest'.
+> There were failing tests. See the report at: file:///home/runner/work/zrAuto/zrAuto/fermata/build/reports/tests/testAutoDebugUnitTest/index.html
+
+* Try:
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.5.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD FAILED in 2m 13s
+187 actionable tasks: 187 executed
