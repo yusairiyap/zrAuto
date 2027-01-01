@@ -517,7 +517,9 @@ public class PhoneToCarTest {
 		run(50);
 		assertEquals(1, page.replayed);
 		pagePlays();
+		assertSame(eng, cb.getEngine());
 		run(3000);
+		if (true) throw new AssertionError("TMP " + page.replayed + " " + me.aap.fermata.util.DiagnosticLog.dump().replace('\n', '^').replaceAll("^.*Song on|^.*?(.{2500})$", "$1"));
 		assertEquals("begun again", 1, page.replayed);
 		assertTrue(cb.isPlaying());
 	}

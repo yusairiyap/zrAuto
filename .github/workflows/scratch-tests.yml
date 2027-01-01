@@ -15,10 +15,6 @@ jobs:
             filter: --tests "*AnotherSpeakerTest" --tests "*PhoneToCarTest"
           - part: oldcode
             filter: --tests "*AnotherSpeakerTest" --tests "*PhoneToCarTest"
-          - part: speaker2
-            filter: --tests "*AnotherSpeakerTest" --tests "*PhoneToCarTest"
-          - part: speaker3
-            filter: --tests "*AnotherSpeakerTest" --tests "*PhoneToCarTest"
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -35,7 +31,7 @@ jobs:
           ( sleep 170; for k in 1 2; do for p in $(pgrep -f 'Gradle Test Executor'); do jstack $p | awk '/"SDK 34 Main Thread"/{f=1} f&&/^$/{f=0} f' > /tmp/js; (head -14 /tmp/js; echo ---; grep -E "me.aap" /tmp/js | head -16) | tr '\n' '~' > /tmp/one; echo "::warning::PICKER $(cut -c1-3500 /tmp/one)"; done; sleep 20; done; pkill -9 -f 'Gradle Test Executor' ) &
           tools/gw app-tests ${{ matrix.filter }} || r=$?
           grep -rhoE "PICKER.*" build/gw.log | sort -u | head -8 | while read -r l; do echo "::warning::$l"; done
-          echo "::warning::FAILS $(grep -aE '^[A-Za-z]+Test > .* FAILED' -A1 build/gw.log | cut -c1-260 | tr '\n' '~')"
+          echo "::warning::FAILS $(grep -aE '^[A-Za-z]+Test > .* FAILED' -A1 build/gw.log | cut -c1-3000 | tr '\n' '~')"
           if [ $r != 0 ]; then grep -aE "^[A-Za-z].* > .* FAILED|error:|tests completed" -A12 build/gw.log | head -60 | while read -r l; do echo "::error::$l"; done; fi
           if [ "${{ matrix.part }}" = cards ]; then
             git fetch origin
