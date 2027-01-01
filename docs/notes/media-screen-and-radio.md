@@ -209,4 +209,4 @@ so there is no preference and a backup does not carry it.
   heard waits in `ScrobbleQueue` (prefs `lastfm_queue`, up to 14 days) until there is a connection. Watched videos count when they look like a song (`SongName.looksLikeSong`, or a known Spotify
   original), what the Music tab plays always, a file when it has an artist. Login, key and queue are in no backup (`BackupPart`). LASTFM log lines never hold a key. **Not run against the real
   Last.fm.**
-- Tests: `SongNameTest`, `PrivateListeningTest`, `LrcLibTest`, `LastFmTest` in `tools/app-tests`.
+- Tests: `SongNameTest`, `PrivateListeningTest`, `LrcLibTest`, `LastFmTest`, `ScrobbleTest` (songs really played), `ListeningSettingsTest` in `tools/app-tests`.
