@@ -125,7 +125,7 @@ public final class CaptionLang {
 		if (key == null) return;
 		Context ctx = a.getContext();
 		LyricsSource now = LyricsSource.of(key);
-		b.addItem(R.id.lyrics_menu_source, R.drawable.set_queue, ctx.getString(R.string.lyrics_source_song)).setSubmenu(s -> {
+		b.addItem(R.id.lyrics_menu_source, R.drawable.set_swap_horiz, ctx.getString(R.string.lyrics_source_song)).setSubmenu(s -> {
 			for (LyricsSource l : LyricsSource.values()) {
 				s.addItem(R.id.caption_menu_item, ((l == now) ? "✓  " : "") + ctx.getString(l.title)).setHandler(i -> {
 					hub.use(a, l, found -> {

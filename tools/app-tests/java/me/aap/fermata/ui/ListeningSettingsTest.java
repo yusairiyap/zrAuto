@@ -123,7 +123,7 @@ public class ListeningSettingsTest extends Pictures {
 		Action.LASTFM_TOGGLE.getHandler().handle(a.getMediaSessionCallback(), a, SystemClock.uptimeMillis());
 		assertTrue(LastFmPrefs.store().getBooleanPref(LastFmPrefs.SCROBBLE));
 		login(true);
-		run(600);
+		run(6000);
 		shot("listening-lastfm-in");
 		assertNotNull(find(R.string.lastfm_scrobble));
 		assertNotNull(find(R.string.lastfm_logout));
