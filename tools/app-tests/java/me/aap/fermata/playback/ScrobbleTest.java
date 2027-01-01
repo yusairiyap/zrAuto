@@ -18,12 +18,15 @@ import org.robolectric.annotation.Config;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 import me.aap.fermata.FermataApplication;
 import me.aap.fermata.addon.music.MusicTrackItem;
 import me.aap.fermata.discover.PrivateListening;
 import me.aap.fermata.lastfm.LastFmPrefs;
+import me.aap.fermata.media.lib.MediaLib.PlayableItem;
 import me.aap.fermata.util.NetworkState;
 
 /** Songs the app really plays, as Last.fm would be told of them. Without a connection, so that nothing leaves: they wait in the queue. */
@@ -55,7 +58,10 @@ public class ScrobbleTest {
 		for (int i = 0; i < names.length; i++) {
 			Files.move(new File(r.dir, "track" + (i + 1) + ".wav").toPath(), new File(r.dir, names[i]).toPath(), StandardCopyOption.REPLACE_EXISTING);
 		}
-		t = r.queue(r.folder());
+		// The folder gives them in whatever order the disk has.
+		List<PlayableItem> l = new ArrayList<>(r.folder());
+		l.sort(Comparator.comparing(PlayableItem::getName));
+		t = r.queue(l);
 	}
 
 	@After
