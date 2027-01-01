@@ -521,6 +521,7 @@ public class PhoneToCarTest {
 		run(300);
 		assertTrue("paused, and it plays: " + cb.getPlaybackState(), cb.isPlaying());
 		// One that holds.
+		ReflectionHelpers.setField(eng, "lastActivePlayTime", 0L);
 		page.answers = new Promise<>();
 		eng.paused();
 		page.answers.complete(62_000L);

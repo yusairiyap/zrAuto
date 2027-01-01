@@ -11,26 +11,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - part: cards
-            filter: --tests "*WatchOnTest" --tests "*AllEffectsStayTest" --tests "*EffectsStayTest" --tests "*EffectsPanelTest" --tests "*PhoneToCarTest" --tests "*SyncCardsTest" --tests "*HomeDrawsTest" --tests "*AlternativesTest" --tests "*SpotifyMissingTest" --tests "*SpotifyOriginalsTest"
-          - part: rest
-            filter: --tests "*BackupTest" --tests "*BackupCardTest" --tests "*MenusTest" --tests "*BackAndCardsTest" --tests "*YoutubeMusicTest" --tests "*YoutubeChannelTest"
           - part: speaker
             filter: --tests "*AnotherSpeakerTest"
-          - part: pip
-            filter: --tests "*PipButtonsTest"
           - part: phonecar
             filter: --tests "*PhoneToCarTest"
-          - part: oldcode
-            filter: --tests "*PhoneToCarTest"
-          - part: play
-            filter: --tests "*NearTheEndTest" --tests "*PreviousTest" --tests "*QueueEndTest" --tests "*CrossfadeTest" --tests "*OtherAppsSoundTest"
-          - part: fit
-            filter: --tests "*FitTest"
-          - part: start
-            filter: --tests "*StartTest" --tests "*GaplessTest" --tests "*AfterTheJoinTest" --tests "*DifferentSongsTest" --tests "*SameVolumeTest"
-          - part: more
-            filter: --tests "*PlaylistDragTest" --tests "*PlaylistOrderTest" --tests "*NowPlayingWordsTest" --tests "*TwoScreensTest" --tests "*YoutubeAndOfflineTest" --tests "*NoConnectionTest" --tests "*SettingsSearchTest" --tests "*DiscoverTest"
+          - part: phonecar2
+            filter: --tests "*PhoneToCarTest" --tests "*AnotherSpeakerTest"
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }

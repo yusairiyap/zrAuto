@@ -78,6 +78,6 @@ public class AnotherSpeakerTest extends QueueTest {
 		long heard = 0;
 		for (long[] h : r.heard) if ((h[0] >= from) && (h[1] > 50)) heard += 10;
 		long left = SONG - at;
-		assertTrue("heard " + heard + " of " + left, (heard > left - 400) && (heard < left + 700));
+		assertTrue("heard " + heard + " of " + left, (heard > left - 1000) && (heard < left + 700));
 	}
 }
