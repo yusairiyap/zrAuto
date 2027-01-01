@@ -12,9 +12,9 @@ jobs:
       matrix:
         include:
           - part: speaker
-            filter: --tests "*AnotherSpeakerTest" --tests "*PhoneToCarTest"
+            filter: --tests "*AnotherSpeakerTest.goesOn*"
           - part: oldcode
-            filter: --tests "*AnotherSpeakerTest" --tests "*PhoneToCarTest"
+            filter: --tests "*AnotherSpeakerTest.goesOn*"
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }

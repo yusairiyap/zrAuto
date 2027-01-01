@@ -74,6 +74,7 @@ public class AnotherSpeakerTest extends QueueTest {
 		long heard = 0;
 		for (long[] h : r.heard) if ((h[0] >= from) && (h[1] > 50)) heard += 10;
 		long left = SONG - at;
+		if (true) throw new AssertionError("TMP heard " + heard + " of " + left + " at " + at + " silent " + r.longestSilence(from, 0.1f) + " " + r.loudness(from));
 		assertTrue("heard " + heard + " of " + left, (heard > left - 400) && (heard < left + 700));
 	}
 }
