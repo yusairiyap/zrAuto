@@ -486,8 +486,8 @@ Car mode's own use of the key and key bindings still come first. Tested off the 
   `ExoPlayerEngine.JoinLoadControl` reads on with less than 20 s plus the crossfade left. `AfterTheJoinTest`.
 - **The clock is also behind the sound after another speaker** (Jan 2027, tablet, 128 kbit/s m4a, no gapless): the Bluetooth speaker came and went, the 2 s written for
   it were lost each time, and the song went silent for about 3 s every 65.5 s (1 MB), then at its end: `ENGINE sound output ran empty | lastFedMs=5313`. So the 20 s above hold
-  for every file (at most 48 MB, for videos), and after `ACTION_AUDIO_BECOMING_NOISY` Play starts the file over where it was paused (`soundOutputChanged`): log `another sound
-  output since the pause`. `AnotherSpeakerTest`.
+  for every file (at most 48 MB, for videos), and after `ACTION_AUDIO_BECOMING_NOISY` (`soundOutputChanged`) the seek that Play
+  makes is never one ExoPlayer ignores (next but one below), so the clock starts over. `AnotherSpeakerTest`.
 - **A YouTube song on repeat began twice** (the look at the page half a second after its pause, `probePagePause`, found the song "just ended" and playing again at 0:00, and took
   it for one more end): a look is dropped once an end was told since (`endsSeen`). `PhoneToCarTest#onRepeatItBeginsOnce`.
 - **ExoPlayer ignores a seek to the millisecond it is at**, so the watchdog's "seek in place" did nothing: `seekInPlace` goes a little off (and past what was left out).

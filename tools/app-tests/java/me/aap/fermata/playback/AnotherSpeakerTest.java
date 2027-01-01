@@ -67,6 +67,10 @@ public class AnotherSpeakerTest extends QueueTest {
 		r.run(1000);
 		assertEquals(PlaybackStateCompat.STATE_PAUSED, r.cb.getPlaybackState().getState());
 		switchOutput();
+		// (ExoPlayer does nothing for a seek to the very position it is at.)
+		at = r.position();
+		r.cb.onSeekTo(at);
+		r.run(200);
 		long from = SystemClock.uptimeMillis();
 		r.cb.onPlay();
 		r.until("the next song", SONG, () -> t.get(1).getId().equals(r.playing()) && r.cb.isPlaying());
@@ -74,7 +78,6 @@ public class AnotherSpeakerTest extends QueueTest {
 		long heard = 0;
 		for (long[] h : r.heard) if ((h[0] >= from) && (h[1] > 50)) heard += 10;
 		long left = SONG - at;
-		if (true) throw new AssertionError("TMP heard " + heard + " of " + left + " at " + at + " silent " + r.longestSilence(from, 0.1f) + " " + r.loudness(from));
 		assertTrue("heard " + heard + " of " + left, (heard > left - 400) && (heard < left + 700));
 	}
 }

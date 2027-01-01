@@ -261,7 +261,6 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		}
 		this.source = source;
 		ahead = null; // setMediaItem() below clears the player's list.
-		pausedAt = -1;
 		outputChanged = false;
 		headMs = 0;
 		boolean gapless = !source.isVideo() && !source.isStream() && source.getLib().getPrefs().getGaplessPref();
@@ -398,37 +397,20 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		listener.onEngineMovedOn(this, from);
 	}
 
-	// Where it was paused (the player's own clock), -1: not paused, or sent elsewhere since; and whether the sound goes to another
-	// output since then.
-	private long pausedAt = -1;
+	// The sound goes to another output since the last seek.
 	private boolean outputChanged;
 
 	/**
-	 * With the speaker that went away goes what was written for it and not heard yet (a few seconds), and the player's clock is off by
-	 * some of that from then on: the song skipped ahead, and was silent for as long at its end. Started over from where it was paused.
+	 * With the speaker that went away goes what was written for it and not heard yet (up to a few seconds), and the player's clock is
+	 * behind the sound by that from then on, until the next seek. Play seeks to where it was paused, see {@link #setPosition}.
 	 */
 	@Override
 	public void soundOutputChanged() {
 		outputChanged = true;
 	}
 
-	private void backAfterOutputChange() {
-		long at = pausedAt;
-		boolean changed = outputChanged;
-		pausedAt = -1;
-		outputChanged = false;
-		if (!changed || (at < 0) || (source == null) || source.isNetResource() || preparing) return;
-		DiagnosticLog.log(LogCat.ENGINE, "another sound output since the pause: from where it was", "item=" + source, "pos=" + at,
-				"clock=" + player.getCurrentPosition());
-		joinProc.seeked(gainOf(source));
-		headMs = 0;
-		// (Nothing is done for a seek to the very position it is at.)
-		player.seekTo((at == player.getCurrentPosition()) ? (at + 5) : at);
-	}
-
 	@Override
 	public void start() {
-		backAfterOutputChange();
 		// The sound comes in rather than starting at full volume, as YouTube's does.
 		fadeIn();
 		player.setPlayWhenReady(true);
@@ -610,7 +592,6 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 	@Override
 	public void pause() {
 		stallGen++;
-		if (player.getPlayWhenReady()) pausedAt = player.getCurrentPosition() + headMs;
 		pauseWithFade(() -> player.setPlayWhenReady(false));
 	}
 
@@ -669,7 +650,9 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 	public void setPosition(long position) {
 		if (source == null) return;
 		var pos = source.getOffset() + position;
-		pausedAt = -1;
+		// Nothing is done for a seek to the very position it is at, and the clock has to start over (see soundOutputChanged()).
+		if (outputChanged && !source.isNetResource() && (pos == player.getCurrentPosition())) pos += 5;
+		outputChanged = false;
 		headMs = 0;
 		joinProc.seeked(gainOf(source));
 		stageProc.setFx(isYoutube(source));

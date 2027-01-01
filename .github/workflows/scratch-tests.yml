@@ -11,14 +11,28 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - part: cards
+            filter: --tests "*WatchOnTest" --tests "*AllEffectsStayTest" --tests "*EffectsStayTest" --tests "*EffectsPanelTest" --tests "*PhoneToCarTest" --tests "*SyncCardsTest" --tests "*HomeDrawsTest" --tests "*AlternativesTest" --tests "*SpotifyMissingTest" --tests "*SpotifyOriginalsTest"
+          - part: rest
+            filter: --tests "*BackupTest" --tests "*BackupCardTest" --tests "*MenusTest" --tests "*BackAndCardsTest" --tests "*YoutubeMusicTest" --tests "*YoutubeChannelTest"
           - part: speaker
-            filter: --tests "*AnotherSpeakerTest.goesOn*"
+            filter: --tests "*AnotherSpeakerTest" --tests "*PhoneToCarTest"
           - part: oldcode
-            filter: --tests "*AnotherSpeakerTest.goesOn*"
+            filter: --tests "*AnotherSpeakerTest" --tests "*PhoneToCarTest"
+          - part: play
+            filter: --tests "*NearTheEndTest" --tests "*PreviousTest" --tests "*QueueEndTest" --tests "*CrossfadeTest" --tests "*OtherAppsSoundTest"
+          - part: fit
+            filter: --tests "*FitTest"
+          - part: start
+            filter: --tests "*StartTest" --tests "*GaplessTest" --tests "*AfterTheJoinTest" --tests "*DifferentSongsTest" --tests "*SameVolumeTest"
+          - part: more
+            filter: --tests "*PlaylistDragTest" --tests "*PlaylistOrderTest" --tests "*NowPlayingWordsTest" --tests "*TwoScreensTest" --tests "*YoutubeAndOfflineTest" --tests "*NoConnectionTest" --tests "*SettingsSearchTest" --tests "*DiscoverTest"
+          - part: speaker2
+            filter: --tests "*AnotherSpeakerTest" --tests "*PhoneToCarTest"
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - if: matrix.part == 'oldcode' || startsWith(matrix.part, 'xold')
+      - if: matrix.part == 'oldcode'
         run: git fetch -q origin claude/great-goodall-b28622 && git checkout -q a5fa8fff80e2fd3af222bf9ec1ab8ef074030def -- fermata modules
       - uses: actions/setup-java@v4
         with: { java-version: '17', distribution: temurin }
@@ -31,7 +45,7 @@ jobs:
           ( sleep 170; for k in 1 2; do for p in $(pgrep -f 'Gradle Test Executor'); do jstack $p | awk '/"SDK 34 Main Thread"/{f=1} f&&/^$/{f=0} f' > /tmp/js; (head -14 /tmp/js; echo ---; grep -E "me.aap" /tmp/js | head -16) | tr '\n' '~' > /tmp/one; echo "::warning::PICKER $(cut -c1-3500 /tmp/one)"; done; sleep 20; done; pkill -9 -f 'Gradle Test Executor' ) &
           tools/gw app-tests ${{ matrix.filter }} || r=$?
           grep -rhoE "PICKER.*" build/gw.log | sort -u | head -8 | while read -r l; do echo "::warning::$l"; done
-          echo "::warning::FAILS $(grep -aE '^[A-Za-z]+Test > .* FAILED' -A1 build/gw.log | cut -c1-3000 | tr '\n' '~')"
+          echo "::warning::FAILS $(grep -aE '^[A-Za-z]+Test > .* FAILED' -A1 build/gw.log | cut -c1-260 | tr '\n' '~')"
           if [ $r != 0 ]; then grep -aE "^[A-Za-z].* > .* FAILED|error:|tests completed" -A12 build/gw.log | head -60 | while read -r l; do echo "::error::$l"; done; fi
           if [ "${{ matrix.part }}" = cards ]; then
             git fetch origin
