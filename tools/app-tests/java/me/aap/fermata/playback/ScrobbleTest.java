@@ -11,9 +11,6 @@ import org.json.JSONObject;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.robolectric.RobolectricTestRunner;
-import org.robolectric.annotation.Config;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -23,19 +20,13 @@ import java.util.Comparator;
 import java.util.List;
 
 import me.aap.fermata.FermataApplication;
-import me.aap.fermata.addon.music.MusicTrackItem;
 import me.aap.fermata.discover.PrivateListening;
 import me.aap.fermata.lastfm.LastFmPrefs;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
 import me.aap.fermata.util.NetworkState;
 
 /** Songs the app really plays, as Last.fm would be told of them. Without a connection, so that nothing leaves: they wait in the queue. */
-@RunWith(RobolectricTestRunner.class)
-@Config(sdk = 34)
-public class ScrobbleTest {
-	private Rig r;
-	private List<MusicTrackItem> t;
-
+public class ScrobbleTest extends QueueTest {
 	private static SharedPreferences prefs(String name) {
 		return FermataApplication.get().getSharedPreferences(name, Context.MODE_PRIVATE);
 	}
@@ -50,7 +41,6 @@ public class ScrobbleTest {
 		prefs("lastfm_queue").edit().clear().commit();
 		prefs("lastfm_auth").edit().putString("session", "nobody").commit();
 		LastFmPrefs.store().applyBooleanPref(LastFmPrefs.SCROBBLE, true);
-		r = new Rig();
 		r.run(3000);
 		assertTrue(!NetworkState.isOnline());
 		r.files(2, 40_000);
@@ -65,7 +55,7 @@ public class ScrobbleTest {
 	}
 
 	@After
-	public void tearDown() {
+	public void out() {
 		prefs("lastfm_auth").edit().clear().commit();
 		PrivateListening.set(false);
 		NetworkState.setForcedOffline(false);
