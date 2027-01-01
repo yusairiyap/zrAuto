@@ -119,7 +119,7 @@ public class PipButtonsTest extends ScreenTest {
 			switch (m.getName()) {
 				case "getId": return MediaPrefs.MEDIA_ENG_YT;
 				case "getSource": case "getQueueItem": case "getFavoritableItem": return t.get(0);
-				case "canPause": return true;
+				case "canPause": case "requestAudioFocus": return true;
 				case "pause": paused++; return null;
 				case "start": started++; return null;
 				case "hashCode": return 1;
