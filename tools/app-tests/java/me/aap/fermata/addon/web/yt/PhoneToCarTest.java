@@ -94,6 +94,7 @@ public class PhoneToCarTest {
 		int played;
 		int paused;
 		int replayed;
+		String seen = "";
 		/** What the page says when it is looked into after a pause. */
 		String looksLike;
 		PageState state = PageState.parse("1|0|0|62000|" + ONE);
@@ -154,6 +155,7 @@ public class PhoneToCarTest {
 
 		@Override
 		public void evaluateJavascript(String js, ValueCallback<String> done) {
+			seen += " js@" + android.os.SystemClock.elapsedRealtime() + ":" + js.length();
 			if (looksLike != null) done.onReceiveValue('"' + looksLike + '"');
 			else super.evaluateJavascript(js, done);
 		}
@@ -507,6 +509,13 @@ public class PhoneToCarTest {
 		ReflectionHelpers.setField(eng, "lastActivePlayTime", 0L);
 	}
 
+	private String fields() {
+		StringBuilder b = new StringBuilder();
+		for (String f : new String[]{"currentVideoId", "switching", "expectingPageNav", "lastPauseAsked", "waitingSince", "current", "lastPauseProbeAt", "appRequestedPause"})
+			b.append(' ').append(f).append('=').append((Object) ReflectionHelpers.getField(eng, f));
+		return b + " now=" + android.os.SystemClock.elapsedRealtime();
+	}
+
 	/** The song on repeat: it pauses at its end, ends and is played again. The look at that pause, half a second later, is not one more end. */
 	@Test
 	public void onRepeatItBeginsOnce() {
@@ -518,8 +527,10 @@ public class PhoneToCarTest {
 		assertEquals(1, page.replayed);
 		pagePlays();
 		assertSame(eng, cb.getEngine());
-		run(3000);
-		if (true) throw new AssertionError("TMP " + page.replayed + " " + me.aap.fermata.util.DiagnosticLog.dump().replace('\n', '^').replaceAll("^.*Song on|^.*?(.{2500})$", "$1"));
+		run(200);
+		page.seen += " before:" + fields();
+		run(2800);
+		if (true) throw new AssertionError("TMP " + page.replayed + page.seen + " eng=" + (cb.getEngine() == eng) + fields());
 		assertEquals("begun again", 1, page.replayed);
 		assertTrue(cb.isPlaying());
 	}
