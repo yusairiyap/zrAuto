@@ -31,6 +31,14 @@ public class AnotherSpeakerTest extends QueueTest {
 		r.run(2000);
 	}
 
+	/** The player's clock is behind what is heard by a little more each time. */
+	private void speakerComesAndGoes() {
+		for (int i = 0; i < 4; i++) {
+			switchOutput();
+			r.run(500);
+		}
+	}
+
 	private static void switchOutput() {
 		for (Speaker s : new ArrayList<>(Speaker.all)) s.switchOutput();
 	}
@@ -41,10 +49,7 @@ public class AnotherSpeakerTest extends QueueTest {
 		play(8000, 80_000);
 		r.cb.onSeekTo(50_000);
 		r.run(2000);
-		for (int i = 0; i < 4; i++) {
-			switchOutput();
-			r.run(500);
-		}
+		speakerComesAndGoes();
 		long from = SystemClock.uptimeMillis();
 		r.run(20_000);
 		assertTrue("silent for " + r.longestSilence(from, 0.1f) + " ms: " + r.loudness(from), r.longestSilence(from, 0.1f) < 200);
@@ -55,6 +60,7 @@ public class AnotherSpeakerTest extends QueueTest {
 	@Test
 	public void goesOnWhereItWas() {
 		play(44100, SONG);
+		speakerComesAndGoes();
 		long at = r.position();
 		FermataApplication.get().sendBroadcast(new Intent(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
 		switchOutput();
