@@ -29,6 +29,23 @@ final class TileFlow extends ViewGroup {
 		requestLayout();
 	}
 
+	/**
+	 * New tiles get their places now, in the room there is: asked for from above, that is lost now and then (a view on the way
+	 * that has an unanswered request of its own passes no other one on), and the tiles stayed without a size, an empty card.
+	 */
+	void placeNow() {
+		int w = getWidth();
+		int h = getHeight();
+		if ((w == 0) || (h == 0)) return;
+		measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
+		layout(getLeft(), getTop(), getLeft() + w, getTop() + h);
+	}
+
+	/** Whether there are tiles and the first of them, which always has room, has none. */
+	boolean isBlank() {
+		return (getChildCount() > 0) && ((getChildAt(0).getWidth() == 0) || (getChildAt(0).getHeight() == 0));
+	}
+
 	@Override
 	protected void onMeasure(int wSpec, int hSpec) {
 		int w = MeasureSpec.getSize(wSpec);

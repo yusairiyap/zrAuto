@@ -95,6 +95,12 @@ public class KeyTesterFragment extends MainActivityFragment implements KeyTester
 		return true;
 	}
 
+	/** The category this page belongs to: marked in the list beside it, and its colour is the icons' here. */
+	@Override
+	public int settingsEntryTitle() {
+		return R.string.settings_group_controls;
+	}
+
 	@Override
 	public int getFragmentId() {
 		return R.id.key_tester_fragment;
@@ -152,7 +158,7 @@ public class KeyTesterFragment extends MainActivityFragment implements KeyTester
 		GridLayout grid = grid();
 		section.addView(grid);
 		for (KeyTester.Transport t : KeyTester.Transport.values()) {
-			Tile tile = new Tile(grid, transportLabel(t), null, t.key);
+			Tile tile = new Tile(grid, transportLabel(t), t.key.icon(), null, t.key);
 			transportTiles[t.ordinal()] = tile;
 		}
 
@@ -475,9 +481,9 @@ public class KeyTesterFragment extends MainActivityFragment implements KeyTester
 		LinearLayout section = section(content, title);
 		GridLayout grid = grid();
 		section.addView(grid);
-		for (Key k : keys) tiles.put(k.getCode(), new Tile(grid, keyLabel(k), k, k));
+		for (Key k : keys) tiles.put(k.getCode(), new Tile(grid, keyLabel(k), k.icon(), k, k));
 		if (navKeys != null) {
-			for (int code : navKeys) tiles.put(code, new Tile(grid, keyLabel(code), null, null));
+			for (int code : navKeys) tiles.put(code, new Tile(grid, keyLabel(code), icon(code), null, null));
 		}
 	}
 
@@ -486,8 +492,7 @@ public class KeyTesterFragment extends MainActivityFragment implements KeyTester
 		section.setOrientation(LinearLayout.VERTICAL);
 		section.setPadding(0, dp(20), 0, 0);
 		TextView t = text(title, 13, accent, true);
-		t.setAllCaps(true);
-		t.setLetterSpacing(0.08f);
+		me.aap.fermata.ui.view.Expressive.heading(t);
 		t.setPadding(dp(4), 0, 0, dp(8));
 		section.addView(t);
 		content.addView(section);
@@ -505,7 +510,7 @@ public class KeyTesterFragment extends MainActivityFragment implements KeyTester
 	private Tile addOtherTile(int code) {
 		if ((otherGrid == null) || (otherSection == null)) return null;
 		otherSection.setVisibility(View.VISIBLE);
-		Tile t = new Tile(otherGrid, keyLabel(code), null, null);
+		Tile t = new Tile(otherGrid, keyLabel(code), icon(code), null, null);
 		tiles.put(code, t);
 		return t;
 	}
@@ -519,6 +524,24 @@ public class KeyTesterFragment extends MainActivityFragment implements KeyTester
 	}
 
 	// ---- Labels ----
+
+	/** The colour of the category this page is in. */
+	private int pageColour() {
+		int c = me.aap.fermata.ui.view.SettingsLook.colour(settingsEntryTitle());
+		return (c != 0) ? c : accent;
+	}
+
+	/** The picture of a key that can't be bound. */
+	private static int icon(int code) {
+		return switch (code) {
+			case KeyEvent.KEYCODE_DPAD_UP -> me.aap.utils.R.drawable.move_up;
+			case KeyEvent.KEYCODE_DPAD_DOWN -> me.aap.utils.R.drawable.move_down;
+			case KeyEvent.KEYCODE_DPAD_LEFT -> me.aap.utils.R.drawable.move_left;
+			case KeyEvent.KEYCODE_DPAD_RIGHT -> me.aap.utils.R.drawable.move_right;
+			case KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> R.drawable.done;
+			default -> R.drawable.keyboard;
+		};
+	}
 
 	private String keyLabel(Key k) {
 		return keyLabel(k.getCode());
@@ -608,6 +631,7 @@ public class KeyTesterFragment extends MainActivityFragment implements KeyTester
 	/** One key: lights up in the accent color and grows a little while it's held. */
 	private final class Tile {
 		final LinearLayout view;
+		final android.widget.ImageView icon;
 		final TextView label;
 		final TextView binding;
 		@Nullable
@@ -617,7 +641,7 @@ public class KeyTesterFragment extends MainActivityFragment implements KeyTester
 		ValueAnimator colorAnim;
 		float glow; // 0: idle, 1: lit
 
-		Tile(GridLayout grid, String name, @Nullable Key bindingOf, @Nullable Key opens) {
+		Tile(GridLayout grid, String name, int icon, @Nullable Key bindingOf, @Nullable Key opens) {
 			this.bindingOf = bindingOf;
 			view = new LinearLayout(palette);
 			view.setOrientation(LinearLayout.VERTICAL);
@@ -628,6 +652,12 @@ public class KeyTesterFragment extends MainActivityFragment implements KeyTester
 			bg.setCornerRadius(dp(16));
 			bg.setColor(tileFill);
 			view.setBackground(bg);
+			this.icon = new android.widget.ImageView(palette);
+			this.icon.setImageResource(icon);
+			this.icon.setImageTintList(android.content.res.ColorStateList.valueOf(pageColour()));
+			LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(24), dp(24));
+			ilp.bottomMargin = dp(4);
+			view.addView(this.icon, ilp);
 			label = text(0, 15, textPrimary, true);
 			label.setText(name);
 			label.setGravity(Gravity.CENTER);
@@ -694,6 +724,7 @@ public class KeyTesterFragment extends MainActivityFragment implements KeyTester
 				bg.setColor((int) argb.evaluate(glow, tileFill, accent));
 				int fg = (int) argb.evaluate(glow, textPrimary, onAccent);
 				label.setTextColor(fg);
+				icon.setImageTintList(android.content.res.ColorStateList.valueOf((int) argb.evaluate(glow, pageColour(), onAccent)));
 				binding.setTextColor((int) argb.evaluate(glow, textSecondary, onAccent));
 			});
 			colorAnim.start();

@@ -30,7 +30,8 @@ final class JoinAudioProcessor extends BaseAudioProcessor {
 	/** What counts as silence: about -60 dB. */
 	private static final int QUIET = 32;
 	private static final int MAX_TAIL_MS = 2000;
-	private static final int MAX_HEAD_MS = 1000;
+	/** Not final only for a test that makes the player's clock lag as far as a phone's decoder does (AfterTheJoinTest). */
+	static int maxHeadMs = 1000;
 	/** Left of the silence, so that a decay or an attack is not cut hard. */
 	private static final int KEEP_TAIL_MS = 10;
 	private static final int KEEP_HEAD_MS = 5;
@@ -75,6 +76,20 @@ final class JoinAudioProcessor extends BaseAudioProcessor {
 	private short[] out = new short[0];
 	private int outLen;
 	private Resampler resampler;
+
+	// The loudest sample that came in since it was last asked for; -1: none did.
+	private volatile int peak = -1;
+
+	/** The loudest sample decoded since the last call; -1 if none went through here. */
+	int takePeak() {
+		int p = peak;
+		peak = -1;
+		return p;
+	}
+
+	float getGain() {
+		return gain;
+	}
 
 	/** A song that starts by itself: the run of joined songs, and its format, begin with it. */
 	void start(boolean gapless, boolean level, float gain) {
@@ -204,11 +219,14 @@ final class JoinAudioProcessor extends BaseAudioProcessor {
 		if (in.length < n) in = new short[n];
 		b.asShortBuffer().get(in, 0, n);
 		b.position(b.limit());
+		int top = Math.max(0, peak);
+		for (int i = 0; i < n; i += 7) top = Math.max(top, Math.abs(in[i]));
+		peak = top;
 		outLen = 0;
 		int from = 0;
 
 		if (trimHead) {
-			int max = ms(MAX_HEAD_MS);
+			int max = ms(maxHeadMs);
 			int loud = 0;
 			while ((loud < n) && isQuiet(in[loud])) loud++;
 			loud /= ch;

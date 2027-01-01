@@ -44,6 +44,16 @@ Moved verbatim out of CLAUDE.md so it is only read when a task touches this area
   (the old fragment is gone). The current video is always row 0. From an item's menu a tap replaces, the play
   button previews; from the `YOUTUBE_ALTERNATIVES` action (FAB / All in One / key) a tap plays and the check
   button sets. Car mode never replaces (tap = play; long next taps, long previous goes back to now playing).
+- **What it searches by**: the song's Spotify title when it has one (`SpotifyOriginals`, see `share-transition-backup.md`), shown on a card
+  over the box with length, artists and album and the album's cover fading into it (`FadedArt`), and ordered by `YoutubeSearch#searchTrack`; else the video's own title. The box takes any
+  words (`search`): YouTube's predictions are the chips while typing, else "Spotify title" / "Video title", the one in use lit. On the car
+  screen the box is `createEditText`'s, so the car's own keyboard comes up. If the original is found late (`findOriginal`), the search is
+  only started again when no video is shown yet and nothing was typed: rows never move under a finger that is about to replace a video.
+- **Its shape**: one column, or with less than 480dp of height and at least 540dp of width (car, phone on its side) the controls on the left and the
+  videos on the right (`wide`). The keyboard doesn't resize the window: `onLayoutChanged` moves the card to the top and shortens it.
+  `AlternativesTest` checks each screen size, and draws them with `SHOTS` set.
+- **Add to playlist on each row** opens `PlaylistPicker` over the card (added later, same elevation), so Back closes that first; a dialog on top
+  (a new playlist's name) goes before both. The video is added without the Spotify original: it is another version. `TopPopup` is above both (36dp).
 - **Floating button settings** are `FabSettingsFragment` (rows for FAB2 to FAB6; dragging swaps each slot's
   shown/action prefs; the pill, draggable and size options sit above, via `ReorderListFragment#addSwitchRow` /
   `addSliderRow`). Sliders there use the control panel's own `appSeekBarStyle` (`newSeekBar`); switches built in
@@ -90,7 +100,12 @@ Moved verbatim out of CLAUDE.md so it is only read when a task touches this area
   next frame whenever the traversal didn't relayout, so the first version redrew (and blurred) 60 times a second on an
   idle screen (~400 mA). Surfaces are registered (`Glass.register`, done by `GlassLens.behindBars`) and drawn again only
   from `BodyLayout#onDescendantInvalidated` (something in the tab changed), `BodyLayout#draw`, and `Glass.syncSurfaces`
-  (the surface moved). Home's glass cards: `HomeWidgetView#glassSync` only when the card moved,
+  (the surface moved). What draws only inside itself is marked with `Glass.drawsInside` (Home's cards, a player's wave and time):
+  a change in it only has the surfaces drawn again whose *bar* it is under (`Glass.contentChanged`, by the rects given to
+  `Glass.register`). Go by the bar, never by the view that draws it: `FloatingBarsView` is as big as the screen, so an `invalidate()` of
+  it draws the whole screen again. The wave on Home's player card did that ten times a second, ~1100 mA on a tablet where the Music
+  tab drew ~600 (`HomeDrawsTest`). With the Diagnostic log on, `DrawMeter` writes a `POWER screen drawing` line every 15 s: frames,
+  layouts, processor and graphics time per second, and which views asked for them. Home's glass cards: `HomeWidgetView#glassSync` only when the card moved,
   `HomeBackgroundView#setOnRedraw` when the background changed.
 - **Quality** (`GLASS_QUALITY`): the lens renders at 1, 1/2 or 1/4 size (`Glass.renderScale`, 1/4 with the power saver)
   as its own compositing layer and is stretched back up.
@@ -198,7 +213,7 @@ Moved verbatim out of CLAUDE.md so it is only read when a task touches this area
 
 ## Material 3 Expressive look (Android Auto rim light, rounded window, lit bars)
 
-- **Switch**: Settings > Layout > Car screen > "Material 3 Expressive" (`AA_GOOGLE_STYLE`, on by default, car screen only; `AutoLook.on(..)` is false
+- **Switch**: Settings > Layout > Car screen > "Match Android Auto's bars" (called "Material 3 Expressive" until the whole app had that look; `AA_GOOGLE_STYLE`, on by default, car screen only; `AutoLook.on(..)` is false
   on the phone whatever the pref says). `ui/view/AutoLook` holds everything: `sync(delegate)` (from `MainActivityDelegate#init` and the pref
   listener) adds/removes the `Frame` view (the rim light round the window, elevation 20dp, takes no touches) and turns the rounded clip of
   `main_activity` (`CLIP_RADIUS_DP`, an outline provider with `clipToOutline`) on or off.
@@ -209,7 +224,37 @@ Moved verbatim out of CLAUDE.md so it is only read when a task touches this area
 - **The window's corner**: Android Auto rounds our window itself where it meets its bar, about 23dp in a photo of the user's car. The window is opaque
   black behind our own cut, so **our cut must be the smaller one** (`CLIP_RADIUS_DP`, 20): at 26 a thin black line showed round the corner between the
   two. The rim light runs at `WINDOW_RADIUS_DP` (24). The same black is why the window is not inset from the screen's edges (tried, taken back).
-- The colours (`AutoLook#rim`) are guesses from a photo of the new Android Auto screen.
+- **A shadow, never a line** (the user, after seeing both in the car): Android Auto's bar is about 7% darker than the page and has a soft shadow, no border. `GREY` goes into
+  the bars (over glass too: `paintOver`, after `Glass.paintBar`, whose own rim is left out here), and `FloatingBarsView` draws the shadow of all of them, the tool bar's as well,
+  which was cut off at the tool bar's bounds. `AutoLook#shadow` clips the bar out and keeps what casts it 1.5px inside: on the clip's soft edge it showed as a thin black line.
+  The window's edge has the same shadow falling inwards (`edge`). `CarPicturesTest.side` draws it as in the user's car (light, nav bar on the right).
+- **Reaching under Android Auto's floating bar** is not possible for our window (its display ends at the bar, see `media-screen-and-radio.md`).
+  `HOST window shape` (`MainCarActivity#logWindowShape`) says what Android Auto really gives us.
+
+### Expressive shapes and controls (second round, over the glass)
+
+- `Expressive`: the play button's shape (round square while playing), springs on press, joined rows (large outer corners, small inner ones). New buttons and
+  rows take it from there, not their own numbers. `ExpressiveSlider`: thick track, upright handle, a wave on the played part; every slider uses it.
+  `SwitchStyle`: the switch with a tick.
+- **The control panel is one line** on a phone (`ControlPanelView`, `LINE_*`): it scales itself to the width, and a row with no room (`isTight`) drops
+  rewind, fast forward and the total. `MainActivityPrefs#shortScreen` makes the bars smaller on a low screen (car, phone held sideways);
+  `MainActivityDelegate#fitBars` follows a change of height.
+- **The panel's size setting** is a factor on the size that fits (`phoneScale`), not a size cut to the line's room: on a phone the line is full at 1x, so every
+  larger size used to do nothing. Too large for one line it becomes two; a wide or car screen's row does the same (`ROW_LEAST`).
+- **A settings row with a slider or a text box** has it under the icon and the name, the value at the end of the name's line (`SettingsStyle#under`).
+  `FitTest#rowsDoNotRunIntoEachOther` opens every page and fails when two parts of a row overlap or a text touches the switch.
+- **Long menus** stay a card: at most 68% of a tall screen, scrolled inside, the content fading at the edges (`OverlayMenuView#setFitted`, not for dialogs).
+  They keep 12dp off the control panel and a bottom nav bar (`MenuStyle#covered`), and only lie over them on a screen too low for that.
+- **A page that wants the whole screen** (the transition screen's editor): `keepsOverlaysAway` + `MainActivityDelegate#setNavBarAway`; the tool bar stays.
+- A tab left while it was still coming in stayed visible behind the next pages: `ActivityDelegate#putAwayHidden`.
+- An animation that posts itself again must ask `isShown()`, not `getVisibility()`: `HomeLayoutPreview` ran on behind a hidden page.
+- **One head for every row built in code**: `SettingsLook#head` (coloured picture, name, (i)); `ReorderListFragment#head` and the pages with rows of their own
+  (Captions, Lyrics, Car mode, All in One, Diagnostic log) all call it, on a `Glass.tile` and with `Expressive.join`. Never build a title and subtitle by hand.
+  `SHOTS=<dir> [PAGES=captions,lyrics] tools/gw app-tests --tests "*ExpressiveShotsTest.pages"` (or `pagesCar`) draws those pages.
+- **What is on, under each settings heading**: `SettingsSummary` (one line per category). A new category needs its line there.
+- On a screen under 480dp wide the tool bar's Search is only its icon (`SettingsSearchChip`).
+- **Looking at every size**: `SHOTS=<dir> tools/gw app-tests --tests "*ExpressiveShotsTest.<normal|glass|small|tablet|wide|car>"`, one at a time (the start is once
+  per process).
 
 ## Settings descriptions: one short line
 
@@ -224,6 +269,9 @@ isn't stored or shared, what else has to be on for it to work, and when to turn 
   **N selected** / **All songs** for bulk actions, and **More** in the main menu. The audio control panel's repeat/shuffle/speed/timer are under Playback, as the video one's.
 - `MenuGroup.add(b, id, icon, title, handler, g -> ...)` collects the entries first: none, no child menu; one, straight into the menu (so a video with only
   "Download" has no Downloads menu). Add a new entry to a group rather than to the top. Views (`setView`, `inflate`) can't go in a group.
+- **A song in the queue** (`QueueWidget#showMenu`, Home's card and the Music tab): favorites, Add to playlist, radio, download, share and the YouTube group as in a
+  playlist, beside Play next, Play as video and Remove from queue. What saves the song takes the library's item (`songOf`), never the `MusicTrackItem`, which is gone with the queue.
+  No Options group: bookmarks, subtitles and engine are settings of the library's item and mean nothing for a queue entry.
 - **Select** is in the menu of a song in a list and of a playlist in the Playlists tab: selecting starts with that one ticked (`PlaylistsFragment#addSelect`); not offered while selecting.
 - A child menu's title is a back row (`MenuStyle#styleBack`). A menu's close handler now also runs when it is closed from one of its child menus
   (`OverlayMenuView#hide`): before, the card's outline stayed and a Home list was not drawn again.
@@ -243,3 +291,20 @@ isn't stored or shared, what else has to be on for it to work, and when to turn 
 - `ItemTouchHelper` hears a long press **before** the item's own `onLongClick`, so `startDrag()` there is a no-op: `startDragOnLongPress` asks `dragged`, else the menu opens over the drag.
 - Pinned playlists stay on top; moving one among them rewrites the order of the pins (`HomePins#reorder`), and a move over the line is refused with a popup.
 - `tools/app-tests` has `ui/PlaylistDragTest` (a finger on the real screen, list and grid), `ui/PlaylistOrderTest` and `ui/MenusTest` (prints every menu); `ScreenTest` opens the real main screen on the JVM.
+
+## The app's icon
+
+One mark for all of it: "zr" over a play sign of frosted glass, blue to teal (#0A5BF0, #0A9BE0, #05CDC4). `tools/pictures/icon.py` holds the
+shape and writes `launcher_fg` and `launcher_bg` (adaptive icon, also Android Auto's `media_service`), `launcher_mono` (themed icons), `zr_mark` (status bar, one
+colour), `fermata_bg` (the gradient elsewhere) and `docs/logo.svg`; `tools/pictures/banner.sh banner` then draws the README's banner and Android TV's
+(`drawable-nodpi/banner.png`) from the logo. Change the script, not the files.
+
+## Solid bars over web pages, the back gesture
+
+- **With "Blur over web pages" off, bars, menus and cards are solid over the YouTube tab and the browser** (they were see-through with the page sharp
+  behind them): `Glass.setOverWebPage`, told before each frame by `BodyLayout#syncGlass`, glides `solid()`; draw what is over the tab with
+  `Glass.paintBar` (not `paintOver`), a plain fill through `Glass.solidAlpha`. Fullscreen video keeps the frosted look.
+- With it on, the blur boxes were drawn above their bars when the page was scrolled inside its window: they follow `visualViewport.offsetTop` now.
+- **`PredictiveBack`**: the card, menu or page that Back would close follows the finger (Android 14+), through the activity's `OnBackPressedCallback`.
+  Cards are found by what they all are: a clickable, full size `FrameLayout` without an id on `main_activity`. Not for tabs, web pages, video or the
+  welcome pages. It moves scale and translation only, with its own animator: the pages' fades use the view's `animate()`, and one would cancel the other.

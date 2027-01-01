@@ -4,6 +4,7 @@
     <string name="offline_stall_seconds_sub">Seconds of buffering before going offline</string>
     <string name="network_restored">Connection restored</string>
     <string name="network_lost_toast">No connection. Downloaded items still play.</string>
+    <string name="car_youtube_needs_app">YouTube plays “%1$s” only in the app. Open zrAuto on the phone, then press Play.</string>
     <string name="network_item_unavailable">No connection, and this one is not downloaded.</string>
     <string name="network_start_failed">The video did not start. The connection may be too slow.</string>
     <string name="no_network_title">No connection</string>

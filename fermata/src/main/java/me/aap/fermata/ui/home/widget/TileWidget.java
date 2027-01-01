@@ -25,6 +25,8 @@ import me.aap.fermata.ui.home.HomeHost;
 import me.aap.fermata.ui.home.HomeUi;
 import me.aap.fermata.ui.home.HomeWidgetType;
 import me.aap.fermata.ui.home.HomeWidgetView;
+import me.aap.fermata.util.DiagnosticLog;
+import me.aap.fermata.util.LogCat;
 
 /**
  * A card showing a grid of round icons with a name under each (the app's pages, the All in One
@@ -139,6 +141,23 @@ abstract class TileWidget extends HomeWidgetView {
 		if (flow == null) return;
 		flow.removeAllViews();
 		fill();
+		if (isLaidOut() && !isInLayout()) flow.placeNow();
+		checkBlank();
+	}
+
+	@Override
+	protected boolean fillEmpty() {
+		if (flow == null) return false;
+		if (flow.getChildCount() == 0) {
+			DiagnosticLog.w(LogCat.HOME, "card has nothing to show", "widget=" + getType().key, "picked=" + optString("items", ""));
+			return false;
+		}
+		if (!flow.isBlank()) return false;
+		DiagnosticLog.w(LogCat.HOME, "card found without its tiles, laid out again", "widget=" + getType().key, "tiles=" + flow.getChildCount(),
+				"flow=" + flow.getWidth() + "x" + flow.getHeight(), "card=" + getWidth() + "x" + getHeight(),
+				"flowPending=" + flow.isLayoutRequested(), "columnPending=" + column.isLayoutRequested(), "cardPending=" + isLayoutRequested());
+		layOutAnew(flow);
+		return true;
 	}
 
 	/** One thing the card can show, as the picker lists it. */

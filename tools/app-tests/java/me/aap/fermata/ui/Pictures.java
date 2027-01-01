@@ -87,6 +87,10 @@ abstract class Pictures extends ScreenTest {
 	private static final String[] LYRICS = {"Streetlights count the miles for me", "Radio low, the windows down", "Every sign says somewhere else",
 			"I take the exit after town", "Midnight exit, keep the engine warm", "We were never lost, we were only late",
 			"Midnight exit, sail around the storm", "Tell the morning it can wait", "Coffee steam and dashboard glow", "One more song and then we're home"};
+	/** Of the song on the car's screen. */
+	private static final String[] SEA_LYRICS = {"Low tide on the radio", "Salt on the window, static in the air", "I keep the harbour lights in view",
+			"Turn the dial until it's you", "Salt and static, wave on wave", "Every mile a little more blue",
+			"Salt and static, all the way", "Carry me home on the morning news", "Gulls above the motorway", "One more song before the shore"};
 	List<PlayableItem> songs;
 
 	@Before
@@ -120,6 +124,7 @@ abstract class Pictures extends ScreenTest {
 		}
 		((VideoTitleCache) AddonManager.get().getAddon(VideoTitleCache.YOUTUBE_ADDON_CLASS)).cacheVideoInfo(info);
 		captions.put(SONGS[0][2], DemoLyrics.of(4000, LYRICS));
+		captions.put(SONGS[5][2], DemoLyrics.of(4000, SEA_LYRICS));
 		String[] names = {"Road trip", "Rainy evening", "Sunday slow", "Gym", "Long way home"};
 		for (int i = 0; i < names.length; i++) {
 			Playlist pl = get(a.getLib().getPlaylists().addItem(names[i]));
@@ -178,7 +183,7 @@ abstract class Pictures extends ScreenTest {
 	}
 
 	/** The small copy of a cover that the lists show, as if it had been downloaded before. */
-	private void listCover(String uri, File cover) throws Exception {
+	void listCover(String uri, File cover) throws Exception {
 		BitmapCache c = FermataApplication.get().getBitmapCache();
 		int size = ReflectionHelpers.callStaticMethod(BitmapCache.class, "getIconSize", ReflectionHelpers.ClassParameter.from(Context.class, a.getContext()));
 		String icon = ReflectionHelpers.callInstanceMethod(c, "toIconUri", ReflectionHelpers.ClassParameter.from(String.class, uri),
@@ -200,10 +205,21 @@ abstract class Pictures extends ScreenTest {
 		}
 	}
 
+	/** The UI style, and Home's cards: solid, glass or in colour. */
+	static void looks(int glass, int cards) {
+		me.aap.fermata.ui.view.Glass.applyStyle(MainActivityPrefs.get(), glass);
+		me.aap.fermata.ui.home.HomeScreen.setAllStyles(MainActivityPrefs.get(), cards);
+	}
+
 	void picture(String name) throws Exception {
 		run(6000);
 		a.getMediaSessionCallback().onSeekTo(83_000);
 		run(3000);
+		draw(name);
+	}
+
+	/** The screen as it is now. */
+	void draw(String name) throws Exception {
 		Window w = a.getAppActivity().getWindow();
 		Bitmap bm = Bitmap.createBitmap(w.getDecorView().getWidth(), w.getDecorView().getHeight(), Bitmap.Config.ARGB_8888);
 		// More than one: some of what glides moves on with every frame that is drawn.

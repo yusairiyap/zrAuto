@@ -24,8 +24,8 @@ import me.aap.fermata.R;
 /**
  * Widgets of the same size stacked on top of each other. A swipe left or right slides the top one
  * away and brings the next up (looking like a pager with a little depth); a row of dots, away
- * again a moment after the last touch, says how many there are and which one shows. In car mode
- * the dots come with two buttons, as a steering wheel can't swipe. The stack goes round: past the
+ * again a moment after the last touch, says how many there are and which one shows. The dots
+ * come with two buttons: a steering wheel can't swipe, and a row of covers keeps the swipe to itself. The stack goes round: past the
  * last widget comes the first again, and back from the first is the last.
  */
 final class HomeStackView extends FrameLayout {
@@ -241,16 +241,20 @@ final class HomeStackView extends FrameLayout {
 	private void fadeArrows(float to, long ms) {
 		for (ImageView b : new ImageView[]{prev, next}) {
 			b.animate().cancel();
-			b.animate().alpha(to).setDuration(ms).start();
+			if (to > 0f) b.setVisibility(VISIBLE);
+			b.animate().alpha(to).setDuration(ms).withEndAction(() -> {
+				if ((to <= 0f) && !cb.isCar() && !pinned() && (widgets.size() > 1)) b.setVisibility(INVISIBLE);
+			}).start();
 		}
 	}
 
 	/** The dots stay up in edit mode (and only then), and the buttons show in car mode. */
 	void syncControls() {
 		boolean many = widgets.size() > 1;
-		boolean car = cb.isCar() && many;
-		prev.setVisibility(car ? VISIBLE : GONE);
-		next.setVisibility(car ? VISIBLE : GONE);
+		// On the phone they are only there while they show: faded out, they must not take the taps meant for the card.
+		int vis = !many ? GONE : (cb.isCar() || pinned() || (prev.getAlpha() > 0f)) ? VISIBLE : INVISIBLE;
+		prev.setVisibility(vis);
+		next.setVisibility(vis);
 		dots.setVisibility(many ? VISIBLE : GONE);
 		removeCallbacks(hideDots);
 		if (many && pinned()) {
@@ -292,7 +296,13 @@ final class HomeStackView extends FrameLayout {
 		int a = e.getActionMasked();
 		if (a == MotionEvent.ACTION_DOWN) removeCallbacks(rotateTick);
 		boolean r = super.dispatchTouchEvent(e);
-		if ((a == MotionEvent.ACTION_UP) || (a == MotionEvent.ACTION_CANCEL)) scheduleRotate();
+		if ((a == MotionEvent.ACTION_UP) || (a == MotionEvent.ACTION_CANCEL)) {
+			scheduleRotate();
+			// A touch says which card is used: the dots and the buttons beside them come up for a moment.
+			if (a == MotionEvent.ACTION_UP) showDots();
+			// The touch stopped the stack half way through a turn and was no swipe: it goes on to the nearer card.
+			if (!dragging && (settle == null) && (pos != Math.round(pos))) animateTo(Math.round(pos));
+		}
 		return r;
 	}
 

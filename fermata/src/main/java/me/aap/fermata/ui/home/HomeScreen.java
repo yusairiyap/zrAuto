@@ -203,6 +203,7 @@ public final class HomeScreen implements HomeHost, HomeGridLayout.Listener, Pref
 
 		topInfo = new InfoOverlayView(ctx);
 		topInfo.setOneRow(true);
+		me.aap.fermata.ui.view.Glass.drawsInside(topInfo);
 		// The scroller's own fading edge is not used: it drew hard dark boxes at the row's ends on the car screen.
 		// The page's edge fade (a layer cleared with gradients) does the same job and is known to draw right there.
 		topInner = new HorizontalScrollView(ctx);

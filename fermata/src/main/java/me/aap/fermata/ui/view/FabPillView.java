@@ -317,14 +317,14 @@ public class FabPillView extends View implements ViewTreeObserver.OnPreDrawListe
 			boolean blurred = !videoLook && Glass.realBlur() &&
 					GlassLens.behindBars(this, canvas, cur, radius, alpha, l, lens);
 			int color = videoLook ? VideoControlsOverlay.BUTTON_BG : ArtAccent.map(pillColor);
-			Glass.paintOver(canvas, cur, radius, color, alpha, l.rimFor(Glass.RIM_FAB),
+			Glass.paintBar(canvas, cur, radius, color, alpha, l.rimFor(Glass.RIM_FAB),
 					!videoLook && (androidx.core.graphics.ColorUtils.calculateLuminance(pillColor | 0xFF000000) > 0.5),
 					getResources().getDisplayMetrics().density, glassPaint, blurred);
 			return;
 		}
 		int color = videoLook ? VideoControlsOverlay.BUTTON_BG : ArtAccent.map(pillColor);
 		paint.setColor(color);
-		paint.setAlpha(Math.round(Color.alpha(color) * alpha));
+		paint.setAlpha(Math.round((videoLook ? Color.alpha(color) : Glass.solidAlpha(Color.alpha(color))) * alpha));
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
 			// A soft shadow under the opaque pill; none under the see-through one over video, where
 			// it would show through.

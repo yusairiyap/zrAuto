@@ -335,8 +335,7 @@ public class SleepFragment extends MainActivityFragment implements ToolBarChip.H
 
 	private TextView heading(int res) {
 		TextView t = text(getString(res), 13, c.accent, true);
-		t.setAllCaps(true);
-		t.setLetterSpacing(0.08f);
+		me.aap.fermata.ui.view.Expressive.heading(t);
 		return t;
 	}
 

@@ -72,7 +72,11 @@ public final class ShareSheet implements ShareManager.Listener {
 	private FrameLayout overlay;
 	private FrameLayout card;
 	private LinearLayout list;
-	private TextView empty;
+	/** What is shown while no phone is found: a picture, a title and a line. */
+	private LinearLayout empty;
+	private Hints.Link link;
+	private TextView emptyTitle;
+	private TextView emptyText;
 	private TextView closeButton;
 	private TextView downloadsChip;
 	private boolean dismissing;
@@ -223,11 +227,23 @@ public final class ShareSheet implements ShareManager.Listener {
 
 		list = new LinearLayout(ctx);
 		list.setOrientation(LinearLayout.VERTICAL);
-		empty = text(ctx.getString(R.string.share_searching), 14, secondary, false);
-		empty.setPadding(dp(10), dp(8), dp(10), dp(8));
-		list.addView(empty);
+		empty = new LinearLayout(ctx);
+		empty.setOrientation(LinearLayout.VERTICAL);
+		empty.setGravity(Gravity.CENTER);
+		empty.setPadding(dp(16), dp(8), dp(16), dp(8));
+		link = new Hints.Link(ctx, accent, secondary);
+		empty.addView(link, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
+		emptyTitle = text("", 17, primary, true);
+		emptyTitle.setGravity(Gravity.CENTER);
+		emptyTitle.setPadding(0, dp(14), 0, dp(4));
+		empty.addView(emptyTitle);
+		emptyText = text("", 14, secondary, false);
+		emptyText.setGravity(Gravity.CENTER);
+		empty.addView(emptyText);
+		list.addView(empty, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, 1f));
 		ScrollView scroll = new ScrollView(ctx);
 		scroll.setVerticalScrollBarEnabled(false);
+		scroll.setFillViewport(true);
 		scroll.addView(list, new ViewGroup.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
 		root.addView(scroll, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f));
 
@@ -353,8 +369,19 @@ public final class ShareSheet implements ShareManager.Listener {
 			if ((t != null) && t.isActive()) anyActive = true;
 		}
 
+		switch (manager.getScan()) {
+			case NO_NETWORK -> nobody(R.drawable.network_off, false, R.string.share_no_network_title, R.string.share_no_network);
+			case NO_ANSWER -> nobody(R.drawable.network_weak, false, R.string.share_no_answer_title, R.string.share_no_answer);
+			default -> nobody(R.drawable.wifi, true, R.string.share_searching_title, R.string.share_searching);
+		}
 		empty.setVisibility(rows.isEmpty() ? View.VISIBLE : View.GONE);
 		closeButton.setText(anyActive ? R.string.share_hide : R.string.close);
+	}
+
+	private void nobody(int icon, boolean linked, int title, int msg) {
+		link.show(icon, linked);
+		emptyTitle.setText(title);
+		emptyText.setText(msg);
 	}
 
 	private Row createRow(ShareManager.Peer p) {

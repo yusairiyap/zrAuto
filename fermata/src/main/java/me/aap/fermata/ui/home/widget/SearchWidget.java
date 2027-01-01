@@ -28,6 +28,7 @@ import me.aap.fermata.ui.home.HomeHost;
 import me.aap.fermata.ui.home.HomeOption;
 import me.aap.fermata.ui.home.HomeWidgetType;
 import me.aap.fermata.ui.home.HomeWidgetView;
+import me.aap.fermata.ui.home.RowArrows;
 import me.aap.fermata.ui.view.ChipFlowLayout;
 import me.aap.utils.app.App;
 
@@ -57,6 +58,7 @@ final class SearchWidget extends HomeWidgetView {
 	private ScrollView wrap;
 	private ChipFlowLayout wrapChips;
 	private HorizontalScrollView row;
+	private RowArrows arrows;
 	private ChipFlowLayout rowChips;
 	private TextView caption;
 	private EditText field;
@@ -171,7 +173,8 @@ final class SearchWidget extends HomeWidgetView {
 				ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL));
 		LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
 		rlp.topMargin = px(CHIPS_GAP_DP);
-		body.addView(row, rlp);
+		arrows = new RowArrows(ctx, row);
+		body.addView(arrows, rlp);
 		column.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 		content.addView(column, new FrameLayout.LayoutParams(-1, -1));
 
@@ -205,6 +208,7 @@ final class SearchWidget extends HomeWidgetView {
 		pillFill.setColor(softFill());
 		if (field != null) field.setHintTextColor(color(ROLE_SECONDARY));
 		if (pill != null) pill.invalidate();
+		if (arrows != null) arrows.setTone(!lightText(), color(ROLE_PRIMARY));
 	}
 
 	@Override
@@ -248,7 +252,7 @@ final class SearchWidget extends HomeWidgetView {
 		chipsShown = !icon && (!strip || (measured && (widthDp() >= CHIPS_IN_STRIP_DP)));
 		oneRow = strip || (chipRoom() < px(TWO_ROWS_DP));
 		wrap.setVisibility((chipsShown && !oneRow) ? VISIBLE : GONE);
-		row.setVisibility((chipsShown && oneRow) ? VISIBLE : GONE);
+		arrows.setVisibility((chipsShown && oneRow) ? VISIBLE : GONE);
 		fillChips();
 		if (chipsShown && shownQueries.isEmpty() && fieldText().isEmpty()) showHistory();
 	}

@@ -75,6 +75,33 @@ jobs:
           ./gradlew fermata:packageAutoReleaseUniversalApk -PABI=armeabi-v7a --build-cache -PAPP_NAME=zrAuto
           mv "$out"/*.apk "dist/zrauto-${APP_VERSION}-arm.apk"
 
+      # Without the CI_KEYSTORE secret a build is signed with a key anyone can make from this repository
+      # (res/build_jks.gradle): fine to try, but never to publish, as the key cannot be changed afterwards.
+      - name: Check that it has the project's own signature
+        run: |
+          signer=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          for apk in dist/*.apk; do
+            print=$("$signer" verify --print-certs "$apk" | grep -m1 "SHA-256" | awk '{print $NF}')
+            echo "$apk $print"
+            [ -n "$print" ] || exit 1
+            if [ "$print" = "b3cc396100bb8eabb8c4b1ee64e00512259e3ede0ab7aa52c15e1a5608bf2c38" ]; then
+              echo "::error::Signed with the public built-in key: add the CI_KEYSTORE secrets"
+              exit 1
+            fi
+          done
+
+      # docs/releases/<version>.md when there is one, else GitHub's own list of changes.
+      - name: Find the release notes
+        id: notes
+        run: |
+          notes="docs/releases/${APP_VERSION}.md"
+          if [ -f "$notes" ]; then
+            echo "path=$notes" >> "$GITHUB_OUTPUT"
+            echo "generate=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "generate=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -83,4 +110,5 @@ jobs:
           files: |
             dist/zrauto-${{ env.APP_VERSION }}-arm64.apk
             dist/zrauto-${{ env.APP_VERSION }}-arm.apk
-          generate_release_notes: true
+          body_path: ${{ steps.notes.outputs.path }}
+          generate_release_notes: ${{ steps.notes.outputs.generate }}

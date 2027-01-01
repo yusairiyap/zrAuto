@@ -27,6 +27,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import me.aap.fermata.R;
+import me.aap.fermata.discover.RadioPlayer;
+import me.aap.fermata.discover.VideoItem;
 import me.aap.fermata.media.lib.ExtRoot;
 import me.aap.fermata.media.lib.MediaLib;
 import me.aap.fermata.media.lib.MediaLib.Item;
@@ -220,6 +222,7 @@ public class MusicQueue extends ExtRoot {
 			if ((first >= 0) && (first < added.size())) playOrder(added.get(first));
 		}
 
+		RadioPlayer.get().queueReplaced(isRadio(items));
 		changed();
 		return added;
 	}
@@ -237,11 +240,32 @@ public class MusicQueue extends ExtRoot {
 	private static String listNameOf(List<? extends PlayableItem> items) {
 		if (items.isEmpty()) return null;
 		MediaLib.BrowsableItem p = items.get(0).getParent();
-		if ((p instanceof MediaLib.Playlist) || (p instanceof MediaLib.Favorites)) {
+		if ((p instanceof MediaLib.Playlist) || (p instanceof MediaLib.Favorites) || (p instanceof VideoItem.Source)) {
 			String n = p.getName();
 			return ((n == null) || n.isEmpty()) ? null : n;
 		}
 		return null;
+	}
+
+	private static boolean isRadio(List<? extends PlayableItem> items) {
+		return !items.isEmpty() && (items.get(0).getParent() instanceof VideoItem.Source s) && s.radio;
+	}
+
+	/**
+	 * Appends {@code items}, and lets go of what was played long before {@code playing} (all but the last {@code keep} of
+	 * it): a radio goes on for hours, and its queue is saved and drawn as a whole.
+	 */
+	public List<MusicTrackItem> addTrimmed(List<? extends PlayableItem> items, MusicTrackItem playing, int keep) {
+		synchronized (this) {
+			List<MusicTrackItem> order = playOrder(null);
+			int drop = order.indexOf(playing) - keep;
+			if (drop > 0) {
+				List<MusicTrackItem> old = new ArrayList<>(order.subList(0, drop));
+				tracks.removeAll(old);
+				if (shuffleOrder != null) shuffleOrder.removeAll(old);
+			}
+		}
+		return add(items);
 	}
 
 	/** Appends {@code items} to the queue, and to the end of its shuffled order too, if any. */
@@ -406,12 +430,24 @@ public class MusicQueue extends ExtRoot {
 			insertAfterLast = null;
 			shuffleOrder = null;
 		}
+		RadioPlayer.get().queueReplaced(false);
 		changed();
 	}
 
 	/** A track's own info (title, artist) changed: saved, and shown by the listeners. */
 	void trackChanged(MusicTrackItem t) {
 		if (indexOf(t) == -1) return;
+		save();
+		for (Listener l : new ArrayList<>(listeners)) l.onQueueChanged(this);
+	}
+
+	/** Channels that were looked up: saved and shown once for all of them, not once for each. */
+	private void channelsFound(Map<MusicTrackItem, String> found) {
+		boolean changed = false;
+		for (Map.Entry<MusicTrackItem, String> e : found.entrySet()) {
+			if (e.getKey().updateInfo(null, e.getValue()) && (indexOf(e.getKey()) != -1)) changed = true;
+		}
+		if (!changed) return;
 		save();
 		for (Listener l : new ArrayList<>(listeners)) l.onQueueChanged(this);
 	}
@@ -426,6 +462,7 @@ public class MusicQueue extends ExtRoot {
 	/** When a video's channel was last asked for, so a failed look-up is not repeated more than every few minutes. */
 	private static final Map<String, Long> CHANNEL_TRIED = new ConcurrentHashMap<>();
 	private long channelScan;
+	private volatile boolean lookingUp;
 
 	/**
 	 * A YouTube song queued from a list or a search was never played, so its channel is not known and its row stayed
@@ -436,7 +473,8 @@ public class MusicQueue extends ExtRoot {
 		long now = SystemClock.uptimeMillis();
 		List<MusicTrackItem> missing = new ArrayList<>();
 		synchronized (this) {
-			if ((now - channelScan) < 1500) return;
+			// One at a time: a long list had as many threads as parts, all asking at once.
+			if (lookingUp || ((now - channelScan) < 1500)) return;
 			channelScan = now;
 			for (MusicTrackItem t : tracks) {
 				String vid = t.getVideoId();
@@ -449,10 +487,14 @@ public class MusicQueue extends ExtRoot {
 			}
 		}
 		if (missing.isEmpty()) return;
+		lookingUp = true;
 
 		Thread th = new Thread(() -> {
 			android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
 			Handler main = new Handler(Looper.getMainLooper());
+			Map<MusicTrackItem, String> found = new java.util.LinkedHashMap<>();
+			long told = SystemClock.uptimeMillis();
+			try {
 			for (MusicTrackItem t : missing) {
 				String vid = t.getVideoId();
 				String channel = null;
@@ -469,8 +511,22 @@ public class MusicQueue extends ExtRoot {
 					if (v != null) channel = v.channel;
 				}
 				if (channel == null) continue;
-				String ch = channel;
-				main.post(() -> t.setInfo(null, ch));
+				found.put(t, channel);
+				if ((SystemClock.uptimeMillis() - told) < 1000) continue;
+				told = SystemClock.uptimeMillis();
+				Map<MusicTrackItem, String> part = found;
+				found = new java.util.LinkedHashMap<>();
+				main.post(() -> channelsFound(part));
+			}
+			} finally {
+			Map<MusicTrackItem, String> rest = found;
+			if (!rest.isEmpty()) main.post(() -> channelsFound(rest));
+			// The next part of the list.
+			main.post(() -> {
+				lookingUp = false;
+				channelScan = 0;
+				lookUpMissingChannels();
+			});
 			}
 		}, "queue-channel-lookup");
 		th.setDaemon(true);

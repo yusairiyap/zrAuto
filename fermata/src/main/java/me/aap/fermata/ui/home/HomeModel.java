@@ -80,15 +80,6 @@ public final class HomeModel {
 	@Nullable
 	private String saved;
 	private final Runnable saveNow = this::save;
-	/**
-	 * Set once a backup has been written over the preferences: the app is about to close, and a model that
-	 * still holds the old layout must not write it back over the restored one.
-	 */
-	private static volatile boolean frozen;
-
-	public static void freeze(boolean on) {
-		frozen = on;
-	}
 
 	/** The phone's layout, or the car screen's own ({@code car}); they never share anything. */
 	public HomeModel(MainActivityPrefs prefs, boolean car) {
@@ -181,6 +172,8 @@ public final class HomeModel {
 				String type = io.getString("type");
 				if (HomeWidgets.find(type) == null) continue; // A widget this build doesn't have.
 				JSONObject opts = io.optJSONObject("o");
+				// Recently played had an option for it before Most played was a widget of its own.
+				if (type.equals("recent") && (opts != null) && (opts.remove("order") instanceof Integer order) && (order == 1)) type = "most";
 				c.items.add(new Item(io.getString("id"), type, (opts != null) ? opts : new JSONObject()));
 			}
 			if (c.items.isEmpty()) continue;
@@ -404,7 +397,6 @@ public final class HomeModel {
 
 	public void save() {
 		App.get().getHandler().removeCallbacks(saveNow);
-		if (frozen) return;
 		try {
 			JSONArray now = cellsJson();
 			if (layout != null) arrangements.put(layout, now);

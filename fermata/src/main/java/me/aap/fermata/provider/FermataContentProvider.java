@@ -10,8 +10,12 @@ import android.content.ContentProvider;
 import android.content.ContentValues;
 import android.database.Cursor;
 import android.database.MatrixCursor;
+import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
+import android.system.ErrnoException;
+import android.system.Os;
+import android.system.OsConstants;
 import android.util.Base64;
 
 import androidx.annotation.NonNull;
@@ -86,7 +90,7 @@ public class FermataContentProvider extends ContentProvider {
 
 			switch (s) {
 				case "file" -> {
-					return ParcelFileDescriptor.open(new File(u.toString().substring(6)), MODE_READ_ONLY);
+					return picture(ParcelFileDescriptor.open(new File(u.toString().substring(6)), MODE_READ_ONLY), uri);
 				}
 				case "http", "https" -> {
 					try {
@@ -99,8 +103,17 @@ public class FermataContentProvider extends ContentProvider {
 						throw new FileNotFoundException(msg);
 					}
 				}
+				case IconTile.SCHEME -> {
+					return IconTile.open(u);
+				}
+				case CoverArt.SCHEME -> {
+					return CoverArt.open(u);
+				}
+				case StationArt.SCHEME -> {
+					return StationArt.open(u);
+				}
 				case SCHEME_CONTENT, SCHEME_ANDROID_RESOURCE -> {
-					return FermataApplication.get().getBitmapCache().openResourceImage(u);
+					return picture(FermataApplication.get().getBitmapCache().openResourceImage(u), uri);
 				}
 			}
 		} else if (pref.equals(ADDON_PREF)) {
@@ -108,6 +121,35 @@ public class FermataContentProvider extends ContentProvider {
 		}
 
 		throw new FileNotFoundException(uri.toString());
+	}
+
+	/**
+	 * {@code fd}, if there is a picture in it. Any app may ask (Android Auto does, for the covers) and says itself which file: without
+	 * this it got whatever zrAuto can read, its settings and logins too.
+	 */
+	private static ParcelFileDescriptor picture(@Nullable ParcelFileDescriptor fd, Uri uri) throws FileNotFoundException {
+		if (fd == null) throw new FileNotFoundException(uri.toString());
+		boolean ok = false;
+		try {
+			BitmapFactory.Options o = new BitmapFactory.Options();
+			o.inJustDecodeBounds = true;
+			// The offset is shared with whoever gets it: back to where it was.
+			long at = Os.lseek(fd.getFileDescriptor(), 0, OsConstants.SEEK_CUR);
+			BitmapFactory.decodeFileDescriptor(fd.getFileDescriptor(), null, o);
+			Os.lseek(fd.getFileDescriptor(), at, OsConstants.SEEK_SET);
+			ok = (o.outWidth > 0) && (o.outHeight > 0);
+		} catch (ErrnoException ex) {
+			Log.e(ex, "Can't look into ", uri);
+		} finally {
+			if (!ok) {
+				try {
+					fd.close();
+				} catch (java.io.IOException ignore) {
+				}
+			}
+		}
+		if (!ok) throw new FileNotFoundException("Not a picture: " + uri);
+		return fd;
 	}
 
 	@Override

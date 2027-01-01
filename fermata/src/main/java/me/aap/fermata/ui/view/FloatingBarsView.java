@@ -165,6 +165,15 @@ public class FloatingBarsView extends View implements ViewTreeObserver.OnPreDraw
 			}
 		}
 
+		RectF newTool = new RectF();
+		float newToolA = 0f;
+		View tb = a.getToolBar();
+		if ((tb != null) && AutoLook.on(a) && !ToolBarPill.isMerged(tb) && ToolBarPill.getPillRect(tb, newTool)) {
+			newToolA = barAlpha(tb);
+			toolRadius = ToolBarPill.getRadius(tb, newTool);
+			newTool.offset(tb.getX() - getLeft(), tb.getY() - getTop());
+		}
+
 		int pos = nb.getPosition();
 
 		// Over a tab running its own (blurred) background under the bars, the pill turns into frosted
@@ -198,9 +207,11 @@ public class FloatingBarsView extends View implements ViewTreeObserver.OnPreDraw
 			newFadeTop = Math.max(0f, Math.min(base - fadeLen, getHeight() - fadeEdge));
 		}
 
-		if ((glass != newGlass) || !main.equals(tmp) || !aux.equals(newAux) || (mainAlpha != newMainA)
+		if ((toolAlpha != newToolA) || !tool.equals(newTool) || (glass != newGlass) || !main.equals(tmp) || !aux.equals(newAux) || (mainAlpha != newMainA)
 				|| (auxAlpha != newAuxA) || (dividerAlpha != newDivA) || (dividerPos != newDivPos)
 				|| (fadeAlpha != newFadeA) || (fadeTop != newFadeTop) || (navPos != pos)) {
+			tool.set(newTool);
+			toolAlpha = newToolA;
 			main.set(tmp);
 			aux.set(newAux);
 			mainAlpha = newMainA;
@@ -270,6 +281,8 @@ public class FloatingBarsView extends View implements ViewTreeObserver.OnPreDraw
 	@Override
 	protected void onDraw(@NonNull Canvas canvas) {
 		drawFade(canvas);
+		// The tool bar paints its own pill, but its shadow would be cut off at its bounds.
+		if (toolAlpha > 0f) drawShadow(canvas, tool, toolRadius, toolAlpha);
 		drawPill(canvas, aux, auxAlpha);
 		drawPill(canvas, main, mainAlpha);
 
@@ -280,10 +293,18 @@ public class FloatingBarsView extends View implements ViewTreeObserver.OnPreDraw
 		}
 	}
 
+	/** The tool bar's pill in the Android Auto look, for its shadow. */
+	private final RectF tool = new RectF();
+	private float toolAlpha;
+	private float toolRadius;
 	private final Paint glassPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 	// One lens per pill (the main one and the side layout's control panel), made on first use.
 	private final GlassLens[] mainLens = new GlassLens[1];
 	private final GlassLens[] auxLens = new GlassLens[1];
+
+	private void drawShadow(Canvas canvas, RectF r, float radius, float alpha) {
+		AutoLook.shadow(canvas, r, radius, alpha, getResources().getDisplayMetrics().density, AutoLook.isLight(pillColor), glassPaint);
+	}
 
 	private void drawPill(Canvas canvas, RectF r, float alpha) {
 		int pillColor = ArtAccent.map(this.pillColor);
@@ -294,10 +315,10 @@ public class FloatingBarsView extends View implements ViewTreeObserver.OnPreDraw
 		}
 		boolean auto = !Glass.onBars() && AutoLook.on(this);
 		float radius = AutoLook.barRadius(this, r, maxRadius);
+		if (AutoLook.on(this)) drawShadow(canvas, r, radius, alpha);
 		if (auto) {
 			// Android Auto look: a dark panel with a lit edge, no drop shadow.
-			AutoLook.paintPill(canvas, r, radius, pillColor, alpha,
-					getResources().getDisplayMetrics().density, pillPaint);
+			AutoLook.paintPill(canvas, r, radius, pillColor, alpha, pillPaint);
 			return;
 		}
 		if (Glass.onBars()) {
@@ -305,14 +326,15 @@ public class FloatingBarsView extends View implements ViewTreeObserver.OnPreDraw
 			Glass.Look l = Glass.look();
 			boolean blurred = Glass.realBlur() &&
 					GlassLens.behindBars(this, canvas, r, radius, alpha, l, (r == main) ? mainLens : auxLens);
-			Glass.paintOver(canvas, r, radius, pillColor, alpha, l.rimFor(Glass.RIM_NAV),
+			Glass.paintBar(canvas, r, radius, pillColor, alpha, AutoLook.on(this) ? l.withoutRim() : l.rimFor(Glass.RIM_NAV),
 					androidx.core.graphics.ColorUtils.calculateLuminance(pillColor | 0xFF000000) > 0.5,
 					getResources().getDisplayMetrics().density, glassPaint, blurred);
+			if (AutoLook.on(this)) AutoLook.paintOver(canvas, r, radius, pillColor, alpha, glassPaint);
 			return;
 		}
 		pillPaint.setColor(pillColor);
 		float fill = Color.alpha(pillColor) + (GLASS_ALPHA - Color.alpha(pillColor)) * glass;
-		pillPaint.setAlpha(Math.round(fill * alpha));
+		pillPaint.setAlpha(Math.round(Glass.solidAlpha(Math.round(fill)) * alpha));
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
 			// The shadow fades with the pill: left at full strength, it lingers as a grey smear
 			// while the pill itself is already fading or sliding away. None under the glass look,

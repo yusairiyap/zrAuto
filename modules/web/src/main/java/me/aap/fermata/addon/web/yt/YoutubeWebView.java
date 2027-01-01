@@ -296,6 +296,47 @@ public class YoutubeWebView extends FermataWebView {
 	}
 
 	/**
+	 * YouTube's ambient mode paints a blurred copy of the video on a canvas larger than the video, meant to glow behind it.
+	 * On the page in the WebView it lay over what is under the player as a black box. Hidden by its name where it has one we
+	 * know, and by what it is: a canvas that reaches well past the video on every side it can. Looked for again as YouTube
+	 * makes it anew with each video.
+	 */
+	private void hideAmbientLight() {
+		evaluateJavascript("""
+				(function() {
+				  if (window.__zrAmbient || !document.head) return;
+				  var s = document.createElement('style');
+				  s.textContent = '[class*=cinematic i]:not(:has(video,a,button)),[id*=cinematic i]:not(:has(video,a,button)){display:none!important}';
+				  document.head.appendChild(s);
+				  function look() {
+				    if (window.__fermataPageHidden ? window.__fermataPageHidden() : document.hidden) return;
+				    var v = document.querySelector('video'), l = document.getElementsByTagName('canvas');
+				    if (!v) return;
+				    var r = v.getBoundingClientRect();
+				    if (!r.width || !r.height) return;
+				    // That light was also what was behind the video: without it the page scrolled past beside a square one. Black, as the
+				    // bars of a video are, on what holds the video and is as high as it is.
+				    if (location.pathname === '/watch') {
+				      for (var p = v.parentElement; p && (p !== document.body); p = p.parentElement) {
+				        var b = p.getBoundingClientRect();
+				        if (b.height > r.height * 1.1) break;
+				        if ((b.width > r.width) && (b.height >= r.height * 0.9)) p.style.setProperty('background-color', '#000', 'important');
+				      }
+				    }
+				    for (var i = 0; i < l.length; i++) {
+				      var c = l[i].getBoundingClientRect();
+				      if ((l[i].style.display !== 'none') && (c.width > r.width * 1.2) && (c.height > r.height * 1.2) &&
+				          (c.top < r.bottom) && (c.bottom > r.bottom)) l[i].style.setProperty('display', 'none', 'important');
+				    }
+				  }
+				  window.__zrAmbient = look;
+				  look();
+				  document.addEventListener('playing', function() { look(); setTimeout(look, 600); setTimeout(look, 2500); }, true);
+				  setInterval(look, 2000);
+				})()""", null);
+	}
+
+	/**
 	 * Paints YouTube's page background (and its sticky header, chip bar and bottom bar) in the
 	 * app's own background colour, so the page blends into the screen around it -- the floating
 	 * tool bar, the status bar and the top fade are all that colour -- rather than YouTube's own
@@ -305,6 +346,7 @@ public class YoutubeWebView extends FermataWebView {
 	 * player itself is never touched.
 	 */
 	private void injectThemeBackground() {
+		hideAmbientLight();
 		TypedArray ta = getContext().obtainStyledAttributes(
 				new int[]{android.R.attr.colorBackground});
 		int bg = ta.getColor(0, 0);
@@ -1974,12 +2016,16 @@ public class YoutubeWebView extends FermataWebView {
 				""".formatted(next ? 1 : 0), null));
 	}
 
+	/** The video's length; 0 while it is not known, or an advert plays (whose length is not the video's). */
 	FutureSupplier<Long> getDuration() {
-		return getMilliseconds("duration");
+		return getMilliseconds("(function(){var v = document.querySelector('video'), p = document.querySelector('#movie_player') || " +
+				"document.querySelector('.html5-video-player'), c = p && p.classList;" +
+				"if (window.__fermataAdShowing || (c && (c.contains('ad-showing') || c.contains('ad-interrupting')))) return 0;" +
+				"return (v && isFinite(v.duration)) ? v.duration : 0})();");
 	}
 
 	FutureSupplier<Long> getPosition() {
-		return getMilliseconds("currentTime");
+		return getMilliseconds("(function(){var v = document.querySelector('video'); return (v != null) ? v.currentTime : 0})();");
 	}
 
 	/**
@@ -2221,12 +2267,10 @@ public class YoutubeWebView extends FermataWebView {
 				"})();");
 	}
 
-	private FutureSupplier<Long> getMilliseconds(String value) {
+	private FutureSupplier<Long> getMilliseconds(String js) {
 		Promise<Long> p = new Promise<>();
 		evaluateJavascript(
-				"(function(){var v = document.querySelector('video'); return (v != null) ? v." + value +
-						" : 0})();",
-				v -> {
+				js, v -> {
 					try {
 						p.complete((long) (Double.parseDouble(v) * 1000));
 					} catch (NumberFormatException ex) {

@@ -32,14 +32,26 @@ public interface VideoTitleCache {
 		return null;
 	}
 
+	/** The title kept of {@code videoId}, or null. Any thread. */
+	@Nullable
+	default String getCachedTitle(String videoId) {
+		return null;
+	}
+
+	/** The YouTube addon, if it is there. */
+	@Nullable
+	static VideoTitleCache get() {
+		for (FermataAddon a : AddonManager.get().getAddons()) {
+			if (a instanceof VideoTitleCache c) return c;
+		}
+		return null;
+	}
+
 	/**
 	 * A {@code youtube:<videoId>} item is about to be added to Favorites or a Playlist: keeps the
 	 * channel/duration the player reported while playing it, if it did.
 	 */
 	void recordAddedVideo(String videoId);
-
-	/** What is stored was replaced from outside (a backup was restored): what is held of it in memory is read again. */
-	void storedVideosReplaced();
 
 	final class VideoInfo {
 		@Nullable
@@ -58,6 +70,19 @@ public interface VideoTitleCache {
 			this.artist = artist;
 			this.album = album;
 			this.durationMs = durationMs;
+		}
+	}
+
+	/** Has the YouTube addon keep what it does not know yet of {@code videoId}: null for what is known already, or not known here either. */
+	static void fill(String videoId, @Nullable String title, @Nullable String artist, long durationMs) {
+		for (FermataAddon a : AddonManager.get().getAddons()) {
+			if (!(a instanceof VideoTitleCache c)) continue;
+			VideoInfo known = c.getCachedVideoInfo(videoId);
+			if ((known != null) && (known.artist != null) && !known.artist.isEmpty()) artist = null;
+			if ((title != null) || (artist != null)) {
+				c.cacheVideoInfo(java.util.Collections.singletonMap(videoId, new VideoInfo(title, artist, null, durationMs)));
+			}
+			return;
 		}
 	}
 

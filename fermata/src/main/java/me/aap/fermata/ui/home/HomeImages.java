@@ -12,13 +12,21 @@ import android.widget.LinearLayout;
 import androidx.annotation.Nullable;
 
 import me.aap.fermata.R;
+import me.aap.fermata.discover.Song;
 import me.aap.fermata.media.lib.MediaLib;
+import me.aap.fermata.provider.StationArt;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.utils.async.FutureSupplier;
 
 /** Loads cover art and thumbnails into the widgets' image views, with a small cache of its own. */
 public final class HomeImages {
-	private static final LruCache<String, Bitmap> cache = new LruCache<>(64);
+	/** By size, in KB: 64 station covers, whatever their size, were 40 MB kept for good. */
+	private static final LruCache<String, Bitmap> cache = new LruCache<>(20 * 1024) {
+		@Override
+		protected int sizeOf(String key, Bitmap bm) {
+			return Math.max(1, bm.getAllocationByteCount() / 1024);
+		}
+	};
 
 	private HomeImages() {
 	}
@@ -89,6 +97,39 @@ public final class HomeImages {
 			if (pv.getAlpha() < 1f) return true;
 		}
 		return false;
+	}
+
+	/** Shows the cover of a radio station (see {@link StationArt}) in {@code v}; what it shows stays until that is there. */
+	public static void loadStation(ImageView v, Song station) {
+		String key = StationArt.uri(station).toString();
+		if (key.equals(v.getTag(R.id.home_image_key))) return;
+		v.setTag(R.id.home_image_key, key);
+		v.setTag(R.id.home_image_item, null);
+		v.animate().cancel();
+		v.setAlpha(1f);
+		Bitmap have = cached(key);
+		if (have != null) {
+			v.setImageBitmap(have);
+			return;
+		}
+		android.graphics.drawable.Drawable old = v.getDrawable();
+		StationArt.load(station).onSuccess(bm -> {
+			put(key, bm);
+			if (!key.equals(v.getTag(R.id.home_image_key))) return;
+			if ((old == null) && !fadingIn(v)) {
+				v.setImageBitmap(bm);
+				v.setAlpha(0f);
+				v.animate().alpha(1f).setDuration(220).start();
+			} else if (old == null) {
+				v.setImageBitmap(bm);
+			} else {
+				// The plain cover becomes the one with the songs' pictures.
+				android.graphics.drawable.TransitionDrawable t = new android.graphics.drawable.TransitionDrawable(new android.graphics.drawable.Drawable[]{
+						old, new android.graphics.drawable.BitmapDrawable(v.getResources(), bm)});
+				v.setImageDrawable(t);
+				t.startTransition(260);
+			}
+		});
 	}
 
 	/** Shows the item's own picture (its icon uri) in {@code v}. */

@@ -151,8 +151,7 @@ public class AmbienceFragment extends MainActivityFragment implements ToolBarChi
 		sounds.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
 		sounds.setTypeface(Typeface.DEFAULT_BOLD);
 		sounds.setTextColor(accent);
-		sounds.setAllCaps(true);
-		sounds.setLetterSpacing(0.08f);
+		me.aap.fermata.ui.view.Expressive.heading(sounds);
 		sounds.setPadding(px(4), px(22), 0, px(8));
 		content.addView(sounds);
 
@@ -385,6 +384,7 @@ public class AmbienceFragment extends MainActivityFragment implements ToolBarChi
 			bar = new SeekBar(ctx);
 		}
 		bar.setPadding(px(12), 0, px(12), 0);
+		me.aap.fermata.ui.view.ExpressiveSlider.apply(bar);
 		return bar;
 	}
 

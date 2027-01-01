@@ -56,6 +56,8 @@ import me.aap.fermata.media.pref.BrowsableItemPrefs;
 import me.aap.fermata.media.service.FermataServiceUiBinder;
 import me.aap.fermata.media.service.MediaSessionCallback;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
+import me.aap.fermata.ui.view.ExpressiveSlider;
+import me.aap.fermata.ytdl.YtDownloads;
 import me.aap.fermata.ui.view.TopToast;
 import me.aap.fermata.ui.home.HomeArt;
 import me.aap.fermata.ui.home.HomeBlur;
@@ -82,6 +84,8 @@ final class MediaWidget extends HomeWidgetView {
 	private static final long TICK_MS = 500;
 	/** Room beside the cover below which a wide card is laid out tight (see applyMode). */
 	private static final int TIGHT_DP = 300;
+	/** So far past the start of the words the last of the cover reaches. */
+	private static final int COVER_PAST_DP = 28;
 	/** The name and artist lines of a wide card, at the top (20sp + 14sp). */
 	private static final int TEXTS_DP = 46;
 	/** The card is tight: the chip shows only its icon. */
@@ -105,6 +109,7 @@ final class MediaWidget extends HomeWidgetView {
 	private ImageView play;
 	private ProgressBar playLoading;
 	private FrameLayout playBox;
+	private me.aap.fermata.ui.view.Expressive.PlayShape playShape;
 	private ImageView shuffle;
 	private ImageView repeat;
 	/** The size in dp of the shuffle and repeat buttons, wherever they sit. */
@@ -172,6 +177,12 @@ final class MediaWidget extends HomeWidgetView {
 			post(MediaWidget.this::refreshDuration);
 		}
 	};
+
+	@Nullable
+	private MusicQueue watched;
+	private final MusicQueue.Listener queueListener = q -> post(() -> {
+		if ((shown != null) && isActive()) loadWords(shown);
+	});
 
 	MediaWidget(HomeHost host, HomeWidgetType type) {
 		super(host, type);
@@ -258,6 +269,8 @@ final class MediaWidget extends HomeWidgetView {
 		timeAll.setGravity(Gravity.END);
 		timesRow.addView(timeNow, new LinearLayout.LayoutParams(0, -2, 1f));
 		timesRow.addView(timeAll, new LinearLayout.LayoutParams(0, -2, 1f));
+		me.aap.fermata.ui.view.Glass.drawsInside(timeNow);
+		me.aap.fermata.ui.view.Glass.drawsInside(timeAll);
 		seekBlock.addView(timesRow, new LinearLayout.LayoutParams(-1, -2));
 		content.addView(seekBlock);
 
@@ -267,7 +280,7 @@ final class MediaWidget extends HomeWidgetView {
 		prev = iconButton(R.drawable.prev, 44, ROLE_ICON, R.string.action_prev, this::onPrev);
 		next = iconButton(R.drawable.next, 44, ROLE_ICON, R.string.action_next, this::onNext);
 		playBox = new FrameLayout(ctx);
-		playBox.setBackground(HomeUi.pressable(0x33000000, host.palette().playFill | 0xFF000000, px(28)));
+		playShape = new me.aap.fermata.ui.view.Expressive.PlayShape(playBox, host.palette().playFill | 0xFF000000, 0x33000000, px(52));
 		play = new ImageView(ctx);
 		play.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
 		int pp = px(13);
@@ -455,6 +468,12 @@ final class MediaWidget extends HomeWidgetView {
 		int wideBottom = px(12) + (showSeek ? px(26) + ((extrasAt == 2) ? px(ex) : px(18)) : 0);
 		if (mode == LARGE_WIDE) {
 			int room = h - wideTop - wideBottom;
+			if ((extrasAt == 2) && (room < px(pl))) {
+				// Too short for a row of its own under the seek bar: shuffle and repeat give their place to larger controls.
+				extrasAt = 0;
+				wideBottom = px(12) + px(26) + px(18) + px(5);
+				room = h - wideTop - wideBottom;
+			}
 			if ((room > 0) && (px(pl) > room)) {
 				float f = Math.max(0.7f, room / (float) px(pl));
 				ex = Math.round(ex * f);
@@ -469,7 +488,10 @@ final class MediaWidget extends HomeWidgetView {
 
 		thumb.setVisibility(strip && !hid ? VISIBLE : GONE);
 		art.setVisibility(strip || hid ? GONE : VISIBLE);
-		art.setFade(mode == LARGE_WIDE ? FadeImageView.RIGHT : FadeImageView.BOTTOM);
+		// Beside the words the cover is all but gone where they start: one with words of its own made them unreadable. It is cut
+		// to what is left of it, so its middle shows and not only its left edge.
+		int artWide = (mode == LARGE_WIDE) ? Math.min(artSide, left + px(COVER_PAST_DP)) : artSide;
+		art.setFade(mode == LARGE_WIDE ? FadeImageView.RIGHT : FadeImageView.BOTTOM, (artWide > 0) ? Math.min(1f, left / (float) artWide) : 1f);
 		artBusy.setVisibility(strip ? GONE : artBusy.getVisibility());
 		prev.setVisibility((mode == STRIP_SMALL) ? GONE : VISIBLE);
 		next.setVisibility((mode == STRIP_SMALL) ? GONE : VISIBLE);
@@ -511,7 +533,7 @@ final class MediaWidget extends HomeWidgetView {
 				controls.setLayoutParams(lp(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, 0, 0, px(8)));
 			}
 			case LARGE_WIDE -> {
-				art.setLayoutParams(lp(artSide, -1, Gravity.START, 0, 0, 0, 0));
+				art.setLayoutParams(lp(artWide, -1, Gravity.START, 0, 0, 0, 0));
 				// The name on top (clear of the chip), the controls in the middle of the right half, the
 				// seek bar under them.
 				// The words' chip needs about 132dp beside the name, the icon-only one (car screen, low density) about 48dp.
@@ -553,7 +575,9 @@ final class MediaWidget extends HomeWidgetView {
 			lp.width = px(pl);
 			lp.height = px(pl);
 			playBox.setLayoutParams(lp);
-			playBox.setBackground(HomeUi.pressable(0x33000000, host.palette().playFill | 0xFF000000, px(pl) / 2f));
+			playShape.setSize(px(pl));
+			int pp = px(pl * 0.25f);
+			play.setPadding(pp, pp, pp, pp);
 		}
 	}
 
@@ -621,11 +645,20 @@ final class MediaWidget extends HomeWidgetView {
 		a.getMediaServiceBinder().addBroadcastListener(itemListener);
 		BufferingIndicator.addListener(bufferingListener);
 		a.getPrefs().addBroadcastListener(coverHideListener);
+		watch(MusicPlayer.getQueue(a));
 		syncItem();
 		// Hide cover switched while Home was away (on the Music tab): the cover follows at once, not
 		// only with the next song.
 		if ((shownArt != null) && (artHidden != me.aap.fermata.ui.view.CoverHide.isOn())) setArt(shownArt);
 		syncState();
+	}
+
+	/** The queue looks up the channels it does not know; made only when something is queued, so it is asked for with every song. */
+	private void watch(@Nullable MusicQueue q) {
+		if (q == watched) return;
+		if (watched != null) watched.removeListener(queueListener);
+		watched = q;
+		if (q != null) q.addListener(queueListener);
 	}
 
 	@Override
@@ -635,6 +668,7 @@ final class MediaWidget extends HomeWidgetView {
 		a.getMediaServiceBinder().removeBroadcastListener(itemListener);
 		BufferingIndicator.removeListener(bufferingListener);
 		a.getPrefs().removeBroadcastListener(coverHideListener);
+		watch(null);
 		removeCallbacks(ticker);
 	}
 
@@ -651,6 +685,7 @@ final class MediaWidget extends HomeWidgetView {
 	private void syncItem() {
 		if (title == null) return;
 		MainActivityDelegate a = act();
+		if (isActive()) watch(MusicPlayer.getQueue(a));
 		PlayableItem pi = HomeArt.displayItem(a);
 		boolean idleNow = (pi != null) && HomeArt.isIdle(a);
 		if (pi == null) {
@@ -669,6 +704,8 @@ final class MediaWidget extends HomeWidgetView {
 		if (HomeArt.same(pi, shown)) {
 			// The player may hand out another object for the same song (a seek does): nothing to redraw.
 			shown = pi;
+			// Its title or channel may only be known by now: YouTube's page tells them as the song starts.
+			loadWords(pi);
 			syncState();
 			return;
 		}
@@ -679,8 +716,8 @@ final class MediaWidget extends HomeWidgetView {
 		int gen = ++generation;
 		duration = 0;
 		enginePos = -1;
-		swap(title, pi.getName());
-		swap(artist, pi instanceof MusicTrackItem t && t.getArtistName() != null ? MusicTrackItem.cleanArtist(t.getArtistName()) : "");
+		swap(title, titleOf(pi, null));
+		swap(artist, artistOf(pi, null));
 		if (title.getEllipsize() == android.text.TextUtils.TruncateAt.MARQUEE) title.setSelected(true);
 		setBusy(true);
 		pi.getMediaData().main().onCompletion((md, err) -> {
@@ -689,9 +726,7 @@ final class MediaWidget extends HomeWidgetView {
 				setBusy(false);
 				return;
 			}
-			String t = md.getString(METADATA_KEY_TITLE);
-			if ((t == null) || t.isEmpty()) t = md.getString(METADATA_KEY_DISPLAY_TITLE);
-			if ((t != null) && !t.isEmpty()) swap(title, t);
+			swap(title, titleOf(pi, md));
 			swap(artist, artistOf(pi, md));
 			duration = md.getLong(METADATA_KEY_DURATION);
 			// The cover (decoded, blurred, cross-faded) waits for the song's first moment to pass (PlaybackCalm#afterStart).
@@ -706,22 +741,55 @@ final class MediaWidget extends HomeWidgetView {
 		syncState();
 	}
 
+	/** The title and artist again, for the song shown. */
+	private void loadWords(PlayableItem pi) {
+		int gen = generation;
+		pi.getMediaData().main().onSuccess(md -> {
+			if ((gen != generation) || (md == null)) return;
+			swap(title, titleOf(pi, md));
+			swap(artist, artistOf(pi, md));
+		});
+	}
+
+	/** The queue's entry of the video {@code pi} is, which knows its title and channel from the list it came with; else null. */
+	@Nullable
+	private MusicTrackItem trackOf(PlayableItem pi) {
+		if (pi instanceof MusicTrackItem t) return t;
+		String id = YtDownloads.videoIdOf(pi);
+		MusicTrackItem t = (id == null) ? null : MusicPlayer.getCurrentTrack(act().getMediaSessionCallback());
+		return ((t != null) && id.equals(t.getVideoId())) ? t : null;
+	}
+
+	private CharSequence titleOf(PlayableItem pi, @Nullable MediaMetadataCompat md) {
+		String id = YtDownloads.videoIdOf(pi);
+		String t = null;
+		if (md != null) {
+			t = md.getString(METADATA_KEY_TITLE);
+			if ((t == null) || t.isEmpty()) t = md.getString(METADATA_KEY_DISPLAY_TITLE);
+		}
+		if ((t == null) || t.isEmpty()) t = pi.getName();
+		// A video nothing is known of is called by its id, which is no name to show.
+		if ((id == null) || !id.equals(t)) return t;
+		MusicTrackItem track = trackOf(pi);
+		return ((track == null) || id.equals(track.getName())) ? ctx.getString(R.string.youtube) : track.getName();
+	}
+
 	/** The line under the title, as the Music tab has it: the artist, else the album, else where it is from. */
-	private String artistOf(PlayableItem pi, MediaMetadataCompat md) {
-		String ar = md.getString(METADATA_KEY_ARTIST);
-		if ((ar == null) || ar.isEmpty()) ar = md.getString(METADATA_KEY_ALBUM_ARTIST);
-		if ((ar == null) || ar.isEmpty()) ar = md.getString(METADATA_KEY_ALBUM);
+	private String artistOf(PlayableItem pi, @Nullable MediaMetadataCompat md) {
+		String ar = (md == null) ? null : md.getString(METADATA_KEY_ARTIST);
+		if (((ar == null) || ar.isEmpty()) && (md != null)) ar = md.getString(METADATA_KEY_ALBUM_ARTIST);
+		if (((ar == null) || ar.isEmpty()) && (md != null)) ar = md.getString(METADATA_KEY_ALBUM);
 		// "Artist - Topic" shows as "Artist", as on the Music tab and in the Home lists.
 		if ((ar != null) && !ar.isEmpty()) return MusicTrackItem.cleanArtist(ar);
-		if (pi instanceof MusicTrackItem t) {
-			String name = t.getArtistName();
-			if ((name != null) && !name.isEmpty()) return MusicTrackItem.cleanArtist(name);
-			if (t.getVideoId() != null) return "YouTube";
-		}
-		MediaEngine eng = act().getMediaSessionCallback().getEngine();
-		if ((eng != null) && (eng.getId() == me.aap.fermata.media.pref.MediaPrefs.MEDIA_ENG_YT) &&
-				(pi == eng.getSource())) {
-			return "YouTube";
+		MusicTrackItem t = trackOf(pi);
+		String name = (t == null) ? null : t.getArtistName();
+		if ((name != null) && !name.isEmpty()) return MusicTrackItem.cleanArtist(name);
+		if (md == null) return "";
+		String id = (t != null) ? t.getVideoId() : YtDownloads.videoIdOf(pi);
+		if (id != null) {
+			// Not known here (yet): the queue tells when it has found out (see #watch).
+			YtDownloads.Entry e = YtDownloads.get().getEntry(id);
+			return ((e != null) && (e.artist != null) && !e.artist.isEmpty()) ? MusicTrackItem.cleanArtist(e.artist) : ctx.getString(R.string.youtube);
 		}
 		BrowsableItem parent = pi.getParent();
 		return ((parent == null) || parent.isExternal()) ? "" : parent.getName();
@@ -864,6 +932,7 @@ final class MediaWidget extends HomeWidgetView {
 		}
 		playing = nowPlaying;
 		play.setImageResource((s == PlaybackStateCompat.STATE_PLAYING) ? R.drawable.pause : R.drawable.play);
+		playShape.setPlaying(s == PlaybackStateCompat.STATE_PLAYING, host.animate());
 		// Also while playing but stalled for data, and right after a skip until the next song has started.
 		// A start from nothing is over once the session plays.
 		if (startedIdle && (s == PlaybackStateCompat.STATE_PLAYING)) {
@@ -1113,6 +1182,11 @@ final class MediaWidget extends HomeWidgetView {
 		}
 	}
 
+	/** Only when it reads differently: setting the same text draws it again. */
+	private static void setTime(TextView v, CharSequence s) {
+		if (!android.text.TextUtils.equals(v.getText(), s)) v.setText(s);
+	}
+
 	private void tick() {
 		if (seek == null) return;
 		removeCallbacks(ticker);
@@ -1124,8 +1198,8 @@ final class MediaWidget extends HomeWidgetView {
 			long pos = position();
 			if (duration > 0) pos = Math.min(pos, duration);
 			if (!seek.isTouching()) seek.setFraction((duration > 0) ? (float) pos / duration : 0f);
-			timeNow.setText(DateUtils.formatElapsedTime(pos / 1000));
-			timeAll.setText((duration > 0) ? DateUtils.formatElapsedTime(duration / 1000) : "");
+			setTime(timeNow, DateUtils.formatElapsedTime(pos / 1000));
+			setTime(timeAll, (duration > 0) ? DateUtils.formatElapsedTime(duration / 1000) : "");
 		}
 		if (isActive() && playing && large) postDelayed(ticker, TICK_MS);
 	}
@@ -1246,8 +1320,9 @@ final class MediaWidget extends HomeWidgetView {
 			v[1].setAlpha(0f);
 		}
 
-		void setFade(int side) {
-			for (ImageView i : v) if (i instanceof FadeImageView f) f.setFade(side);
+		/** {@code words}: where the words start, as a part of the width (to the right only). */
+		void setFade(int side, float words) {
+			for (ImageView i : v) if (i instanceof FadeImageView f) f.setFade(side, words);
 		}
 
 		void setIcon(boolean icon) {
@@ -1299,6 +1374,7 @@ final class MediaWidget extends HomeWidgetView {
 		private final Paint mask = new Paint();
 		private final Paint shade = new Paint();
 		private int side = RIGHT;
+		private float words = 1f;
 		private boolean bottomScrim;
 
 		FadeImageView(android.content.Context ctx) {
@@ -1306,9 +1382,10 @@ final class MediaWidget extends HomeWidgetView {
 			mask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
 		}
 
-		void setFade(int side) {
-			if (this.side == side) return;
+		void setFade(int side, float words) {
+			if ((this.side == side) && (this.words == words)) return;
 			this.side = side;
+			this.words = words;
 			invalidate();
 		}
 
@@ -1324,8 +1401,8 @@ final class MediaWidget extends HomeWidgetView {
 			int layer = c.saveLayer(0, 0, w, h, null);
 			super.onDraw(c);
 			Shader sh = (side == RIGHT) ?
-					new LinearGradient(0, 0, w, 0, new int[]{0xFFFFFFFF, 0xFFFFFFFF, 0x00FFFFFF},
-							new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP) :
+					new LinearGradient(0, 0, w, 0, new int[]{0xFFFFFFFF, 0xFFFFFFFF, 0x18FFFFFF, 0x00FFFFFF},
+							new float[]{0f, words * 0.5f, words, 1f}, Shader.TileMode.CLAMP) :
 					new LinearGradient(0, 0, 0, h, new int[]{0xFFFFFFFF, 0xFFFFFFFF, 0x00FFFFFF},
 							new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP);
 			mask.setShader(sh);
@@ -1342,7 +1419,15 @@ final class MediaWidget extends HomeWidgetView {
 
 		Seek() {
 			super(MediaWidget.this.ctx);
+			me.aap.fermata.ui.view.Glass.drawsInside(this);
 		}
+
+		/** Some of it is on the screen: the page scrolls, and a card scrolled away still counts as shown. */
+		boolean isInView() {
+			return getLocalVisibleRect(visible);
+		}
+
+		private final android.graphics.Rect visible = new android.graphics.Rect();
 
 		boolean isTouching() {
 			return touching;
@@ -1366,12 +1451,26 @@ final class MediaWidget extends HomeWidgetView {
 			float cy = h / 2f;
 			float t = px(4);
 			int fg = color(ROLE_PRIMARY);
+			// As every player's slider here (ExpressiveSlider): a bar for a handle, a gap around it, a wave while it plays.
+			float x = in + w * fraction;
+			float hw = touching ? px(1.5f) : px(2f);
+			float gap = hw + px(4);
 			p.setColor(HomeUi.alpha(fg, 0.27f));
-			c.drawRoundRect(in, cy - t / 2, in + w, cy + t / 2, t / 2, t / 2, p);
+			if (x + gap < in + w) c.drawRoundRect(x + gap, cy - t / 2, in + w, cy + t / 2, t / 2, t / 2, p);
 			p.setColor(fg);
-			c.drawRoundRect(in, cy - t / 2, in + w * fraction, cy + t / 2, t / 2, t / 2, p);
-			c.drawCircle(in + w * fraction, cy, touching ? px(8) : px(5.5f), p);
+			boolean waves = playing && !touching;
+			boolean moves = waves && host.animate() && !act().isCarActivity();
+			long now = SystemClock.uptimeMillis();
+			if (x - gap > in) {
+				ExpressiveSlider.wave(c, path, p, in, x - gap, cy, t, px(1), waves ? 1f : 0f, moves ? ExpressiveSlider.phase(now) : 0f);
+			}
+			float hh = Math.min(h / 2f, px(9));
+			c.drawRoundRect(x - hw, cy - hh, x + hw, cy + hh, hw, hw, p);
+			// Scrolled out of view it stops; the next tick in view starts it again.
+			if (moves && isInView()) postInvalidateDelayed(ExpressiveSlider.frameMs());
 		}
+
+		private final android.graphics.Path path = new android.graphics.Path();
 
 		@Override
 		public boolean onTouchEvent(MotionEvent e) {

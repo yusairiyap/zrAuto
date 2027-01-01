@@ -3,23 +3,26 @@ package me.aap.fermata.ui.view;
 import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
 import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
-import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
-import android.text.TextUtils;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.net.Uri;
 import android.text.format.DateUtils;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.LinearInterpolator;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import androidx.annotation.AttrRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.widget.SwitchCompat;
+import androidx.core.graphics.ColorUtils;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -27,59 +30,45 @@ import java.util.List;
 import java.util.Set;
 
 import me.aap.fermata.R;
-import me.aap.fermata.action.CarNav;
 import me.aap.fermata.media.lib.MediaLib.Item;
 import me.aap.fermata.media.lib.MediaLib.Playlist;
 import me.aap.fermata.sync.AutoSync;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 
 /**
- * The Auto Sync card: the playlists as a grid of tiles (tap to pick), each showing when it last
- * came up to date from Spotify and from the phones in range. Below the grid, the sources and how
- * often to check, which apply to every playlist picked. Same look as the playlist picker.
+ * The Auto Sync card, told by pictures: Spotify and the phones nearby either side of the playlists, with dots running from
+ * those that are on (tap one to switch it), how often as three tiles, and the playlists as covers to pick, each with when it was
+ * last brought up to date. The switch in the title turns all of it on or off. On a screen on its side the covers are beside the rest.
  */
-public final class AutoSyncCard {
-	private static final int[] PERIOD_CHIPS = {
-			AutoSync.PERIOD_AUTO, AutoSync.PERIOD_HOUR, AutoSync.PERIOD_DAY};
-	private static final int[] PERIOD_LABELS = {
-			R.string.auto_sync_auto, R.string.auto_sync_hour, R.string.auto_sync_day};
+public final class AutoSyncCard extends ModalCard {
+	private static final int[] PERIODS = {AutoSync.PERIOD_AUTO, AutoSync.PERIOD_HOUR, AutoSync.PERIOD_DAY};
+	private static final int[] PERIOD_LABELS = {R.string.auto_sync_start, R.string.auto_sync_hourly, R.string.auto_sync_daily};
+	private static final int[] PERIOD_ICONS = {R.drawable.set_rocket_launch, R.drawable.clock, R.drawable.set_date_range};
+	private static final int SPOTIFY = 0xFF1ED760;
+	private static final int PHONES = 0xFF4FA8FF;
+	private static final int WIDE_DP = 760;
+	private static final int BUTTON_DP = 52;
+	@Nullable
 	private static AutoSyncCard open;
 
-	private final MainActivityDelegate a;
-	private final Context ctx;
-	private final ViewGroup host;
-	private final float density;
-	private final int primary;
-	private final int secondary;
-	private final int chipFill;
-	private final int accent;
-	private final int onAccent;
-	private final List<String> names = new ArrayList<>();
+	private final List<Playlist> playlists = new ArrayList<>();
 	private final Set<String> picked = new LinkedHashSet<>();
 	private boolean spotify = true;
 	private boolean devices = true;
-	private boolean autoOn = true;
-	private LinearLayout autoRow;
-	private TextView warn;
+	private boolean on = true;
 	private int period = AutoSync.PERIOD_AUTO;
-	private FrameLayout overlay;
-	private LinearLayout card;
-	private LinearLayout tiles;
-	private LinearLayout sources;
-	private LinearLayout periods;
+
+	private View options;
+	private Source spotifySource;
+	private Source phonesSource;
+	private ImageView centre;
+	private TextView count;
+	private final View[] periodTiles = new View[PERIODS.length];
+	private final List<Runnable> tileUpdates = new ArrayList<>();
 	private TextView save;
-	private boolean dismissing;
 
 	private AutoSyncCard(MainActivityDelegate a, ViewGroup host) {
-		this.a = a;
-		this.host = host;
-		this.ctx = me.aap.fermata.ui.view.EffectsUi.palette(a.getContext());
-		this.density = ctx.getResources().getDisplayMetrics().density;
-		this.primary = color(R.attr.musicTextPrimary);
-		this.secondary = color(R.attr.musicTextSecondary);
-		this.chipFill = color(R.attr.musicChipFill);
-		this.accent = EffectsUi.accent(ctx);
-		this.onAccent = EffectsUi.onAccent(accent);
+		super(a, host);
 	}
 
 	/** Shows the card over the whole app, for the playlists the library has now. */
@@ -88,308 +77,466 @@ public final class AutoSyncCard {
 		ViewGroup host = a.findViewById(R.id.main_activity);
 		if (host == null) return;
 		a.getLib().getPlaylists().getUnsortedChildren().main().onSuccess(children -> {
-			AutoSyncCard c = new AutoSyncCard(a, host);
-			open = c;
-			c.build(children);
+			dismissOpen();
+			AutoSyncCard p = new AutoSyncCard(a, host);
+			open = p;
+			p.build(children);
 		});
 	}
 
 	/** Closes the card if it is open (for the back button); returns whether it was. */
 	public static boolean dismissOpen() {
-		AutoSyncCard c = open;
-		open = null;
-		if ((c == null) || (c.overlay == null) || (c.overlay.getParent() == null)) return false;
-		c.dismiss();
+		AutoSyncCard p = open;
+		if ((p == null) || !p.isShown()) return false;
+		p.close();
 		return true;
+	}
+
+	@Override
+	void onClosed() {
+		if (open == this) open = null;
 	}
 
 	private void build(@Nullable List<Item> children) {
 		if (children != null) {
-			for (Item i : children) {
-				if (i instanceof Playlist pl) names.add(pl.getName());
-			}
+			for (Item i : children) if (i instanceof Playlist pl) playlists.add(pl);
 		}
-		for (AutoSync.Entry e : existing()) picked.add(e.name);
-		if (!picked.isEmpty()) {
-			AutoSync.Entry first = AutoSync.find(picked.iterator().next());
-			if (first != null) {
-				spotify = first.spotify;
-				devices = first.devices;
-				period = first.period;
-				autoOn = first.enabled;
-			}
+		AutoSync.Entry first = null;
+		for (Playlist pl : playlists) {
+			AutoSync.Entry e = AutoSync.find(pl.getName());
+			if (e == null) continue;
+			picked.add(e.name);
+			if (first == null) first = e;
 		}
-
-		overlay = new FrameLayout(ctx);
-		overlay.setClickable(true);
-		overlay.setBackgroundColor(0x66000000);
-		overlay.setOnClickListener(v -> dismiss());
-		// Car mode: the steering wheel moves through the tiles, long previous closes the card.
-		CarNav.markModalScope(overlay, this::dismiss);
-		overlay.setAlpha(0f);
-
-		card = new LinearLayout(ctx);
-		card.setOrientation(LinearLayout.VERTICAL);
-		card.setPadding(dp(16), dp(16), dp(16), dp(14));
-		card.setClickable(true);
-
-		card.addView(text(ctx.getString(R.string.auto_sync_title), 20, primary, true));
-		LinearLayout.LayoutParams hintLp = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
-		hintLp.bottomMargin = dp(12);
-		card.addView(text(ctx.getString(R.string.auto_sync_hint), 13, secondary, false), hintLp);
-
-		tiles = new LinearLayout(ctx);
-		tiles.setOrientation(LinearLayout.VERTICAL);
-		card.addView(tiles, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
-
-		card.addView(label(R.string.auto_sync_state));
-		autoRow = new LinearLayout(ctx);
-		autoRow.setOrientation(LinearLayout.HORIZONTAL);
-		card.addView(autoRow, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
-		card.addView(caption(R.string.auto_sync_auto_caption));
-
-		card.addView(label(R.string.auto_sync_sources));
-		card.addView(caption(R.string.auto_sync_sources_caption));
-		sources = new LinearLayout(ctx);
-		sources.setOrientation(LinearLayout.HORIZONTAL);
-		card.addView(sources, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
-
-		card.addView(label(R.string.auto_sync_period));
-		card.addView(caption(R.string.auto_sync_period_caption));
-		periods = new LinearLayout(ctx);
-		periods.setOrientation(LinearLayout.HORIZONTAL);
-		card.addView(periods, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
-
-		warn = caption(R.string.auto_sync_need_source);
-		warn.setTextColor(0xFFFF8A80);
-		card.addView(warn);
-
-		LinearLayout footer = new LinearLayout(ctx);
-		footer.setOrientation(LinearLayout.HORIZONTAL);
-		footer.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-		LinearLayout.LayoutParams footLp = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
-		footLp.topMargin = dp(14);
-		TextView cancel = text(ctx.getString(R.string.auto_sync_cancel), 14, secondary, true);
-		cancel.setPadding(dp(14), dp(10), dp(14), dp(10));
-		cancel.setOnClickListener(v -> dismiss());
-		footer.addView(cancel);
-		save = chip(ctx.getString(R.string.auto_sync_save), true);
-		save.setOnClickListener(v -> saveAndClose());
-		footer.addView(save);
-		card.addView(footer, footLp);
-
-		// The card scrolls as a whole, and sits where the other pickers do (clear of the side bar).
-		ScrollView outer = new ScrollView(ctx);
-		outer.setClickable(true);
-		outer.setBackground(MenuStyle.panel(outer, color(R.attr.musicPanelFill), dp(24)));
-		outer.setElevation(dp(12));
-		outer.addView(card);
-		overlay.addView(outer, OverlayCard.params(a, host, dp(640)));
-		host.addView(overlay, new ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT));
-
-		refresh();
-		overlay.animate().alpha(1f).setDuration(200).start();
-	}
-
-	private List<AutoSync.Entry> existing() {
-		List<AutoSync.Entry> list = new ArrayList<>();
-		for (String n : names) {
-			AutoSync.Entry e = AutoSync.find(n);
-			if (e != null) list.add(e);
-		}
-		return list;
-	}
-
-	/** Rebuilds the grid and the options from the current choices. */
-	private void refresh() {
-		tiles.removeAllViews();
-		if (names.isEmpty()) {
-			tiles.addView(text(ctx.getString(R.string.auto_sync_none), 14, secondary, false));
-		}
-		for (int i = 0; i < names.size(); i += 2) {
-			LinearLayout row = new LinearLayout(ctx);
-			row.setOrientation(LinearLayout.HORIZONTAL);
-			row.addView(tile(names.get(i)), tileLp());
-			if (i + 1 < names.size()) {
-				row.addView(tile(names.get(i + 1)), tileLp());
-			} else {
-				row.addView(new View(ctx), tileLp());
-			}
-			tiles.addView(row, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
+		if (first != null) {
+			spotify = first.spotify;
+			devices = first.devices;
+			period = first.period;
+			on = first.enabled;
 		}
 
-		// One toggle that says what it does now; the sources and frequency below stay as they are.
-		autoRow.removeAllViews();
-		TextView toggle = chip(ctx.getString(autoOn ? R.string.auto_sync_checks_on : R.string.auto_sync_checks_off), autoOn);
-		toggle.setLayoutParams(new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
-		toggle.setOnClickListener(v -> {
-			autoOn = !autoOn;
-			refresh();
+		int[] roomWide = room(WIDE_DP);
+		// A car's screen, a phone on its side, a tablet on its side.
+		boolean wide = (host.getWidth() > host.getHeight()) && (roomWide[0] >= c.dp(540));
+		int width = (wide ? roomWide : room(OverlayCard.MAX_WIDTH_DP))[0] - c.dp(32);
+
+		LinearLayout head = header(R.drawable.refresh, ctx.getString(R.string.auto_sync_title), null);
+		SwitchCompat sw = new SwitchCompat(ctx);
+		SwitchStyle.apply(sw, ctx);
+		sw.setChecked(on);
+		sw.setContentDescription(ctx.getString(R.string.auto_sync_title));
+		sw.setOnCheckedChangeListener((v, checked) -> {
+			on = checked;
+			update();
 		});
-		autoRow.addView(toggle);
+		LinearLayout.LayoutParams swp = new LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT);
+		swp.setMarginEnd(c.dp(4));
+		head.addView(sw, head.getChildCount() - 1, swp);
 
-		sources.removeAllViews();
-		sources.addView(choice(R.string.auto_sync_source_spotify, spotify, () -> {
+		LinearLayout opts = new LinearLayout(ctx);
+		opts.setOrientation(LinearLayout.VERTICAL);
+		opts.addView(buildFlow(), new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
+		LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
+		plp.topMargin = c.dp(14);
+		opts.addView(buildPeriods(), plp);
+		options = opts;
+
+		int gridW = wide ? (width - c.dp(20)) * 5 / 9 : width;
+		View grid = buildGrid(gridW);
+
+		save = mainButton();
+		save.setOnClickListener(v -> save());
+
+		LinearLayout root = new LinearLayout(ctx);
+		root.setOrientation(LinearLayout.VERTICAL);
+		root.setPadding(c.dp(16), c.dp(14), c.dp(16), c.dp(16));
+		root.addView(head, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
+		int h = heightOf(head, width) + c.dp(14 + 16 + 10 + 12 + BUTTON_DP);
+		if (wide) {
+			// The button is under the options, so the covers have the full height.
+			LinearLayout left = new LinearLayout(ctx);
+			left.setOrientation(LinearLayout.VERTICAL);
+			left.addView(scroll(opts), new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f));
+			LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(MATCH_PARENT, c.dp(BUTTON_DP));
+			bp.topMargin = c.dp(12);
+			left.addView(save, bp);
+			LinearLayout cols = new LinearLayout(ctx);
+			cols.setOrientation(LinearLayout.HORIZONTAL);
+			cols.addView(left, new LinearLayout.LayoutParams(0, MATCH_PARENT, 1f));
+			LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(gridW, MATCH_PARENT);
+			gp.setMarginStart(c.dp(20));
+			cols.addView(scroll(grid), gp);
+			LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f);
+			cp.topMargin = c.dp(10);
+			root.addView(cols, cp);
+			h += Math.max(heightOf(opts, width - gridW - c.dp(20)), heightOf(grid, gridW) - c.dp(12 + BUTTON_DP));
+		} else {
+			LinearLayout col = new LinearLayout(ctx);
+			col.setOrientation(LinearLayout.VERTICAL);
+			col.addView(opts, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
+			LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
+			gp.topMargin = c.dp(16);
+			col.addView(grid, gp);
+			LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f);
+			sp.topMargin = c.dp(10);
+			root.addView(scroll(col), sp);
+			LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(MATCH_PARENT, c.dp(BUTTON_DP));
+			bp.topMargin = c.dp(12);
+			root.addView(save, bp);
+			h += heightOf(col, width);
+		}
+		update();
+		// Just as tall as what is on it, or as there is room for: it scrolls then.
+		open(root, wide ? WIDE_DP : OverlayCard.MAX_WIDTH_DP, h);
+	}
+
+	private ScrollView scroll(View v) {
+		ScrollView s = new ScrollView(ctx);
+		s.setVerticalScrollBarEnabled(false);
+		s.setOverScrollMode(View.OVER_SCROLL_NEVER);
+		s.addView(v, new ViewGroup.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
+		return s;
+	}
+
+	// ---- Where from: Spotify > the playlists < the phones
+
+	private View buildFlow() {
+		LinearLayout row = new LinearLayout(ctx);
+		row.setOrientation(LinearLayout.HORIZONTAL);
+		row.setGravity(Gravity.TOP);
+		row.setPadding(c.dp(4), c.dp(14), c.dp(4), c.dp(12));
+		row.setBackground(c.tile(22, false));
+		spotifySource = new Source(R.drawable.music, R.string.auto_sync_source_spotify, SPOTIFY, false, () -> {
 			spotify = !spotify;
-			refresh();
-		}));
-		sources.addView(choice(R.string.auto_sync_source_devices, devices, () -> {
+			update();
+		});
+		phonesSource = new Source(R.drawable.phone, R.string.auto_sync_source_devices, PHONES, true, () -> {
 			devices = !devices;
-			refresh();
-		}));
+			update();
+		});
 
-		periods.removeAllViews();
-		for (int i = 0; i < PERIOD_CHIPS.length; i++) {
-			int p = PERIOD_CHIPS[i];
-			periods.addView(choice(PERIOD_LABELS[i], period == p, () -> {
-				period = p;
-				refresh();
-			}));
+		FrameLayout middle = new FrameLayout(ctx);
+		centre = picture(18);
+		placeholder(centre, R.drawable.playlist);
+		middle.addView(centre, new FrameLayout.LayoutParams(c.dp(72), c.dp(72), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+		count = line("", 12, c.textPrimary, true);
+		count.setGravity(Gravity.CENTER);
+		FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
+		tp.topMargin = c.dp(78);
+		middle.addView(count, tp);
+
+		row.addView(spotifySource, new LinearLayout.LayoutParams(c.dp(84), WRAP_CONTENT));
+		row.addView(spotifySource.dots, dotsLp());
+		row.addView(middle, new LinearLayout.LayoutParams(c.dp(84), WRAP_CONTENT));
+		row.addView(phonesSource.dots, dotsLp());
+		row.addView(phonesSource, new LinearLayout.LayoutParams(c.dp(84), WRAP_CONTENT));
+		return row;
+	}
+
+	private LinearLayout.LayoutParams dotsLp() {
+		return new LinearLayout.LayoutParams(0, c.dp(72), 1f);
+	}
+
+	/** One of the two places songs come from: a disc in its own colour, grey while it is off, and the dots from it. */
+	private final class Source extends LinearLayout {
+		final Dots dots;
+		private final int color;
+		private final FrameLayout disc;
+		private final ImageView icon;
+		private final TextView name;
+		private final Tick tick = new Tick(24);
+
+		Source(int iconRes, int label, int color, boolean toLeft, Runnable onTap) {
+			super(AutoSyncCard.this.ctx);
+			this.color = color;
+			dots = new Dots(ctx, toLeft, c.density);
+			setOrientation(VERTICAL);
+			setGravity(Gravity.CENTER_HORIZONTAL);
+			FrameLayout f = new FrameLayout(ctx);
+			disc = new FrameLayout(ctx);
+			icon = icon(iconRes, 0xFF000000);
+			disc.addView(icon, new FrameLayout.LayoutParams(c.dp(30), c.dp(30), Gravity.CENTER));
+			f.addView(disc, new FrameLayout.LayoutParams(c.dp(64), c.dp(64), Gravity.CENTER));
+			f.addView(tick, new FrameLayout.LayoutParams(c.dp(24), c.dp(24), Gravity.BOTTOM | Gravity.END));
+			addView(f, new LayoutParams(c.dp(72), c.dp(72)));
+			name = line(ctx.getString(label), 12, c.textPrimary, true);
+			name.setGravity(Gravity.CENTER);
+			LayoutParams lp = new LayoutParams(MATCH_PARENT, WRAP_CONTENT);
+			lp.topMargin = c.dp(6);
+			addView(name, lp);
+			button(this, 0, 18, label, onTap);
+			Expressive.press(f, 0.92f);
 		}
 
-		boolean ok = spotify || devices;
-		save.setAlpha(ok ? 1f : 0.4f);
-		warn.setVisibility(ok ? View.GONE : View.VISIBLE);
-		save.setEnabled(ok);
+		void set(boolean picked, boolean running) {
+			disc.setBackground(c.rounded(picked ? color : c.tileFill, 32));
+			icon.setImageTintList(android.content.res.ColorStateList.valueOf(picked ? 0xFF10131A : c.textSecondary));
+			name.setTextColor(picked ? c.textPrimary : c.textSecondary);
+			tick.set(picked);
+			setSelected(picked);
+			dots.set(picked ? color : ColorUtils.setAlphaComponent(c.textSecondary, 0x50), picked && running);
+		}
 	}
 
-	private LinearLayout.LayoutParams tileLp() {
-		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f);
-		lp.setMargins(dp(4), dp(4), dp(4), dp(4));
-		return lp;
+	/** A row of dots; while it runs, brighter ones travel along it toward the playlists. */
+	private static final class Dots extends View {
+		private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final boolean toLeft;
+		private final float density;
+		private int color;
+		private boolean running;
+		private float phase;
+		@Nullable
+		private ValueAnimator anim;
+
+		Dots(Context ctx, boolean toLeft, float density) {
+			super(ctx);
+			this.toLeft = toLeft;
+			this.density = density;
+		}
+
+		void set(int color, boolean running) {
+			this.color = color;
+			this.running = running;
+			sync(isShown());
+			invalidate();
+		}
+
+		private void sync(boolean visible) {
+			boolean run = running && visible && isAttachedToWindow() && !Expressive.isStill(this);
+			if (run == (anim != null)) return;
+			if (!run) {
+				anim.cancel();
+				anim = null;
+				return;
+			}
+			ValueAnimator a = ValueAnimator.ofFloat(0f, 1f);
+			a.setDuration(1100);
+			a.setRepeatCount(ValueAnimator.INFINITE);
+			a.setInterpolator(new LinearInterpolator());
+			a.addUpdateListener(v -> {
+				phase = (float) v.getAnimatedValue();
+				invalidate();
+			});
+			anim = a;
+			a.start();
+		}
+
+		@Override
+		public void onVisibilityAggregated(boolean visible) {
+			super.onVisibilityAggregated(visible);
+			sync(visible);
+		}
+
+		@Override
+		protected void onAttachedToWindow() {
+			super.onAttachedToWindow();
+			sync(isShown());
+		}
+
+		@Override
+		protected void onDetachedFromWindow() {
+			if (anim != null) anim.cancel();
+			anim = null;
+			super.onDetachedFromWindow();
+		}
+
+		@Override
+		protected void onDraw(@NonNull Canvas c) {
+			float w = getWidth();
+			int n = Math.max(2, Math.round(w / (11 * density)));
+			float step = w / n;
+			for (int i = 0; i < n; i++) {
+				float at = (i + 0.5f) / n;
+				// How near this dot is to the light that travels; all alike while nothing runs.
+				float d = Math.abs(at - phase);
+				float lit = running ? Math.max(0f, 1f - Math.min(d, 1f - d) * 3f) : 0f;
+				float x = toLeft ? w - at * w : at * w;
+				paint.setColor(color);
+				paint.setAlpha(Math.round((color >>> 24) * (running ? 0.35f + 0.65f * lit : 1f)));
+				c.drawCircle(x, getHeight() / 2f, Math.min(step * 0.36f, (2f + 1.4f * lit) * density), paint);
+			}
+		}
 	}
 
-	private View tile(String name) {
-		boolean on = picked.contains(name);
+	// ---- How often
+
+	private View buildPeriods() {
+		LinearLayout row = new LinearLayout(ctx);
+		row.setOrientation(LinearLayout.HORIZONTAL);
+		for (int i = 0; i < PERIODS.length; i++) {
+			int p = PERIODS[i];
+			LinearLayout t = new LinearLayout(ctx);
+			t.setOrientation(LinearLayout.VERTICAL);
+			t.setGravity(Gravity.CENTER);
+			t.addView(icon(PERIOD_ICONS[i], c.textPrimary), new LinearLayout.LayoutParams(c.dp(24), c.dp(24)));
+			TextView name = line(ctx.getString(PERIOD_LABELS[i]), 12, c.textPrimary, true);
+			name.setGravity(Gravity.CENTER);
+			LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
+			np.topMargin = c.dp(4);
+			t.addView(name, np);
+			t.setClickable(true);
+			t.setFocusable(true);
+			t.setOnClickListener(v -> {
+				period = p;
+				update();
+			});
+			Expressive.press(t);
+			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, c.dp(68), 1f);
+			if (i > 0) lp.setMarginStart(c.dp(8));
+			row.addView(t, lp);
+			periodTiles[i] = t;
+		}
+		return row;
+	}
+
+	// ---- The playlists
+
+	private View buildGrid(int width) {
+		LinearLayout g = new LinearLayout(ctx);
+		g.setOrientation(LinearLayout.VERTICAL);
+		if (playlists.isEmpty()) {
+			TextView none = line(ctx.getString(R.string.auto_sync_none), 14, c.textSecondary, false);
+			none.setSingleLine(false);
+			none.setGravity(Gravity.CENTER);
+			none.setPadding(c.dp(12), c.dp(24), c.dp(12), c.dp(24));
+			g.addView(none, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
+			return g;
+		}
+		int cols = Math.max(2, Math.min(5, Math.round(width / (float) c.dp(118))));
+		int gap = c.dp(10);
+		int size = (width - gap * (cols - 1)) / cols;
+		LinearLayout row = null;
+		for (int i = 0; i < playlists.size(); i++) {
+			if ((i % cols) == 0) {
+				row = new LinearLayout(ctx);
+				row.setOrientation(LinearLayout.HORIZONTAL);
+				LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
+				if (i > 0) rp.topMargin = c.dp(12);
+				g.addView(row, rp);
+			}
+			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, WRAP_CONTENT);
+			if ((i % cols) != 0) lp.setMarginStart(gap);
+			row.addView(tile(playlists.get(i), size), lp);
+		}
+		return g;
+	}
+
+	private View tile(Playlist pl, int size) {
+		String name = pl.getName();
 		LinearLayout t = new LinearLayout(ctx);
 		t.setOrientation(LinearLayout.VERTICAL);
-		t.setPadding(dp(12), dp(12), dp(12), dp(12));
-		GradientDrawable bg = new GradientDrawable();
-		bg.setCornerRadius(dp(16));
-		bg.setColor(on ? (accent & 0x00FFFFFF) | 0x33000000 : chipFill);
-		if (on) bg.setStroke(dp(2), accent);
-		t.setBackground(bg);
+		t.setClickable(true);
+		t.setFocusable(true);
+		t.setContentDescription(name);
 
-		TextView title = text(on ? "✓  " + name : name, 15, primary, true);
-		title.setMaxLines(2);
-		title.setEllipsize(TextUtils.TruncateAt.END);
-		t.addView(title);
+		FrameLayout f = new FrameLayout(ctx);
+		ImageView cover = picture(16);
+		placeholder(cover, R.drawable.playlist);
+		f.addView(cover, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
+		View ring = new View(ctx);
+		f.addView(ring, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
+		Tick tick = new Tick(24);
+		FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(c.dp(24), c.dp(24), Gravity.TOP | Gravity.END);
+		tp.setMargins(0, c.dp(7), c.dp(7), 0);
+		f.addView(tick, tp);
+		t.addView(f, new LinearLayout.LayoutParams(size, size));
 
-		AutoSync.Entry e = AutoSync.find(name);
-		if (e != null && !e.enabled) {
-			t.addView(info(ctx.getString(R.string.auto_sync_paused)));
-		}
-		if (e != null && e.spotify) {
-			t.addView(info(ctx.getString(R.string.auto_sync_last_spotify, when(e.spotifyAt))));
-		}
-		if (e != null && e.devices) {
-			String lastDevice = (e.deviceFrom == null || e.deviceFrom.isEmpty())
-					? ctx.getString(R.string.auto_sync_last_devices, when(e.deviceAt))
-					: ctx.getString(R.string.auto_sync_last_devices_from, e.deviceFrom, when(e.deviceAt));
-			t.addView(info(lastDevice));
-		}
+		TextView title = line(name, 13, c.textPrimary, true);
+		LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
+		np.setMargins(c.dp(2), c.dp(6), 0, 0);
+		t.addView(title, np);
+		TextView when = line(lastSync(AutoSync.find(name)), 11, c.textSecondary, false);
+		LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
+		wp.setMarginStart(c.dp(2));
+		t.addView(when, wp);
 
 		t.setOnClickListener(v -> {
 			if (!picked.remove(name)) picked.add(name);
-			refresh();
+			update();
 		});
+		Expressive.press(t);
+		tileUpdates.add(() -> {
+			boolean sel = picked.contains(name);
+			tick.set(sel);
+			android.graphics.drawable.GradientDrawable d = c.rounded(0, 16);
+			if (sel) d.setStroke(c.dp(2.5f), c.accent);
+			ring.setBackground(d);
+			cover.setAlpha(sel ? 1f : 0.55f);
+			title.setTextColor(sel ? c.textPrimary : c.textSecondary);
+			t.setSelected(sel);
+		});
+		loadCover(pl, cover);
 		return t;
 	}
 
-	private String when(long ms) {
-		if (ms <= 0) return ctx.getString(R.string.auto_sync_never);
-		return DateUtils.formatDateTime(ctx, ms,
-				DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_ABBREV_MONTH | DateUtils.FORMAT_SHOW_TIME);
+	private void loadCover(Playlist pl, ImageView cover) {
+		pl.getMediaDescription().main().onSuccess(md -> {
+			Uri uri = md.getIconUri();
+			if ((uri == null) || "android.resource".equals(uri.getScheme())) return;
+			pl.getLib().getBitmap(uri.toString(), true, true).main().onSuccess(bm -> {
+				// Another one may be in the middle by now.
+				if ((bm != null) && ((cover != centre) || pl.getName().equals(centreName))) setPicture(cover, bm);
+			});
+		});
 	}
 
-	private void saveAndClose() {
-		if (!(spotify || devices)) return;
-		List<String> chosen = new ArrayList<>(picked);
-		AutoSync.setSelection(chosen, spotify, devices, period, autoOn);
-		me.aap.fermata.ui.view.TopToast.show(R.drawable.refresh, R.string.auto_sync_saved, chosen.size());
-		dismiss();
+	/** "5 min ago", by whichever source came last; "Not synced yet" before the first time. */
+	private CharSequence lastSync(@Nullable AutoSync.Entry e) {
+		long at = (e == null) ? 0 : Math.max(e.spotifyAt, e.deviceAt);
+		if (at <= 0) return ctx.getString(R.string.auto_sync_never);
+		long now = System.currentTimeMillis();
+		if ((now - at) < DateUtils.MINUTE_IN_MILLIS) return ctx.getString(R.string.auto_sync_just_now);
+		return DateUtils.getRelativeTimeSpanString(at, now, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE);
+	}
+
+	// ----
+
+	/** Everything as the choices are now. */
+	private void update() {
+		spotifySource.set(spotify, on);
+		phonesSource.set(devices, on);
+		int n = picked.size();
+		count.setText(ctx.getResources().getQuantityString(R.plurals.auto_sync_playlists, n, n));
+		showCentre();
+		for (int i = 0; i < PERIODS.length; i++) {
+			boolean sel = period == PERIODS[i];
+			LinearLayout t = (LinearLayout) periodTiles[i];
+			t.setBackground(c.pressable(c.rounded(sel ? c.accent : c.tileFill, 18)));
+			int fg = sel ? c.onAccent : c.textPrimary;
+			((ImageView) t.getChildAt(0)).setImageTintList(android.content.res.ColorStateList.valueOf(fg));
+			((TextView) t.getChildAt(1)).setTextColor(fg);
+			t.setSelected(sel);
+		}
+		for (Runnable r : tileUpdates) r.run();
+		options.setAlpha(on ? 1f : 0.45f);
+		boolean ok = spotify || devices;
+		save.setText(ok ? R.string.auto_sync_save : R.string.auto_sync_need_source);
+		save.setAlpha(ok ? 1f : 0.45f);
+		save.setEnabled(ok);
+	}
+
+	@Nullable
+	private String centreName;
+
+	/** In the middle: the first playlist picked. */
+	private void showCentre() {
+		String name = picked.isEmpty() ? null : picked.iterator().next();
+		if (java.util.Objects.equals(name, centreName)) return;
+		centreName = name;
+		placeholder(centre, R.drawable.playlist);
+		if (name == null) return;
+		for (Playlist pl : playlists) if (pl.getName().equals(name)) loadCover(pl, centre);
+	}
+
+	private void save() {
+		if (!isShown() || !(spotify || devices)) return;
+		AutoSync.setSelection(new ArrayList<>(picked), spotify, devices, period, on);
+		int n = picked.size();
+		TopToast.show(R.drawable.refresh, (on && (n > 0)) ? ctx.getResources().getQuantityString(R.plurals.auto_sync_saved, n, n) :
+				ctx.getString(R.string.auto_sync_saved_off));
+		close();
 		// Anything due now (the new playlists have never been synced) is brought up to date at once.
 		AutoSync.onAppVisible();
-	}
-
-	private TextView caption(int res) {
-		TextView tv = text(ctx.getString(res), 12, secondary, false);
-		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
-		lp.topMargin = dp(2);
-		lp.bottomMargin = dp(4);
-		tv.setLayoutParams(lp);
-		return tv;
-	}
-
-	private TextView label(int res) {
-		TextView tv = text(ctx.getString(res), 12, secondary, true);
-		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
-		lp.topMargin = dp(12);
-		lp.bottomMargin = dp(6);
-		tv.setLayoutParams(lp);
-		return tv;
-	}
-
-	private TextView choice(int res, boolean selected, Runnable onClick) {
-		TextView tv = chip(ctx.getString(res), selected);
-		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f);
-		lp.setMargins(dp(3), 0, dp(3), 0);
-		tv.setLayoutParams(lp);
-		tv.setOnClickListener(v -> onClick.run());
-		return tv;
-	}
-
-	private TextView chip(CharSequence s, boolean selected) {
-		TextView tv = text(s, 13, selected ? onAccent : primary, selected);
-		tv.setGravity(Gravity.CENTER);
-		tv.setPadding(dp(12), dp(8), dp(12), dp(8));
-		GradientDrawable bg = new GradientDrawable();
-		bg.setCornerRadius(dp(20));
-		bg.setColor(selected ? accent : chipFill);
-		tv.setBackground(bg);
-		return tv;
-	}
-
-	private TextView info(CharSequence s) {
-		TextView tv = text(s, 11, secondary, false);
-		tv.setSingleLine(true);
-		tv.setEllipsize(TextUtils.TruncateAt.END);
-		tv.setPadding(dp(8), dp(3), dp(8), dp(3));
-		GradientDrawable bg = new GradientDrawable();
-		bg.setCornerRadius(dp(10));
-		bg.setColor(chipFill);
-		tv.setBackground(bg);
-		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT);
-		lp.topMargin = dp(6);
-		tv.setLayoutParams(lp);
-		return tv;
-	}
-
-	private TextView text(CharSequence s, float sp, int color, boolean bold) {
-		TextView tv = new TextView(ctx);
-		tv.setText(s);
-		tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
-		tv.setTextColor(color);
-		if (bold) tv.setTypeface(null, Typeface.BOLD);
-		return tv;
-	}
-
-	private void dismiss() {
-		if (dismissing || (overlay == null)) return;
-		dismissing = true;
-		if (open == this) open = null;
-		overlay.animate().alpha(0f).setDuration(180).withEndAction(() -> {
-			if (overlay.getParent() != null) host.removeView(overlay);
-		}).start();
-	}
-
-	private int color(@AttrRes int attr) {
-		TypedValue tv = new TypedValue();
-		ctx.getTheme().resolveAttribute(attr, tv, true);
-		return tv.data;
-	}
-
-	private int dp(float v) {
-		return Math.round(v * density);
 	}
 }

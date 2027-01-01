@@ -19,8 +19,12 @@ import me.aap.fermata.media.lib.MediaLib.Item;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
 import me.aap.fermata.media.pref.BrowsableItemPrefs;
 import me.aap.fermata.media.pref.MediaPrefs;
+import me.aap.fermata.util.DiagnosticLog;
+import me.aap.fermata.util.LogCat;
+import me.aap.fermata.ytdl.YtDirect;
 import me.aap.fermata.ytdl.YtDownloads;
 import me.aap.fermata.ytdl.YtOffline;
+import me.aap.utils.app.App;
 import me.aap.utils.async.FutureSupplier;
 import me.aap.utils.log.Log;
 import me.aap.utils.text.SharedTextBuilder;
@@ -56,6 +60,16 @@ public class MusicTrackItem extends ExtPlayable {
 	private String artist;
 	private long durationMs;
 	private long startPos;
+	/** The song's sound for the app's own player, when YouTube's page has no window to play in: see {@link #prepareSource}. */
+	@Nullable
+	private volatile YtDirect direct;
+	/** The address its server refused, and how many in a row. */
+	@Nullable
+	private YtDirect refused;
+	private int directTries;
+	private long directTriedAt;
+	private static final int DIRECT_TRIES = 6;
+	private static final long REFUSED_MS = 10 * 60_000L;
 
 	MusicTrackItem(String id, MusicQueue queue, String sourceId, @Nullable PlayableItem source,
 								 @Nullable String title, @Nullable String artist, long durationMs) {
@@ -123,7 +137,10 @@ public class MusicTrackItem extends ExtPlayable {
 	public PlayableItem getFavoritableItem() {
 		if (videoId == null) return source;
 		Item i = getLib().getItem(sourceId).peek();
-		return (i instanceof PlayableItem) ? (PlayableItem) i : null;
+		if (!(i instanceof PlayableItem p)) return null;
+		// A song of a radio or a search was never seen by the YouTube addon: its item was called by the video's id, without a channel.
+		me.aap.fermata.addon.VideoTitleCache.fill(videoId, videoId.equals(p.getName()) ? title : null, getArtistName(), durationMs);
+		return p;
 	}
 
 	/** Whether switching this track to video playback means anything (see MusicPlayer). */
@@ -139,6 +156,11 @@ public class MusicTrackItem extends ExtPlayable {
 	 * plays; either may be null to keep what's known. Saved with the queue.
 	 */
 	public void setInfo(@Nullable String title, @Nullable String artist) {
+		if (updateInfo(title, artist)) getParent().trackChanged(this);
+	}
+
+	/** The same without telling the queue; true if something is new. */
+	boolean updateInfo(@Nullable String title, @Nullable String artist) {
 		boolean changed = false;
 		if ((title != null) && !title.isEmpty() && !title.equals(this.title)) {
 			this.title = title;
@@ -148,9 +170,8 @@ public class MusicTrackItem extends ExtPlayable {
 			this.artist = artist;
 			changed = true;
 		}
-		if (!changed) return;
-		reset();
-		getParent().trackChanged(this);
+		if (changed) reset();
+		return changed;
 	}
 
 	/** The artist, once known. */
@@ -309,6 +330,8 @@ public class MusicTrackItem extends ExtPlayable {
 	@NonNull
 	@Override
 	public Uri getLocation() {
+		YtDirect d = direct;
+		if ((d != null) && !isDownloaded()) return d.uri;
 		PlayableItem src = source;
 		return (src != null) ? src.getLocation() : super.getLocation();
 	}
@@ -322,6 +345,8 @@ public class MusicTrackItem extends ExtPlayable {
 	@Nullable
 	@Override
 	public String getUserAgent() {
+		YtDirect d = direct;
+		if ((d != null) && !isDownloaded()) return d.userAgent;
 		PlayableItem src = source;
 		return (src != null) ? src.getUserAgent() : null;
 	}
@@ -335,7 +360,7 @@ public class MusicTrackItem extends ExtPlayable {
 	@Nullable
 	@Override
 	public MediaEngine getMediaEngine(@Nullable MediaEngine current, MediaEngine.Listener listener) {
-		if (isDownloaded()) {
+		if (isDownloaded() && !MusicPlayer.streamIfWatching(this, current)) {
 			// The usual engines play the file; the YouTube page's player, whose close() leaves it
 			// playing, has to be silenced by hand (and its fullscreen view taken down).
 			if ((current != null) && (current.getId() == MediaPrefs.MEDIA_ENG_YT)) current.yieldToLocal();
@@ -343,15 +368,91 @@ public class MusicTrackItem extends ExtPlayable {
 			// ExoPlayer when it's there: it runs the YouTube equalizer's effects on the file.
 			return getLib().getMediaEngineManager().createPreferringExo(current, this, listener);
 		}
-		return (videoId != null) ? MusicPlayer.getYoutubeEngine(this, current, listener) : null;
+		if (videoId == null) return null;
+		if ((direct != null) && MusicPlayer.needsDirectStream()) {
+			MusicPlayer.startingDirect(this);
+			return getLib().getMediaEngineManager().createPreferringExo(current, this, listener);
+		}
+		direct = null;
+		return MusicPlayer.getYoutubeEngine(this, current, listener);
 	}
 
 	@NonNull
 	@Override
 	public synchronized FutureSupplier<Void> prepareSource() {
-		if ((videoId != null) || (source != null)) return completedVoid();
 		if ((resolving != null) && !resolving.isDone()) return resolving;
+		if (videoId != null) {
+			if (isDownloaded() || !MusicPlayer.needsDirectStream()) return completedVoid();
+			YtDirect d = direct;
+			if ((d != null) && d.isValid()) return completedVoid();
+			return resolving = resolveDirect();
+		}
+		if (source != null) return completedVoid();
 		return resolving = resolveLocal();
+	}
+
+	/** With no address to be had it is left to YouTube's page, whose engine says that it can't play. */
+	private FutureSupplier<Void> resolveDirect() {
+		long start = android.os.SystemClock.uptimeMillis();
+		// Refused a while ago: YouTube may think otherwise by now.
+		if (android.os.SystemClock.elapsedRealtime() - directTriedAt > REFUSED_MS) refused = null;
+		YtDirect not = refused;
+		return App.get().getExecutor().submitTask(() -> {
+			try {
+				return YtDirect.of(videoId, not);
+			} catch (java.io.IOException ex) {
+				// None of YouTube's apps is left to ask.
+				if ((not != null) && !not.hasWorked()) throw ex;
+				// The phone may just be getting its connection as the car starts.
+				Thread.sleep(1500);
+				return YtDirect.of(videoId, not);
+			}
+		}).main().map(d -> {
+			direct = d;
+			// Played by its id alone: what it is called is known now.
+			if ((title == null) || title.equals(videoId)) {
+				setInfo(d.title, d.author);
+				me.aap.fermata.addon.VideoTitleCache.fill(videoId, d.title, d.author, -1);
+			}
+			DiagnosticLog.log(LogCat.MUSIC, "no window for YouTube's page: played directly", "id=" + videoId, "client=" + d.client,
+					"took=" + (android.os.SystemClock.uptimeMillis() - start) + "ms");
+			return (Void) null;
+		}).ifFail(err -> {
+			direct = null;
+			DiagnosticLog.w(LogCat.MUSIC, "no direct stream", "id=" + videoId, "refused=" + (not != null), err);
+			return null;
+		});
+	}
+
+	/** The direct stream could not be played: whether another address is worth a try (it is asked for when it is played again). */
+	public boolean retryDirect() {
+		YtDirect d = direct;
+		if ((d == null) || isDownloaded()) return false;
+		long now = android.os.SystemClock.elapsedRealtime();
+		// It played on for a while since: this is another trouble (the connection changed).
+		if (now - directTriedAt > 90_000) directTries = 0;
+		directTriedAt = now;
+		if (++directTries >= DIRECT_TRIES) return false;
+		refused = d;
+		direct = null;
+		return true;
+	}
+
+	/** YouTube lets no player but its own page play it: it can only be played with a window of the app there. */
+	public boolean isRefused() {
+		return (refused != null) && (direct == null) && !isDownloaded();
+	}
+
+	/** Its direct stream plays. */
+	public void directWorks() {
+		refused = null;
+		YtDirect d = direct;
+		if (d != null) d.works();
+	}
+
+	/** The same song played on in another queue goes on from the same address. */
+	void takeStream(MusicTrackItem from) {
+		if ((videoId != null) && videoId.equals(from.videoId)) direct = from.direct;
 	}
 
 	private FutureSupplier<Void> resolveLocal() {

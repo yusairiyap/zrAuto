@@ -34,6 +34,7 @@ import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 
+import androidx.activity.BackEventCompat;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -57,6 +58,7 @@ import me.aap.fermata.addon.AddonInfo;
 import me.aap.fermata.addon.AddonManager;
 import me.aap.fermata.media.engine.MediaEngine;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
+import me.aap.fermata.ui.view.PredictiveBack;
 import me.aap.fermata.media.pref.MediaPrefs;
 import me.aap.fermata.media.service.FermataMediaServiceConnection;
 import me.aap.fermata.ui.view.VideoView;
@@ -86,6 +88,8 @@ public class MainActivity extends SplitCompatActivityBase
 	private static final String FRAGMENTS_STATE_KEY = "android:support:fragments";
 	private static MainActivity activeInstance;
 	private int nightMode;
+	/** All that are there: the last one to finish lets go of the service. */
+	private static final java.util.Set<MainActivity> all = new java.util.HashSet<>();
 
 	@Nullable
 	public static MainActivity getActiveInstance() {
@@ -114,9 +118,12 @@ public class MainActivity extends SplitCompatActivityBase
 
 	@Override
 	public void finish() {
-		FermataMediaServiceConnection s = service;
-		service = null;
-		if (s != null) s.disconnect();
+		all.remove(this);
+		if (all.isEmpty()) {
+			FermataMediaServiceConnection s = service;
+			service = null;
+			if (s != null) s.disconnect();
+		}
 		super.finish();
 	}
 
@@ -132,9 +139,26 @@ public class MainActivity extends SplitCompatActivityBase
 		nightMode = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
 		AddonManager.get().addBroadcastListener(this);
 		getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+			private final PredictiveBack preview = new PredictiveBack();
+
+			@Override
+			public void handleOnBackStarted(@NonNull BackEventCompat e) {
+				getActivityDelegate().onSuccess(preview::started);
+			}
+
+			@Override
+			public void handleOnBackProgressed(@NonNull BackEventCompat e) {
+				preview.progressed(e.getProgress(), PredictiveBack.isFromLeft(e));
+			}
+
+			@Override
+			public void handleOnBackCancelled() {
+				preview.cancelled();
+			}
+
 			@Override
 			public void handleOnBackPressed() {
-				getActivityDelegate().onSuccess(MainActivityDelegate::onBackPressed);
+				getActivityDelegate().onSuccess(a -> preview.done(a, a::onBackPressed));
 			}
 		});
 		// Every screen's fragment needs the activity delegate, which is only ready once the media
@@ -149,6 +173,10 @@ public class MainActivity extends SplitCompatActivityBase
 		if ((savedInstanceState != null) && ((s == null) || !s.isConnected())) {
 			dropFragmentState(savedInstanceState);
 		}
+		all.add(this);
+		if (all.size() > 1) {
+			DiagnosticLog.log(LogCat.STATE, "one more screen of the app", "count=" + all.size(), "firstOfItsTask=" + isTaskRoot());
+		}
 		super.onCreate(savedInstanceState);
 	}
 
@@ -161,6 +189,8 @@ public class MainActivity extends SplitCompatActivityBase
 	@Override
 	protected void onDestroy() {
 		AddonManager.get().removeBroadcastListener(this);
+		all.remove(this);
+		if (pipButtons != null) pipButtons.onPictureInPictureChanged(false);
 		super.onDestroy();
 	}
 
@@ -173,9 +203,15 @@ public class MainActivity extends SplitCompatActivityBase
 	 * it, so THEME_LIGHT/THEME_DARK/etc. (which don't depend on system dark mode) aren't disturbed
 	 * by unrelated config changes (keyboard, locale, ...) that this same configChanges entry covers.
 	 */
+	private int heightDp;
+
 	@Override
 	public void onConfigurationChanged(@NonNull Configuration newConfig) {
 		super.onConfigurationChanged(newConfig);
+		if (newConfig.screenHeightDp != heightDp) {
+			heightDp = newConfig.screenHeightDp;
+			getActivityDelegate().onSuccess(MainActivityDelegate::fitBars);
+		}
 		int mode = newConfig.uiMode & Configuration.UI_MODE_NIGHT_MASK;
 		if (mode == nightMode) return;
 		nightMode = mode;
@@ -333,6 +369,7 @@ public class MainActivity extends SplitCompatActivityBase
 			if ((surface != null) && surface.getGlobalVisibleRect(rect) && !rect.isEmpty()) {
 				pb.setSourceRectHint(rect);
 			}
+			PipButtons.add(this, a, pb);
 			enterPictureInPictureMode(pb.build());
 		} catch (Throwable ex) {
 			Log.w(ex, "Failed to enter picture-in-picture");
@@ -343,8 +380,14 @@ public class MainActivity extends SplitCompatActivityBase
 	public void onPictureInPictureModeChanged(boolean pip, @NonNull Configuration cfg) {
 		super.onPictureInPictureModeChanged(pip, cfg);
 		MainActivityDelegate a = getActivityDelegate().peek();
-		if (a != null) a.onPictureInPictureChanged(pip);
+		if (a == null) return;
+		a.onPictureInPictureChanged(pip);
+		if (pipButtons == null) pipButtons = new PipButtons(this, a);
+		pipButtons.onPictureInPictureChanged(pip);
 	}
+
+	@Nullable
+	private PipButtons pipButtons;
 
 	@Override
 	public boolean isCarActivity() {
@@ -436,7 +479,7 @@ public class MainActivity extends SplitCompatActivityBase
 					if (NaturalOrderComparator.compareNatural(BuildConfig.VERSION_NAME, tag.trim()) < 0) {
 						Log.i("New version is available: ", res[0]);
 						JSONArray assets = json.getJSONArray("assets");
-						String ext = "armeabi".equals(Build.SUPPORTED_ABIS[0]) ? "-arm.apk" : "-arm64.apk";
+						String ext = Build.SUPPORTED_ABIS[0].startsWith("armeabi") ? "-arm.apk" : "-arm64.apk";
 
 						for (int i = 0, n = assets.length(); i < n; i++) {
 							JSONObject asset = assets.getJSONObject(i);
@@ -457,7 +500,7 @@ public class MainActivity extends SplitCompatActivityBase
 				if (res == null) return;
 				UiUtils.showQuestion(getContext(), getString(R.string.update),
 								getString(R.string.update_question, res[0]),
-								AppCompatResources.getDrawable(getContext(), R.drawable.notification))
+								AppCompatResources.getDrawable(getContext(), R.drawable.launcher))
 						.onSuccess(r -> update(res[1], ps, deletePref));
 			});
 

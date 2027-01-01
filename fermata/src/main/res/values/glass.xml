@@ -15,7 +15,7 @@
     <string name="glass_settings">UI style</string>
     <string name="glass_settings_sub">Normal or glass bars and cards, with a live preview</string>
     <string name="glass_hint">Blurs what is behind the bars, buttons, menus and cards. Some changes show the next time a page opens.</string>
-    <string name="glass_no_blur">This Android version can\'t blur in real time (that needs Android 12): glass shows as a tinted, see-through surface instead.</string>
+    <string name="glass_no_blur">Real-time blur needs Android 12: glass is a tinted, see-through surface here.</string>
     <string name="glass_sec_style">Style</string>
     <string name="glass_sec_tune">Customize</string>
     <string name="glass_sec_where">Where</string>
@@ -46,7 +46,7 @@
     <string name="glass_quality_balanced">Balanced</string>
     <string name="glass_quality_saver">Battery</string>
     <string name="glass_web">Blur over web pages (experimental)</string>
-    <string name="glass_web_sub">Blur YouTube and browser pages behind the bars. A playing video may stay sharp</string>
+    <string name="glass_web_sub">Blur YouTube and browser pages behind the bars. When off, the bars are solid there</string>
     <string name="glass_on_home">Home cards</string>
     <string name="glass_on_home_sub">Home widgets that use the Glass look</string>
     <string name="glass_on_tiles">Settings cards</string>

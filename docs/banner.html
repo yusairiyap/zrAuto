@@ -3,37 +3,47 @@
 <meta charset="utf-8">
 <style>
 * { margin: 0; box-sizing: border-box }
-html { background: transparent }
-body {
-  width: 1600px; height: 960px; position: relative; overflow: hidden; border-radius: 28px;
-  font: 500 24px "Inter Display", Inter, sans-serif; color: #f2f4f8; text-align: center;
-  background:
-    radial-gradient(780px 560px at 12% 86%, #1154ce66, transparent 70%),
-    radial-gradient(780px 560px at 90% 80%, #02c8cc4a, transparent 70%),
-    radial-gradient(900px 420px at 50% 46%, #ff5e6238, transparent 70%),
-    linear-gradient(#0e1016, #151722);
-}
-.name { margin-top: 40px; font-weight: 700; font-size: 90px; line-height: 1; letter-spacing: -.035em; display: flex; gap: 24px; justify-content: center; align-items: center }
-.name img { width: 96px; height: 96px }
-.line { margin-top: 16px; font-size: 32px; color: #c5c9d3; letter-spacing: -.01em }
-.line b { color: #2fd3da; font-weight: 700 }
-/* The road behind the screens. */
-.road { position: absolute; left: 0; top: 250px; width: 1600px; height: 710px }
-.car { position: absolute; left: 212px; top: 236px; width: 1176px; height: 667px; border-radius: 34px; padding: 6px; background: linear-gradient(135deg, #3b3f4c, #181a21 40%, #2a2d38);
-  box-shadow: 0 50px 120px -10px #000, 0 0 130px #ff5e6230 }
-.car img { display: block; width: 100%; height: 100%; border-radius: 28px }
-.phone { position: absolute; border-radius: 46px; border: 9px solid #23252d; outline: 2px solid #4a4e5c; overflow: hidden; background: #000;
-  box-shadow: 0 40px 90px -6px #000, 0 10px 34px #000b }
-.phone img { display: block; width: 100% }
-.right { width: 292px; height: 612px; left: 1290px; top: 318px }
-.left { width: 272px; height: 569px; left: 18px; top: 361px; border-radius: 42px }
+.all { width: 1600px; height: 1000px; position: relative; overflow: hidden; border-radius: 36px; font: 500 30px "Inter Display", Inter, sans-serif; color: #fff; background: #0a86e4 }
+
+/* The scene behind it all: the colours of the app's icon, out of focus. */
+.scene { position: absolute; border-radius: 50%; filter: blur(70px) }
+.scene.a { left: -200px; top: -200px; width: 900px; height: 800px; background: #0a5bf0 }
+.scene.b { left: 180px; top: 560px; width: 900px; height: 700px; background: #05cdc4; opacity: .9 }
+.scene.c { left: 1000px; top: -300px; width: 900px; height: 800px; background: #05cdc4; opacity: .35 }
+.shade { position: absolute; inset: 0; background: linear-gradient(100deg, #04102e00 30%, #04102ea6 75%) }
+
+.screen { position: absolute; background: #000; overflow: hidden }
+.screen img { display: block; width: 100%; height: 100% }
+.tablet { left: 708px; top: 40px; width: 816px; height: 520px; border: 13px solid #17181d; border-radius: 34px; outline: 2px solid #ffffff40; box-shadow: 0 40px 90px #000a }
+/* The car's own: 8 to 3, far wider and lower than the tablet, set in the dashboard. */
+.car { left: 662px; top: 602px; width: 890px; height: 349px; border: 12px solid #0d0e12; border-radius: 34px; outline: 2px solid #ffffff52; box-shadow: 0 0 0 9px #22242c, 0 40px 90px 6px #000c }
+
+/* The half that is glass: what passes under it is blurred. */
+.glass { position: absolute; left: 40px; top: 40px; width: 572px; height: 920px; border-radius: 48px; overflow: hidden;
+  background: linear-gradient(150deg, #ffffff30, #ffffff0d 38%, #04102e66); backdrop-filter: blur(34px) saturate(1.1); box-shadow: 0 40px 100px #0009 }
+.glass::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 2px; pointer-events: none;
+  background: linear-gradient(140deg, #ffffffd9, #ffffff2e 32%, #ffffff1a 62%, #ffffff8c); -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0) }
+.name { position: absolute; left: 44px; top: 42px; display: flex; gap: 18px; align-items: center; font-weight: 700; font-size: 46px; letter-spacing: -.03em }
+.name img { width: 72px; height: 72px; filter: drop-shadow(0 6px 14px #04102e80) }
+h1 { position: absolute; left: 44px; top: 134px; font-weight: 700; font-size: 58px; line-height: 1.02; letter-spacing: -.035em }
+h1 b { color: #8dfff0; font-weight: inherit }
+p { position: absolute; left: 46px; top: 330px; font-size: 27px; line-height: 1.32; letter-spacing: -.01em; color: #ffffffe6 }
+
+/* One phone, two halves: Home as it is, and Home being arranged. */
+.phone { left: 91px; top: 430px; width: 390px; height: 845px; border: 11px solid #101116; border-radius: 56px; outline: 2px solid #ffffff66; box-shadow: 0 30px 70px #000b }
+.phone img { position: absolute; left: 0; top: 0 }
+.phone .edit { clip-path: polygon(56% 0, 100% 0, 100% 100%, 46% 100%) }
+.phone i { position: absolute; inset: 0; filter: drop-shadow(0 0 9px #fffb) }
+.phone i::after { content: ""; position: absolute; inset: 0; background: #fff; clip-path: polygon(calc(56% - 2px) 0, calc(56% + 1.5px) 0, calc(46% + 1.5px) 100%, calc(46% - 2px) 100%) }
 </style>
-<div class="name"><img src="../fermata/src/main/res/drawable-xxxhdpi/fermata_l.png">zrAuto</div>
-<div class="line">The media player <b>your dashboard</b> has been missing. Free, without ads.</div>
-<svg class="road" viewBox="0 0 1600 710" fill="none" stroke-linecap="round">
-  <path d="M800 -40L-260 710M800 -40L1860 710" stroke="#2fd3da" stroke-width="5" opacity=".4"/>
-  <path d="M800 -40L-900 710M800 -40L2500 710" stroke="#ff7a59" stroke-width="4" opacity=".28"/>
-</svg>
-<div class="car"><img src="../build/pictures/car-home.png"></div>
-<div class="phone left"><img src="../build/pictures/phone-lyrics.png"></div>
-<div class="phone right"><img src="../build/pictures/phone-home.png"></div>
+<div class="all">
+<div class="scene a"></div><div class="scene b"></div><div class="scene c"></div><div class="shade"></div>
+<div class="screen tablet"><img src="../build/pictures/tablet-video.png"></div>
+<div class="screen car"><img src="../build/pictures/car-home.png"></div>
+<div class="glass">
+  <div class="name"><img src="logo.svg">zrAuto</div>
+  <h1>The media player<br><b>your dashboard</b><br>has been missing.</h1>
+  <p>YouTube and your own music, on phone,<br>tablet and car. Free, without ads.</p>
+  <div class="screen phone"><img src="../build/pictures/phone-home.png"><img class="edit" src="../build/pictures/phone-edit.png"><i></i></div>
+</div>
+</div>

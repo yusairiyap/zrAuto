@@ -82,6 +82,23 @@ public final class MusicPlayer {
 		 */
 		void showVideo(MainActivityDelegate a);
 
+		/** What the page of {@code a} was asked to play, and may still be loading, isn't wanted any more. */
+		default void giveWay(MainActivityDelegate a) {
+		}
+
+		/**
+		 * Whether {@code eng} is the YouTube page of the phone while the car's screen is where things play: started there
+		 * before Android Auto connected.
+		 */
+		default boolean isLeftOnPhone(@Nullable MediaEngine eng) {
+			return false;
+		}
+
+		/** What such a page plays goes on on the car's, from where it is; false if {@code eng} isn't one. */
+		default boolean moveToCar(@Nullable MediaEngine eng) {
+			return false;
+		}
+
 		/** Shows the YouTube player's effects screen (its in-page equalizer); false if it can't. */
 		boolean showEffects(MainActivityDelegate a);
 
@@ -89,6 +106,15 @@ public final class MusicPlayer {
 		@Nullable
 		default android.view.View createEffectsView(MainActivityDelegate a) {
 			return null;
+		}
+
+		/** Whether {@code videoId} is the first of Up next. */
+		default boolean isUpNext(String videoId) {
+			return false;
+		}
+
+		/** It plays elsewhere: off Up next. */
+		default void takeUpNext(String videoId) {
 		}
 
 		/** Makes {@code item} the YouTube player's queue item without touching what's playing. */
@@ -171,6 +197,19 @@ public final class MusicPlayer {
 		default void openChannel(MainActivityDelegate a, String videoId) {
 		}
 
+		/**
+		 * The radio of a video being watched: its songs replace Up next, and {@code videos}' first one plays unless it does
+		 * already. How many went into Up next, -1 if no YouTube video is playing.
+		 */
+		default int watchRadio(MainActivityDelegate a, List<me.aap.fermata.spotify.SpotifyImportModel.Video> videos) {
+			return -1;
+		}
+
+		/** Adds a radio's next songs to the end of Up next: how many fitted. */
+		default int addRadioUpNext(List<me.aap.fermata.spotify.SpotifyImportModel.Video> videos) {
+			return 0;
+		}
+
 		/** Forgets one past search (a long press on its chip). */
 		default void removeSearchHistory(String query) {
 		}
@@ -178,6 +217,172 @@ public final class MusicPlayer {
 		/** Opens the YouTube tab with {@code query} searched in its search panel, over whatever is playing. */
 		default void searchInPanel(MainActivityDelegate a, String query) {
 		}
+	}
+
+	// ---- Without the app's screens: Android Auto's media screen, the radio ----
+
+	/**
+	 * Whether a streamed YouTube song has to be played by the app's own player: no window of the app is there, or it is out of
+	 * sight and never had YouTube's page, which can't be added to it now.
+	 */
+	static boolean needsDirectStream() {
+		if (youtube == null) return false;
+		MainActivityDelegate a = playbackActivity();
+		if (a == null) return true;
+		return (a.getFragment(R.id.youtube_fragment) == null) && a.getSupportFragmentManager().isStateSaved();
+	}
+
+	/** {@code t} is about to play directly: as music, whatever was watched before. */
+	static void startingDirect(MusicTrackItem t) {
+		applyStartRequest(t);
+		watchRequested = false;
+		watchingLocal = false;
+		setYoutubeAudioMode(true);
+	}
+
+	/** Whether a YouTube video is on screen and playing as a video (not as music, nor in the background). */
+	public static boolean isWatchingYoutube(MediaSessionCallback cb) {
+		MediaEngine eng = cb.getEngine();
+		if ((eng == null) || (eng.getId() != MediaPrefs.MEDIA_ENG_YT) || youtubeAudioMode) return false;
+		return isOnVideoScreen(playbackActivity());
+	}
+
+	private static boolean isOnVideoScreen(@Nullable MainActivityDelegate a) {
+		if (a == null) return false;
+		if (a.isVideoMode()) return true;
+		ActivityFragment f = a.getActiveFragment();
+		return (f != null) && (f.getFragmentId() == R.id.youtube_fragment);
+	}
+
+	/** Whether {@code videoId} is what plays (or is paused) now. */
+	public static boolean isCurrentVideo(MediaSessionCallback cb, String videoId) {
+		MediaEngine eng = cb.getEngine();
+		if ((eng == null) || (eng instanceof YoutubeStartEngine)) return false;
+		MusicTrackItem t = getCurrentTrack(cb);
+		return videoId.equals((t != null) ? t.getVideoId() : YtDownloads.videoIdOf(eng.getFavoritableItem()));
+	}
+
+	/**
+	 * Replaces the queue with {@code items} and plays it as music from {@code idx}, from anywhere: the app's window may be out
+	 * of sight, or there may be none. The Music tab only comes up over a video on screen, which would be in the way. False if
+	 * the Music addon is off.
+	 */
+	public static boolean playList(MediaSessionCallback cb, List<? extends PlayableItem> items, int idx) {
+		return playList(cb, items, idx, 0);
+	}
+
+	/** The same, that song from {@code pos}; one that plays already just plays on. */
+	public static boolean playList(MediaSessionCallback cb, List<? extends PlayableItem> items, int idx, long pos) {
+		MusicAddon addon = MusicAddon.get();
+		if ((addon == null) || items.isEmpty()) return false;
+		MainActivityDelegate a = playbackActivity();
+		boolean wasPlaying = cb.isPlaying();
+		if (a != null) {
+			boolean show = isOnVideoScreen(a) && !a.getSupportFragmentManager().isStateSaved();
+			play(a, items, idx, show, pos);
+		} else {
+			markStarted();
+			Start s = playable(items, idx);
+			if (s == null) return true;
+			MusicQueue q = addon.getQueue(cb.getMediaLib());
+			MusicTrackItem t = q.replace(s.items, s.idx).get(s.idx);
+			MediaEngine eng = cb.getEngine();
+			PlayableItem cur = (eng == null) ? null : eng.getSource();
+			if ((cur instanceof MusicTrackItem ct) && isSameMedia(eng, cur, t)) {
+				t.takeStream(ct);
+				if (!cb.switchItem(t)) startWithoutWindow(cb, t, s.pos(items, idx, pos));
+			} else {
+				startWithoutWindow(cb, t, s.pos(items, idx, pos));
+			}
+		}
+		// The song that was paused was asked for again: it plays on.
+		if (!wasPlaying) resumeIfPaused(cb);
+		return true;
+	}
+
+	/** Plays a song of the queue, from anywhere (see {@link #playList}). */
+	public static void playQueued(MediaSessionCallback cb, MusicTrackItem t) {
+		markStarted();
+		if (t.equals(getCurrentTrack(cb)) && (cb.getEngine() != null) && !(cb.getEngine() instanceof YoutubeStartEngine)) {
+			resumeIfPaused(cb);
+			return;
+		}
+		MainActivityDelegate a = playbackActivity();
+		if (a != null) playTrack(a, t, 0);
+		else startWithoutWindow(cb, t, 0);
+	}
+
+	/** Plays a song of the queue from {@code pos}: where it was left when the app was last closed. */
+	public static void playQueuedFrom(MediaSessionCallback cb, MusicTrackItem t, long pos) {
+		markStarted();
+		MainActivityDelegate a = playbackActivity();
+		if (a != null) playTrack(a, t, pos);
+		else startWithoutWindow(cb, t, pos);
+	}
+
+	private static void resumeIfPaused(MediaSessionCallback cb) {
+		if (cb.getPlaybackState().getState() == android.support.v4.media.session.PlaybackStateCompat.STATE_PAUSED) cb.goOn();
+	}
+
+	/** Plays {@code t} with no window of the app: from its file, or directly (see {@link #needsDirectStream}). */
+	public static void startWithoutWindow(MediaSessionCallback cb, MusicTrackItem t, long pos) {
+		DiagnosticLog.log(LogCat.MUSIC, "play without the app's window", "track=" + t, "id=" + t.getSourceId(), "pos=" + (pos / 1000) + 's');
+		t.setStartPosition(pos);
+		startRequest = new StartRequest(t, false);
+		cb.playItem(t, pos);
+	}
+
+	/** See {@link YoutubeHooks#watchRadio}; -1 without the YouTube addon or a window. */
+	public static int watchRadio(MediaSessionCallback cb, List<me.aap.fermata.spotify.SpotifyImportModel.Video> videos) {
+		YoutubeHooks h = youtube;
+		MainActivityDelegate a = playbackActivity();
+		return ((h == null) || (a == null) || !isWatchingYoutube(cb)) ? -1 : h.watchRadio(a, videos);
+	}
+
+	/** See {@link YoutubeHooks#addRadioUpNext}. */
+	public static int addRadioUpNext(List<me.aap.fermata.spotify.SpotifyImportModel.Video> videos) {
+		YoutubeHooks h = youtube;
+		return (h == null) ? 0 : h.addRadioUpNext(videos);
+	}
+
+	/** Remembers where the queue is while there is no window of the app (with one the Music addon does, see MusicAddon). */
+	public static void savePosition(MediaSessionCallback cb, android.support.v4.media.session.PlaybackStateCompat state) {
+		if (activity.get() != null) return;
+		MusicTrackItem t = getCurrentTrack(cb);
+		if (t != null) t.getParent().setCurrent(t, state.getPosition());
+	}
+
+	private record Start(List<? extends PlayableItem> items, int idx) {
+		/** {@code pos} is of the song asked for ({@code want} of {@code all}): another one in its place starts at its beginning. */
+		long pos(List<? extends PlayableItem> all, int want, long pos) {
+			return ((want >= 0) && (want < all.size()) && (all.get(want) == items.get(idx))) ? pos : 0;
+		}
+	}
+
+	/**
+	 * What of {@code items} can be played now. No connection: only what is stored on the phone goes into the queue. It starts at
+	 * the song asked for, or when that is not stored (a whole playlist played from its card), at the next downloaded one after
+	 * it. Null, and the user told, when nothing is.
+	 */
+	@Nullable
+	private static Start playable(List<? extends PlayableItem> items, int startIdx) {
+		int want = Math.max(0, Math.min(startIdx, items.size() - 1));
+		if (me.aap.fermata.util.NetworkState.isOnline()) return new Start(items, want);
+		List<PlayableItem> kept = new ArrayList<>();
+		PlayableItem from = null;
+		for (int i = 0; i < items.size(); i++) {
+			PlayableItem it = items.get(i);
+			if (!me.aap.fermata.ytdl.OfflineFallback.isOffline(it)) continue;
+			kept.add(it);
+			if ((from == null) && (i >= want)) from = it;
+		}
+		if (kept.isEmpty()) {
+			me.aap.fermata.util.NetworkState.toastUnavailable();
+			return null;
+		}
+		if (from == null) from = kept.get(0);
+		DiagnosticLog.log(LogCat.NETWORK, "offline: queue without undownloaded", "kept=" + kept.size(), "of=" + items.size());
+		return new Start(kept, kept.indexOf(from));
 	}
 
 	public static void setYoutubeHooks(@Nullable YoutubeHooks hooks) {
@@ -248,6 +453,36 @@ public final class MusicPlayer {
 		return (h == null) ? null : h.effects();
 	}
 
+	/**
+	 * Whether what {@code eng} plays has YouTube's effects: its page, and a YouTube song played from its file or directly, whose
+	 * sound ExoPlayer processes with the very same settings. (Also with nothing playing.)
+	 */
+	public static boolean hasYoutubeEffects(@Nullable MediaEngine eng) {
+		return (eng == null) || hasYoutubeEffects(eng, eng.getSource());
+	}
+
+	/** Same, for {@code i} in {@code eng}. */
+	public static boolean hasYoutubeEffects(MediaEngine eng, @Nullable PlayableItem i) {
+		int id = eng.getId();
+		return (id == MediaPrefs.MEDIA_ENG_YT) || ((id == MediaPrefs.MEDIA_ENG_EXO) && (YtDownloads.videoIdOf(i) != null));
+	}
+
+	/** The effects that are heard in what plays: YouTube's, or Android's own; null for a player without any. */
+	@Nullable
+	public static me.aap.fermata.media.engine.EffectsControls effectsOf(MediaSessionCallback cb) {
+		MediaEngine eng = cb.getEngine();
+		if (hasYoutubeEffects(eng)) {
+			me.aap.fermata.media.engine.EffectsControls yt = getYoutubeEffects();
+			if ((yt != null) || (eng == null) || (eng.getId() == MediaPrefs.MEDIA_ENG_YT)) return yt;
+		}
+		if (!eng.supportsAudioEffects()) return null;
+		try {
+			return me.aap.fermata.media.engine.EffectsControls.of(cb, eng);
+		} catch (RuntimeException ex) {
+			return null;
+		}
+	}
+
 	/** See {@link YoutubeHooks#openLink}; false without the YouTube addon. */
 	public static boolean openYoutubeLink(MainActivityDelegate a, String videoId) {
 		YoutubeHooks h = youtube;
@@ -272,7 +507,26 @@ public final class MusicPlayer {
 	public static void showYoutubeVideo(MainActivityDelegate from) {
 		MainActivityDelegate a = from.getPlaybackDelegate(); // The car's while Android Auto is on.
 		YoutubeHooks h = youtube;
-		if (h != null) h.showVideo(a);
+		if ((h == null) || videoToCar(h, a.getMediaSessionCallback().getEngine())) return;
+		h.showVideo(a);
+	}
+
+	/** The video plays in the phone's hidden page, not in the car's, which would show another one: it goes on there. */
+	private static boolean videoToCar(YoutubeHooks h, @Nullable MediaEngine eng) {
+		if (!h.isLeftOnPhone(eng)) return false;
+		setYoutubeAudioMode(false);
+		return h.moveToCar(eng);
+	}
+
+	/** {@code t}, playing in the phone's YouTube page until now, goes on in {@code a}'s (the car's). */
+	public static void goOn(MainActivityDelegate a, MusicTrackItem t, long pos, boolean watch) {
+		startTrack(a, t, pos, watch);
+	}
+
+	/** Where the YouTube page loader is to start {@code videoId}, see {@link #takeVideoStartPosition}. */
+	public static void setVideoStartPosition(String videoId, long pos) {
+		pendingVideoId = videoId;
+		pendingVideoPos = pos;
 	}
 
 	/** Whether YouTube is playing as music: its video held at the lowest quality. */
@@ -361,6 +615,56 @@ public final class MusicPlayer {
 	}
 
 	/**
+	 * Whether {@code item}, a YouTube song downloaded as sound only, goes on as a video, streamed: one is being watched now (or
+	 * this one was asked for as a video), so the next one is watched too instead of falling back to the Music tab. Its file has
+	 * no picture. With no connection, or the app out of sight (nobody watches), it plays from its file as music.
+	 */
+	public static boolean goesOnAsVideo(@Nullable PlayableItem item, @Nullable MediaEngine current) {
+		String id = YtDownloads.videoIdOf(item);
+		if ((id == null) || (youtube == null) || !YtOffline.useLocal(id) || YtDownloads.get().isVideoDownloaded(id)) return false;
+		if (!me.aap.fermata.util.NetworkState.isOnline()) return false;
+		MainActivityDelegate a = playbackActivity();
+		if ((a == null) || a.getSupportFragmentManager().isStateSaved()) return false;
+		StartRequest r = startRequest;
+		if ((r != null) && r.track.equals(item)) return r.watch;
+		// Tapped in the Music tab: music, whatever was watched before.
+		ActivityFragment f = a.getActiveFragment();
+		if ((f != null) && (f.getFragmentId() == R.id.music_addon)) return false;
+		if (current == null) return false;
+		return (current.getId() == MediaPrefs.MEDIA_ENG_YT) ? isWatchingVideo(current) : isShowingDownloadedVideo(current);
+	}
+
+	/**
+	 * The first of Up next follows what YouTube's page plays, and it is on the phone. By itself it has no list to go on with: the
+	 * Music queue was replaced by that one song. As music it joins the queue behind the song playing (true: it plays); over a video
+	 * it is streamed (false: the page goes on, and takes it off Up next).
+	 */
+	public static boolean playUpNext(MediaSessionCallback cb, PlayableItem item) {
+		YoutubeHooks h = youtube;
+		String id = YtDownloads.videoIdOf(item);
+		if ((h == null) || (id == null) || !h.isUpNext(id)) return false;
+		MusicTrackItem t = getCurrentTrack(cb);
+		boolean music = youtubeAudioMode && (t != null);
+		DiagnosticLog.log(LogCat.MUSIC, "up next is downloaded", "id=" + id, "asMusic=" + music);
+		if (music) {
+			h.takeUpNext(id);
+			playQueued(cb, t.getParent().addAfter(t, Collections.singletonList(item)).get(0));
+			return true;
+		}
+		if (me.aap.fermata.util.NetworkState.isOnline()) YtOffline.forceStream(id);
+		return false;
+	}
+
+	/** Has {@code item} streamed if it {@link #goesOnAsVideo}; true when it is. */
+	public static boolean streamIfWatching(PlayableItem item, @Nullable MediaEngine current) {
+		if (!goesOnAsVideo(item, current)) return false;
+		String id = YtDownloads.videoIdOf(item);
+		DiagnosticLog.log(LogCat.MUSIC, "goes on as video (streamed: the download is sound only)", "id=" + id);
+		YtOffline.forceStream(id);
+		return true;
+	}
+
+	/**
 	 * The UI playback happens on: the car's while Android Auto runs the app (see
 	 * {@link MainActivityDelegate#getPlaybackDelegate()}), whichever activity was created last. The
 	 * phone's YouTube page silences anything it plays while the car's is the player, so a track
@@ -377,7 +681,13 @@ public final class MusicPlayer {
 	}
 
 	static void activityDestroyed(MainActivityDelegate a) {
-		if (activity.get() == a) activity = new WeakReference<>(null);
+		// Another one may still be there: the phone's after the car's, or the first of two.
+		if (activity.get() == a) activity = new WeakReference<>(MainActivityDelegate.getUiDelegate());
+	}
+
+	/** {@code a} is in front, whichever was made last. */
+	static void activityResumed(MainActivityDelegate a) {
+		if (activity.get() != a) activity = new WeakReference<>(a);
 	}
 
 	/**
@@ -404,14 +714,21 @@ public final class MusicPlayer {
 		// Not a start still waiting for its video (a YoutubeStartEngine): reusing it only asked the
 		// same page again, which is what left next/previous unable to get out of a start that stalled.
 		if ((current != null) && (current.getId() == MediaPrefs.MEDIA_ENG_YT) &&
-				!(current instanceof YoutubeStartEngine) && !t.hasStartPosition()) {
+				!(current instanceof YoutubeStartEngine) && !t.hasStartPosition() && !isLeftOnPhone(current)) {
 			DiagnosticLog.log(LogCat.MUSIC, "YouTube track on the playing YouTube player", "id=" + t.getVideoId());
 			MainActivityDelegate a = playbackActivity();
 			if (watchRequested && (a != null)) a.post(() -> a.showFragment(R.id.youtube_fragment));
 			watchRequested = false;
 			return current;
 		}
+		// The phone's page, with the car's to play: closed, it would go on until the other one is up.
+		if (isLeftOnPhone(current)) current.yieldToLocal();
 		return new YoutubeStartEngine(t, listener);
+	}
+
+	private static boolean isLeftOnPhone(@Nullable MediaEngine eng) {
+		YoutubeHooks h = youtube;
+		return (h != null) && (eng != null) && h.isLeftOnPhone(eng);
 	}
 
 	/** Whether {@code eng} is playing a downloaded video's file with its picture on screen. */
@@ -443,10 +760,11 @@ public final class MusicPlayer {
 			// A video was watched (YouTube's, or a downloaded one fullscreen) and this track has only
 			// its sound: the Music tab, as for any track played as music. Left to itself, the watched
 			// page's fullscreen just went away and the YouTube tab's page was what stayed on screen.
-			DiagnosticLog.log(LogCat.MUSIC, "sound-only track after a watched video: to the Music tab", "item=" + t);
+			boolean leave = showsVideoPage(act);
+			DiagnosticLog.log(LogCat.MUSIC, "sound-only track after a watched video", "item=" + t, "toMusicTab=" + leave);
 			setYoutubeAudioMode(true);
 			MainActivityDelegate a = act;
-			if (a != null) a.post(() -> open(a));
+			if (leave) a.post(() -> open(a));
 			return;
 		}
 		if (!watching) {
@@ -498,6 +816,13 @@ public final class MusicPlayer {
 		if (a == null) return false;
 		me.aap.fermata.ui.view.SidePanels.effects(a);
 		return true;
+	}
+
+	/** Called by {@link YoutubeStartEngine#yieldToLocal}. */
+	static void youtubeGivesWay() {
+		YoutubeHooks h = youtube;
+		MainActivityDelegate a = playbackActivity();
+		if ((h != null) && (a != null)) h.giveWay(a);
 	}
 
 	/** Called by {@link YoutubeStartEngine#prepare}. */
@@ -574,6 +899,11 @@ public final class MusicPlayer {
 	 * what's playing).
 	 */
 	public static void play(MainActivityDelegate a, Item item, boolean show) {
+		play(a, item, show, 0);
+	}
+
+	/** The same, a playable {@code item} from {@code pos}. */
+	public static void play(MainActivityDelegate a, Item item, boolean show, long pos) {
 		if (getQueue(a) == null) return;
 
 		if (item instanceof PlayableItem pi) {
@@ -583,12 +913,12 @@ public final class MusicPlayer {
 					list = Collections.singletonList(pi);
 					idx = 0;
 				}
-				play(a, list, idx, show);
+				play(a, list, idx, show, pos);
 			});
 		} else if (item instanceof BrowsableItem bi) {
 			bi.getPlayableChildren(true).main().onSuccess(list -> {
 				if (list.isEmpty()) UiUtils.showToast(a.getContext(), R.string.music_nothing_to_play);
-				else play(a, list, 0, show);
+				else play(a, list, 0, show, 0);
 			});
 		}
 	}
@@ -678,45 +1008,53 @@ public final class MusicPlayer {
 		}
 	}
 
+	/** Whether the screen shows a video or YouTube's page: gone with the video, there something else has to be shown. */
+	public static boolean showsVideoPage(@Nullable MainActivityDelegate a) {
+		if (a == null) return false;
+		ActivityFragment f = a.getActiveFragment();
+		return a.isVideoMode() || ((f != null) && (f.getFragmentId() == R.id.youtube_fragment));
+	}
+
+	/**
+	 * What is on the phone takes over from what streamed (a stalled connection, saving data): the user did not ask for another tab, so
+	 * the one shown stays, unless it is the video that goes.
+	 */
+	public static void playInstead(MainActivityDelegate a, List<? extends PlayableItem> items, int startIdx) {
+		boolean show = showsVideoPage(a);
+		DiagnosticLog.log(LogCat.MUSIC, "stored songs take over", "count=" + items.size(), "toMusicTab=" + show);
+		play(a, items, startIdx, show, 0);
+	}
+
 	/** Replaces the queue with {@code items} and plays from {@code startIdx}. */
 	public static void play(MainActivityDelegate a, List<? extends PlayableItem> items,
 													int startIdx) {
-		play(a, items, startIdx, true);
+		play(a, items, startIdx, true, 0);
 	}
 
 	private static void play(MainActivityDelegate a, List<? extends PlayableItem> items,
-													 int startIdx, boolean show) {
+													 int startIdx, boolean show, long pos) {
 		markStarted();
 		MusicQueue q = getQueue(a);
 		if ((q == null) || items.isEmpty()) return;
-		if (!me.aap.fermata.util.NetworkState.isOnline()) {
-			// No connection: only what is stored on the phone goes into the queue. It starts at the song asked for, or when that is not
-			// stored (a whole playlist played from its card), at the next downloaded one after it.
-			int want = Math.max(0, Math.min(startIdx, items.size() - 1));
-			List<PlayableItem> kept = new java.util.ArrayList<>();
-			PlayableItem from = null;
-			for (int i = 0; i < items.size(); i++) {
-				PlayableItem it = items.get(i);
-				if (!me.aap.fermata.ytdl.OfflineFallback.isOffline(it)) continue;
-				kept.add(it);
-				if ((from == null) && (i >= want)) from = it;
-			}
-			if (kept.isEmpty()) {
-				me.aap.fermata.util.NetworkState.toastUnavailable();
-				return;
-			}
-			if (from == null) from = kept.get(0);
-			DiagnosticLog.log(LogCat.NETWORK, "offline: queue without undownloaded", "kept=" + kept.size(), "of=" + items.size());
-			startIdx = kept.indexOf(from);
-			items = kept;
-		}
-		int first = Math.max(0, Math.min(startIdx, items.size() - 1));
-		MusicTrackItem t = q.replace(items, first).get(first);
+		Start s = playable(items, startIdx);
+		if (s == null) return;
+		MusicTrackItem t = q.replace(s.items, s.idx).get(s.idx);
 		if (show) open(a);
 		MediaEngine eng = a.getMediaSessionCallback().getEngine();
 		PlayableItem cur = (eng == null) ? null : eng.getSource();
-		if ((cur != null) && isSameMedia(eng, cur, t)) continueAsMusic(a, eng, t);
-		else playTrack(a, t, 0);
+		if ((cur == null) || !isSameMedia(eng, cur, t)) {
+			playTrack(a, t, s.pos(items, startIdx, pos));
+		} else if ((eng.getId() == MediaPrefs.MEDIA_ENG_YT) && t.isDownloaded()) {
+			// YouTube's page has this very song, and so has the phone: from the file. Left with the page, a song that had stalled
+			// there "played the downloaded copy" and stayed stuck, and so did every Play after it.
+			DiagnosticLog.log(LogCat.MUSIC, "from YouTube's page to the file", "id=" + t.getVideoId(), "pos=" + pos);
+			// (Watched, it would be streamed again: see MusicTrackItem#getMediaEngine.)
+			setYoutubeAudioMode(true);
+			if (pos > 0) playTrack(a, t, pos);
+			else eng.getPosition().main().onCompletion((p, err) -> playTrack(a, t, (p == null) ? 0 : p));
+		} else {
+			continueAsMusic(a, eng, t);
+		}
 	}
 
 	/**
@@ -756,6 +1094,7 @@ public final class MusicPlayer {
 	/** Called whenever playback is started by the user, see {@link #tapPlaysAsMusic}. */
 	public static void markStarted() {
 		startedThisRun = true;
+		me.aap.fermata.discover.RadioPlayer.get().dropStart("started something else");
 	}
 
 	/**
@@ -801,11 +1140,15 @@ public final class MusicPlayer {
 	 */
 	@Nullable
 	private static MusicTrackItem nextOfflineTrack(MainActivityDelegate a) {
-		MusicQueue q = getQueue(a);
+		return nextOfflineTrack(a.getMediaSessionCallback(), getQueue(a));
+	}
+
+	@Nullable
+	private static MusicTrackItem nextOfflineTrack(MediaSessionCallback cb, @Nullable MusicQueue q) {
 		if (q == null) return null;
 		List<MusicTrackItem> order = q.getPlayOrder();
 		if (order.isEmpty()) return null;
-		MusicTrackItem cur = getCurrentTrack(a.getMediaSessionCallback());
+		MusicTrackItem cur = getCurrentTrack(cb);
 		if (cur == null) cur = q.getSavedCurrent();
 		int start = (cur == null) ? -1 : order.indexOf(cur);
 		for (int i = 1, n = order.size(); i <= n; i++) {
@@ -834,16 +1177,30 @@ public final class MusicPlayer {
 		MusicTrackItem t = nextOfflineTrack(a);
 		// Nothing offline in the queue: everything that was downloaded becomes the queue.
 		if (t == null) return YtOffline.playAllDownloaded(a);
-		MusicQueue q = getQueue(a);
-		// The queue keeps only what plays offline, so Next never goes back to streaming YouTube.
+		List<MusicTrackItem> offline = offlineTracks(getQueue(a), t);
+		playInstead(a, offline, Math.max(0, offline.indexOf(t)));
+		return true;
+	}
+
+	/** The queue keeps only what plays offline, so Next never goes back to streaming YouTube. */
+	private static List<MusicTrackItem> offlineTracks(MusicQueue q, MusicTrackItem from) {
 		List<MusicTrackItem> offline = new ArrayList<>();
 		for (MusicTrackItem i : q.getTracks()) {
 			if ((i.getVideoId() == null) || YtDownloads.get().isDownloaded(i.getVideoId())) offline.add(i);
 		}
-		int start = Math.max(0, offline.indexOf(t));
-		DiagnosticLog.log(LogCat.MUSIC, "playing offline: queue cut to offline tracks", "track=" + t, "kept=" + offline.size(), "of=" + q.size());
-		play(a, offline, start);
-		return true;
+		DiagnosticLog.log(LogCat.MUSIC, "playing offline: queue cut to offline tracks", "track=" + from, "kept=" + offline.size(), "of=" + q.size());
+		return offline;
+	}
+
+	/** {@link #playOfflineTrack} with no window of the app (only Android Auto's own media screen). */
+	public static boolean playOfflineWithoutWindow(MediaSessionCallback cb) {
+		MusicAddon addon = MusicAddon.get();
+		if (addon == null) return false;
+		MusicQueue q = addon.getQueue(cb.getMediaLib());
+		MusicTrackItem t = nextOfflineTrack(cb, q);
+		if (t == null) return YtOffline.playAllDownloaded(cb);
+		List<MusicTrackItem> offline = offlineTracks(q, t);
+		return playList(cb, offline, Math.max(0, offline.indexOf(t)));
 	}
 
 	/** "Add into music queue" for a library item (all of a browsable item's tracks). */
@@ -941,21 +1298,9 @@ public final class MusicPlayer {
 				boolean yt = (eng.getId() == MediaPrefs.MEDIA_ENG_YT);
 				// A song downloaded as sound only, watched streamed (switchToVideo): back to music it plays the file
 				// again, from where the video is.
-				if (yt && (playing != null) && YtOffline.isForcedStream(playing.getVideoId()) &&
-						playing.isAudioOnlyDownload()) {
+				if (yt && (playing != null) && isSoundOnlyStreamed(playing)) {
 					open(a);
-					eng.getPosition().main().onSuccess(pos -> {
-						if (cb.getEngine() != eng) return;
-						long at = (pos == null) ? 0 : pos;
-						DiagnosticLog.log(LogCat.MUSIC, "back to music: the downloaded copy", "id=" + playing.getVideoId(), "pos=" + (at / 1000) + 's');
-						YtOffline.clearForcedStream();
-						playing.getPrefs().setPositionPref(at);
-						startTrack(a, playing, at, false);
-						// Music mode (the page's lowest quality) only once the file is the player: switched while the page
-						// still played, the page reloaded its video for the new quality, saw it was downloaded now and handed
-						// it to the file from where the reload started (the song began again).
-						a.getHandler().postDelayed(() -> setYoutubeAudioMode(true), 1000);
-					});
+					backToFile(a, eng, playing);
 					return;
 				}
 				boolean local = !yt && (playing != null) && playing.isDownloaded();
@@ -1140,14 +1485,13 @@ public final class MusicPlayer {
 			if (!t.hasVideo()) {
 				if (!t.isAudioOnlyDownload()) return;
 				DiagnosticLog.log(LogCat.MUSIC, "switch to video (streamed: the download is sound only)", "id=" + t.getVideoId());
-				eng.getPosition().main().onSuccess(pos -> {
-					if (cb.getEngine() != eng) return;
-					YtOffline.forceStream(t.getVideoId());
-					// Out of music mode before the page sets the video up: the quality is chosen then, and is
-					// never switched on a playing video (it stayed at the lowest, 144p).
-					setYoutubeAudioMode(false);
-					startTrack(a, t, pos, true);
-				});
+				streamVideo(a, cb, eng, t, true);
+				return;
+			}
+			// Not downloaded: its sound is played directly (started with no window), and has no picture.
+			if (!t.isDownloaded()) {
+				DiagnosticLog.log(LogCat.MUSIC, "switch to video (streamed: only its sound was played directly)", "id=" + t.getVideoId());
+				streamVideo(a, cb, eng, t, false);
 				return;
 			}
 			// A downloaded video: its file has the picture, on the very same engine.
@@ -1190,8 +1534,9 @@ public final class MusicPlayer {
 
 		if ((t == null) || (t.getVideoId() != null)) {
 			DiagnosticLog.log(LogCat.MUSIC, "switch to video", "id=" + ((t != null) ? t.getVideoId() : "?"));
-			setYoutubeAudioMode(false);
 			YoutubeHooks h = youtube;
+			if ((h != null) && videoToCar(h, eng)) return;
+			setYoutubeAudioMode(false);
 			if (h != null) h.showVideo(a);
 			return;
 		}
@@ -1209,6 +1554,19 @@ public final class MusicPlayer {
 				src.getPrefs().setPositionPref(pos);
 				cb.playItem(src, pos);
 			}
+		});
+	}
+
+	/** YouTube's page takes over from the sound played by {@code eng}, from where that is. */
+	private static void streamVideo(MainActivityDelegate a, MediaSessionCallback cb, MediaEngine eng, MusicTrackItem t,
+																	boolean force) {
+		eng.getPosition().main().onSuccess(pos -> {
+			if (cb.getEngine() != eng) return;
+			if (force) YtOffline.forceStream(t.getVideoId());
+			// Out of music mode before the page sets the video up: the quality is chosen then, and is
+			// never switched on a playing video (it stayed at the lowest, 144p).
+			setYoutubeAudioMode(false);
+			startTrack(a, t, pos, true);
 		});
 	}
 
@@ -1246,6 +1604,10 @@ public final class MusicPlayer {
 		MediaSessionCallback cb = a.getMediaSessionCallback();
 
 		if (eng.getId() == MediaPrefs.MEDIA_ENG_YT) {
+			if (isSoundOnlyStreamed(t)) {
+				backToFile(a, eng, t);
+				return;
+			}
 			YoutubeHooks h = youtube;
 			if (h != null) h.setQueueItem(t);
 			setYoutubeAudioMode(true);
@@ -1256,6 +1618,28 @@ public final class MusicPlayer {
 		eng.getPosition().main().onSuccess(pos -> {
 			if (cb.getEngine() != eng) return;
 			if (!cb.switchItem(t)) playTrack(a, t, pos);
+		});
+	}
+
+	/** Whether {@code t}, downloaded as sound only, is streamed because it is watched. */
+	private static boolean isSoundOnlyStreamed(MusicTrackItem t) {
+		return YtOffline.isForcedStream(t.getVideoId()) && t.isAudioOnlyDownload();
+	}
+
+	/** A song {@link #isSoundOnlyStreamed}, now to be listened to: from its file again, from where the video in {@code eng} is. */
+	private static void backToFile(MainActivityDelegate a, MediaEngine eng, MusicTrackItem t) {
+		MediaSessionCallback cb = a.getMediaSessionCallback();
+		eng.getPosition().main().onSuccess(pos -> {
+			if (cb.getEngine() != eng) return;
+			long at = (pos == null) ? 0 : pos;
+			DiagnosticLog.log(LogCat.MUSIC, "back to music: the downloaded copy", "id=" + t.getVideoId(), "pos=" + (at / 1000) + 's');
+			YtOffline.clearForcedStream();
+			t.getPrefs().setPositionPref(at);
+			startTrack(a, t, at, false);
+			// Music mode (the page's lowest quality) only once the file is the player: switched while the page
+			// still played, the page reloaded its video for the new quality, saw it was downloaded now and handed
+			// it to the file from where the reload started (the song began again).
+			a.getHandler().postDelayed(() -> setYoutubeAudioMode(true), 1000);
 		});
 	}
 

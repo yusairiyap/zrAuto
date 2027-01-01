@@ -149,6 +149,12 @@ public class MusicAddon implements MediaLibAddon, FermataActivityAddon,
 	}
 
 	@Override
+	public void onActivityResume(MainActivityDelegate a) {
+		// Also the first that is heard of a screen that was there before this addon was turned on.
+		MusicPlayer.activityResumed(a);
+	}
+
+	@Override
 	public void onActivityDestroy(MainActivityDelegate a) {
 		MusicPlayer.activityDestroyed(a);
 		if (callback == a.getMediaSessionCallback()) {

@@ -97,6 +97,10 @@ public interface MainActivityPrefs
 	// cards look, which way the widgets are laid out and how many fit across.
 	/** The width in dp of the categories list beside a settings page on a wide window (dragged by its divider). */
 	Pref<IntSupplier> SETTINGS_NAV_DP = Pref.i("SETTINGS_NAV_DP", 320);
+	/** Every setting's description always showing, rather than behind its (i). */
+	Pref<BooleanSupplier> SETTINGS_DESCRIPTIONS = Pref.b("SETTINGS_DESCRIPTIONS", false);
+	/** The settings opened from the search lately, newest first, one per line. */
+	Pref<Supplier<String>> SETTINGS_RECENT = Pref.s("SETTINGS_RECENT", "");
 	/** Ids of the playlists pinned to the top of the Playlists widget, newest pin first, one per line. */
 	Pref<Supplier<String>> PINNED_PLAYLISTS = Pref.s("PINNED_PLAYLISTS", "");
 	Pref<Supplier<String>> HOME_LAYOUT = Pref.s("HOME_LAYOUT", (String) null);
@@ -702,8 +706,14 @@ public interface MainActivityPrefs
 	}
 
 	default float getToolBarSizePref(MainActivityDelegate a) {
-		if (AUTO && a.isCarActivity()) return getFloatPref(TOOL_BAR_SIZE_AA) * TOOL_BAR_SIZE_BASE_AUTO;
-		return getFloatPref(TOOL_BAR_SIZE) * TOOL_BAR_SIZE_BASE_MOBILE;
+		if (AUTO && a.isCarActivity()) return getFloatPref(TOOL_BAR_SIZE_AA) * TOOL_BAR_SIZE_BASE_AUTO * shortScreen(a);
+		return getFloatPref(TOOL_BAR_SIZE) * TOOL_BAR_SIZE_BASE_MOBILE * shortScreen(a);
+	}
+
+	/** On a short screen (most cars', a phone held sideways) the bars are a little smaller, or little is left between them. */
+	private static float shortScreen(MainActivityDelegate a) {
+		int h = a.getContext().getResources().getConfiguration().screenHeightDp;
+		return (h <= 0) ? 1f : Math.max(0.8f, Math.min(1f, h / 560f));
 	}
 
 	static boolean hasControlPanelSizePref(MainActivityDelegate a, List<Pref<?>> prefs) {
@@ -713,8 +723,8 @@ public interface MainActivityPrefs
 
 	default float getControlPanelSizePref(MainActivityDelegate a) {
 		if (AUTO && a.isCarActivity())
-			return getFloatPref(CONTROL_PANEL_SIZE_AA) * CONTROL_PANEL_SIZE_BASE_AUTO;
-		return getFloatPref(CONTROL_PANEL_SIZE) * CONTROL_PANEL_SIZE_BASE_MOBILE;
+			return getFloatPref(CONTROL_PANEL_SIZE_AA) * CONTROL_PANEL_SIZE_BASE_AUTO * shortScreen(a);
+		return getFloatPref(CONTROL_PANEL_SIZE) * CONTROL_PANEL_SIZE_BASE_MOBILE * shortScreen(a);
 	}
 
 	static boolean hasTextIconSizePref(MainActivityDelegate a, List<Pref<?>> prefs) {

@@ -387,10 +387,12 @@ public class PreferenceSet implements Supplier<PreferenceView.Opts> {
 		touch();
 	}
 
-	/** Moves the given entries, wherever they are below this set, to the end of this one. */
+	/** Moves the given entries, wherever they are in the whole tree, to the end of this one. */
 	public void adopt(List<? extends Supplier<? extends PreferenceView.Opts>> members) {
+		PreferenceSet root = this;
+		while (root.parent != null) root = root.parent;
 		for (Supplier<? extends PreferenceView.Opts> m : members) {
-			PreferenceSet owner = ownerOf(m);
+			PreferenceSet owner = root.ownerOf(m);
 			if ((owner == null) || (owner == this)) continue;
 			owner.preferences.remove(m);
 			owner.touch();

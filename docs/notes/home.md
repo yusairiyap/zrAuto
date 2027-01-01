@@ -101,9 +101,20 @@ what each widget shows is set on the widget (edit mode > its gear).
 - **Lists inside a card scroll** (`LibraryWidget#listScroll`, a ScrollView with fading edges); such a widget returns `GESTURE_V` from
   `gestures()` only while its list is taller than the card. `focusRow` scrolls a row into view (the queue's playing song).
 - **Effects** (`EffectsWidget`, `media/engine/EffectsControls`): switches for the equalizer, bass, virtualizer and a fourth (YouTube's
-  reverb, the platform's loudness), the equalizer's bands as bars and a preset stepper. Source: the playing engine's platform effects
-  (`Platform`), or YouTube's (`MusicPlayer.getYoutubeEffects()`, whose settings are prefs the page follows, so they work with nothing
-  playing). A new effect source implements `EffectsControls`.
+  reverb, the platform's loudness), the equalizer's bands as bars and a preset stepper. Source: always `MusicPlayer.effectsOf(cb)`,
+  the effects that are *heard*: YouTube's (`getYoutubeEffects()`, prefs the page follows, so they work with nothing playing) for the page **and for
+  a YouTube song ExoPlayer plays** (its `StageAudioProcessor` uses the same prefs), else the platform's (`Platform`). `MediaSessionCallback#setAudiEffects` leaves the platform's off for those YouTube songs, so nothing sounds twice. A new effect source implements
+  `EffectsControls`.
+- **Android's own effects are only as good as their prefs**: the `AudioEffects` objects are released and made anew between songs, so a change made only on
+  them is gone with the next song (that was "bass boost goes back to 0"). `media/engine/EffectsPrefs` is the one place that stores them: `Platform` writes
+  there at once and reads its state from there, `AudioEffectsView` saves 300 ms after each change. Never read "what is set" off an effect object that the user
+  did not just change (a new one says off and 0), never `requireNonNull` one (no virtualizer from Android 15 on: saving threw and was swallowed), and an
+  effect switched off keeps its strength. An open effects panel holds the effects (`MediaSessionCallback#holdAudioEffects`).
+- **ExoPlayer says "session 0" right after it is made** (media3 gets its sound session in the background), and the effects are made before the first song is
+  prepared: they were attached to no player at all. That is why bass boost was not heard with "Same volume for all songs" or gapless on (ExoPlayer plays the
+  files then) and was with both off (Android's player). `ExoPlayerEngine` now asks for a session itself. Tests: `EffectsStayTest`, `AllEffectsStayTest`, `EffectsPanelTest`.
+- **Live Hall for files is a reverb the player sends its sound to** (`PresetReverb`): Android wants it on session 0, unlike the others, and its strength is the
+  player's send level, 0 while it is off. So whoever switches it on also sets the level (`AudioEffectsView#sendToReverb`). VLC has no such sending: its own session.
 - **Info overlay widget** embeds the real `InfoOverlayView` and applies the prefs as the Music tab does (`applyInfoOverlayPrefs`);
   it scales down to fit the card. **Queue widget** is a `LibraryWidget` over `MusicQueue#getPlayOrder`.
 - **Ambience look**: its own `autoStyle()` is Colour (the sky); Solid and Glass make it a plain card (`ownBackground()` follows the
@@ -504,6 +515,12 @@ what each widget shows is set on the widget (edit mode > its gear).
 - **Data usage has a Show option** like Power: Automatic (ring, and the legend beside it when wide), Pie chart (ring only) or Breakdown
   (a line per kind with its share as a bar and the total on top; the bars go when the card is under 150dp of room).
 
+### What gives way when a widget is small
+
+- Decided by the room in dp, not by cells: a cell is a different size on each screen. The header's arrow goes under 196dp (`HomeWidgetView`), Ambience's timer
+  chip under 230dp, Fuel's strip shows only the trip under 190dp, Data usage's legend loses its names, then its figures. A short wide media card drops shuffle and
+  repeat for larger controls. Power usage's dial takes the whole card, with 10dp more kept free when it has a header.
+
 ### Adding a widget (the easy path)
 
 1. Write `ui/home/widget/FooWidget extends HomeWidgetView` (constructor `(HomeHost, HomeWidgetType)`). Build views in
@@ -679,3 +696,30 @@ The stutter turned out to be the sound output starting up; see open issue 6 (the
   coming back to the app counted as the app's, `isSwitchPause` let it through and the session paused (silence until play was pressed).
 - **The keyboard lift ends where the animation left the keyboard** (`ImeFollower#onEnd`, `lastIme`), not on the window insets, which can
   still report the keyboard right at the end of a Back-swipe hide (the flicker).
+
+## Rows with buttons, the light on what was tapped, cards found empty
+
+- **`RowArrows`** (`ui/home`) holds a row that scrolls sideways (the covers of `SongsWidget`, the search card's chips) with a small round button
+  over each end that has more; a tap glides 80% of the card's width on. Use it for any new sideways row. In a single row of covers it sits at the
+  middle of the covers (`setLift`).
+- **Stacks**: the two buttons beside the dots are for the phone too now, up with the dots after a touch and `INVISIBLE` once faded there (they
+  would take the taps meant for the card). A touch that stopped a turn half way lets it go on (it used to stay between two cards).
+- **`TileGlow` on the rows of `LibraryWidget`** (Queue, Playlists, Favorites): the tapped row's cover has the running light until it is heard
+  (`pending`, forgotten after 12 s), then the frame. Compared by `idOf`: a queue entry's id is its place, `getSourceId` the song.
+- **A card seen empty now and then** (its list has rows, none on screen): not reproduced. What is known to do it: a widget made active in the
+  middle of a layout (`onVisibilityAggregated` from a stack's `onSizeChanged`), so views it shows are placed without being measured; it is posted
+  then. `HomeWidgetView#checkBlank` looks 700 ms after a card comes on screen or its list changes, lays it out anew, and logs
+  `W/HOME card found empty, laid out again` with the sizes: ask for that line if it is ever seen again.
+- **The Playlists card empty, and no such line** (found by reading, reproduced in `BackAndCardsTest#aPlaylistOpenedWhileGoingBackShows`): `backOut` sets
+  `backing` until its fade ends, and a playlist opened within those 120 ms cancelled the fade, so `backing` stayed on and rows that were read were never
+  drawn. It happened by itself: gone back from a playlist, the card opened the one of the playing song again (`openLast`). `drill` ends `backing`
+  now, going back stops `openLast` for that card, and `LibraryWidget#fillEmpty` (from `checkBlank`) draws rows that were read and are not on the
+  card, with `W/HOME card without its rows, drawn again`.
+- **The Pages card empty** (the user's picture, build a6957c8; not reproduced as it happened): `TileWidget` makes its icons again each time it comes on
+  screen, and they waited for a layout from above, which is lost when a view on the way has an unanswered request of its own. `TileFlow#placeNow` places
+  them at once now. `checkBlank` only looked at lists; `TileWidget#fillEmpty` looks at icons (`card found without its tiles, laid out again`, or
+  `card has nothing to show` when there are none to make).
+
+**The now-playing card's cover beside the words** (`MediaWidget`, wide card): it is all but gone (about 10%) where the words start and ends 28dp later
+(`COVER_PAST_DP`, `FadeImageView#setFade(side, words)`); it used to run far under them, and a cover with a track list made the name unreadable. The view is
+cut to that width, so the middle of the cover shows. `PhonePicturesTest.wordyCoverLight` / `wordyCoverDark` draw it.

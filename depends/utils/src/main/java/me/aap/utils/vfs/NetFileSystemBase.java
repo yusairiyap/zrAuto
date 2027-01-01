@@ -199,13 +199,15 @@ public abstract class NetFileSystemBase implements VirtualFileSystem {
 			synchronized (this) {
 				List<VirtualFolder> roots = this.roots;
 
-				for (VirtualFolder r : roots) {
-					if (rid.equals(r.getRid())) return completed(r);
-				}
-
 				List<VirtualFolder> newRoots = new ArrayList<>(roots.size() + 1);
-				newRoots.addAll(roots);
-				newRoots.add(root);
+				boolean known = false;
+				for (VirtualFolder r : roots) {
+					// Added again: with another password, or its password did not come with a restored backup.
+					boolean same = rid.equals(r.getRid());
+					known |= same;
+					newRoots.add(same ? root : r);
+				}
+				if (!known) newRoots.add(root);
 				setRoots(newRoots);
 				saveCredentials(rid.getScheme(), user, host, port, password, keyFile, keyPass);
 				return completed(root);

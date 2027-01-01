@@ -6,7 +6,7 @@ import me.aap.fermata.R;
 public class CaptionsStyleFragment extends TextStyleFragment {
 	@Override
 	public int settingsEntryTitle() {
-		return me.aap.fermata.R.string.captions;
+		return R.string.settings_group_subtitles;
 	}
 
 	@Override

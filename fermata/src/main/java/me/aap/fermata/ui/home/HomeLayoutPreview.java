@@ -285,7 +285,8 @@ public final class HomeLayoutPreview extends View implements PreferenceStore.Lis
 	}
 
 	private void startFrames() {
-		if (running || !isAttachedToWindow() || (getVisibility() != VISIBLE)) return;
+		// (Its page may be hidden: a setting changed elsewhere started it there, and it never stopped.)
+		if (running || !isAttachedToWindow() || !isShown()) return;
 		running = true;
 		frameClock = SystemClock.uptimeMillis();
 		postOnAnimation(frame);
@@ -295,6 +296,10 @@ public final class HomeLayoutPreview extends View implements PreferenceStore.Lis
 		@Override
 		public void run() {
 			if (!running) return;
+			if (!isShown()) {
+				running = false;
+				return;
+			}
 			long t = SystemClock.uptimeMillis();
 			float dt = Math.min(0.1f, (t - frameClock) / 1000f);
 			frameClock = t;

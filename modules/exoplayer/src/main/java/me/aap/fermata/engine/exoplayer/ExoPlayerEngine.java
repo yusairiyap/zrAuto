@@ -29,6 +29,7 @@ import androidx.media3.common.util.Util;
 import androidx.media3.datasource.DataSource;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.datasource.ResolvingDataSource;
 import androidx.media3.datasource.cronet.CronetDataSource;
 import androidx.media3.datasource.cronet.CronetUtil;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
@@ -69,7 +70,6 @@ import me.aap.fermata.media.service.MediaSessionCallback;
 import me.aap.fermata.media.sub.SubGrid;
 import me.aap.fermata.media.sub.Subtitles;
 import me.aap.fermata.ui.view.VideoView;
-import me.aap.fermata.ytdl.YtOffline;
 import me.aap.utils.app.App;
 import me.aap.utils.async.FutureSupplier;
 import me.aap.utils.log.Log;
@@ -101,11 +101,49 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		}
 	}
 
+	/** An address of a YouTube stream that was refused stays refused: no four seconds of trying it again before another is asked for. */
+	private static final class RefusedPolicy extends androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy {
+		@Override
+		public long getRetryDelayMsFor(@NonNull LoadErrorInfo info) {
+			if ((info.exception instanceof androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException ex) &&
+					((ex.responseCode == 403) || (ex.responseCode == 410)) && ChunkedDataSource.isStream(ex.dataSpec.uri)) {
+				return androidx.media3.common.C.TIME_UNSET;
+			}
+			return super.getRetryDelayMsFor(info);
+		}
+	}
+
+	private static final long LEAST_US = 20_000_000;
+
+	/**
+	 * Reads on in time. A file is read a megabyte at a time (a minute of a song), and ExoPlayer reads on only with less than a second
+	 * of it left by its own clock. That clock can be behind the sound: by seconds after the sound went to another speaker, and the song
+	 * then went silent for some seconds after each megabyte; and while songs are joined. What {@link JoinAudioProcessor} leaves out at a song's start and holds back of its end
+	 * keeps the player's clock behind the sound: it takes that much for loaded and still to be played. In a file ExoPlayer reads on
+	 * only with less than a second left, so once that much was left out it never did, and the song froze, with no error, where what
+	 * it had read by then ended.
+	 */
+	private static final class JoinLoadControl extends androidx.media3.exoplayer.DefaultLoadControl {
+		private static final int MOST_BYTES = 48 << 20;
+		/** The least that has to be loaded, by the player's clock. */
+		volatile long leastUs = LEAST_US;
+
+		@Override
+		public boolean shouldContinueLoading(@NonNull Parameters p) {
+			return super.shouldContinueLoading(p) ||
+					((p.bufferedDurationUs < leastUs) && (getAllocator(p.playerId).getTotalBytesAllocated() < MOST_BYTES));
+		}
+	}
+
+	private final JoinLoadControl loadControl = new JoinLoadControl();
 	private final Accessor accessor = new Accessor(this);
+	/** Sent with the requests of what plays; read by the loading threads. */
+	private volatile String userAgent;
 	private final Timeline.Period period = new Timeline.Period();
 	private final PendingLoadAudioProcessor audioProc = new PendingLoadAudioProcessor(accessor);
 	private final StageAudioProcessor stageProc = new StageAudioProcessor();
 	private final JoinAudioProcessor joinProc = new JoinAudioProcessor();
+	private final int sessionId;
 	// What was left out at the start of the song playing, which joined the one before (see JoinAudioProcessor).
 	private long headMs;
 	private final ExoPlayer player;
@@ -125,9 +163,18 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 
 	public ExoPlayerEngine(Context ctx, Listener listener) {
 		super(listener);
-		DefaultDataSource.Factory dsFactory = new DefaultDataSource.Factory(ctx, httpDsFactory);
+		// A YouTube song played directly: the stream's server expects the app its address was asked as.
+		DataSource.Factory plain = new DefaultDataSource.Factory(ctx, httpDsFactory);
+		// Its address is only good for the network address it was asked from. Cronet may take the other one of the phone's
+		// (IPv4 / IPv6), and is then refused: the same kind of connection as the asking (YtStreamResolver) is used.
+		DataSource.Factory direct = () -> new ChunkedDataSource(new DefaultHttpDataSource.Factory()
+				.setConnectTimeoutMs(15000).setReadTimeoutMs(15000).setAllowCrossProtocolRedirects(true).createDataSource());
+		DataSource.Factory dsFactory = new ResolvingDataSource.Factory(() -> new SwitchingDataSource(plain, direct), spec -> {
+			String ua = userAgent;
+			return (ua == null) ? spec : spec.withAdditionalHeaders(java.util.Collections.singletonMap("User-Agent", ua));
+		});
 		MediaSource.Factory msFactory =
-				new DefaultMediaSourceFactory(ctx).setDataSourceFactory(dsFactory);
+				new DefaultMediaSourceFactory(ctx).setDataSourceFactory(dsFactory).setLoadErrorHandlingPolicy(new RefusedPolicy());
 		player = new ExoPlayer.Builder(ctx, new DefaultRenderersFactory(ctx) {
 			{
 				setEnableDecoderFallback(true);
@@ -146,8 +193,30 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 						.setAudioProcessorChain(
 								new DefaultAudioSink.DefaultAudioProcessorChain(joinProc, audioProc, stageProc)).build();
 			}
-		}).setMediaSourceFactory(msFactory).setWakeMode(C.WAKE_MODE_LOCAL).build();
+		}).setMediaSourceFactory(msFactory).setLoadControl(loadControl).setWakeMode(C.WAKE_MODE_LOCAL).build();
+		// ExoPlayer gets itself a sound session in the background, and says "none" (0) until then. Effects are made before the first song is
+		// prepared: they went to session 0 instead of this player's, and the song had none of them.
+		sessionId = ((android.media.AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE)).generateAudioSessionId();
+		if (sessionId > 0) player.setAudioSessionId(sessionId);
 		player.addListener(this);
+		player.addAnalyticsListener(new androidx.media3.exoplayer.analytics.AnalyticsListener() {
+			// The player gets over these by itself, or tries to: a silence may be one that it did not.
+			@Override
+			public void onAudioSinkError(@NonNull EventTime t, @NonNull Exception err) {
+				DiagnosticLog.w(LogCat.ENGINE, "sound output error", "item=" + ExoPlayerEngine.this.source, err);
+			}
+
+			@Override
+			public void onAudioCodecError(@NonNull EventTime t, @NonNull Exception err) {
+				DiagnosticLog.w(LogCat.ENGINE, "sound decoder error", "item=" + ExoPlayerEngine.this.source, err);
+			}
+
+			@Override
+			public void onAudioUnderrun(@NonNull EventTime t, int size, long sizeMs, long sinceMs) {
+				DiagnosticLog.w(LogCat.ENGINE, "sound output ran empty", "item=" + ExoPlayerEngine.this.source, "bufferMs=" + sizeMs,
+						"lastFedMs=" + sinceMs);
+			}
+		});
 
 		try {
 			Field f = player.getClass().getDeclaredField("internalPlayer");
@@ -192,8 +261,12 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		}
 		this.source = source;
 		ahead = null; // setMediaItem() below clears the player's list.
+		outputChanged = false;
 		headMs = 0;
-		joinProc.start(!source.isVideo() && !source.isStream() && source.getLib().getPrefs().getGaplessPref(),
+		boolean gapless = !source.isVideo() && !source.isStream() && source.getLib().getPrefs().getGaplessPref();
+		// The crossfade holds as much back.
+		loadControl.leastUs = LEAST_US + (gapless ? source.getLib().getPrefs().getCrossfadePref() * 1_000_000L : 0);
+		joinProc.start(gapless,
 				source.getLib().getPrefs().getNormalizePref(), gainOf(source));
 		// A Music tab track never shows subtitles (its tab does not, and its picture is off): generating
 		// them would only make its sound wait on the transcriptor.
@@ -202,8 +275,8 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		if (musicTrack && source.getPrefs().getBooleanPref(me.aap.fermata.addon.SubGenAddon.ENABLED)) {
 			DiagnosticLog.log(LogCat.ENGINE, "SubGen off for a Music tab track", "item=" + source);
 		}
-		// A downloaded YouTube video sounds as it does on YouTube: the page's equalizer applies.
-		stageProc.start(YtOffline.isDownloadedYoutube(source));
+		// A YouTube video sounds here (its file, or its sound played directly) as it does on YouTube: the page's equalizer applies.
+		stageProc.start(isYoutube(source));
 		accessor.sourceChanged(source);
 		// Keeps the CPU (and for a stream the network) awake while playing with the screen off.
 		player.setWakeMode(source.isNetResource() ? C.WAKE_MODE_NETWORK : C.WAKE_MODE_LOCAL);
@@ -211,6 +284,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		buffering = false;
 
 		Uri uri = source.getLocation();
+		userAgent = musicTrack ? source.getUserAgent() : null;
 		MediaItem m = MediaItem.fromUri(uri);
 		isHls = Util.inferContentType(uri) == C.CONTENT_TYPE_HLS;
 		setVideoTrackDisabled(videoOff(source, shown));
@@ -282,7 +356,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		int i = player.getCurrentMediaItemIndex();
 		if (player.getMediaItemCount() > i + 1) player.removeMediaItems(i + 1, player.getMediaItemCount());
 		ahead = next;
-		stageProc.setNextFx((next == null) ? null : YtOffline.isDownloadedYoutube(next));
+		stageProc.setNextFx((next == null) ? null : isYoutube(next));
 		if (next != null) joinProc.join(gainOf(next));
 		DiagnosticLog.log(LogCat.ENGINE, (next != null) ? "next track lined up" : "next track taken back", "next=" + next,
 				"left=" + (player.getDuration() - player.getCurrentPosition()));
@@ -323,6 +397,18 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		listener.onEngineMovedOn(this, from);
 	}
 
+	// The sound goes to another output since the last seek.
+	private boolean outputChanged;
+
+	/**
+	 * With the speaker that went away goes what was written for it and not heard yet (up to a few seconds), and the player's clock is
+	 * behind the sound by that from then on, until the next seek. Play seeks to where it was paused, see {@link #setPosition}.
+	 */
+	@Override
+	public void soundOutputChanged() {
+		outputChanged = true;
+	}
+
 	@Override
 	public void start() {
 		// The sound comes in rather than starting at full volume, as YouTube's does.
@@ -354,6 +440,68 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		checkStall(gen, src, player.getCurrentPosition(), false, 3000);
 	}
 
+	/**
+	 * Has everything from the file to the sound output start over where it plays. ExoPlayer does nothing for a seek to the very
+	 * position it is at, so it is a little off; a joined song goes on from where it really is, see {@link #pos}.
+	 */
+	private void seekInPlace(long now) {
+		long to = now + headMs;
+		if (headMs != 0) {
+			headMs = 0;
+			joinProc.seeked(gainOf(source));
+		}
+		player.seekTo((to == now) ? (now + 5) : to);
+	}
+
+	// What the last "sound check" line said, without the numbers that change all the time.
+	private String soundLogged;
+	private int mutedChecks;
+
+	/**
+	 * The file plays, its clock moves: whether anything of it can be heard. The song's own level, what is left of it after the
+	 * effects, the player's volume, the device's, and whether the system lets an app off screen be heard at all are logged once per
+	 * song and when they change, so that a silence shows where it comes from; what this player did wrong itself is put right.
+	 */
+	private void checkSound(PlayableItem src, long pos) {
+		int in = joinProc.takePeak();
+		int out = stageProc.takePeak();
+		if (checkVolume()) DiagnosticLog.w(LogCat.ENGINE, "volume was left down, brought back", "item=" + src, "pos=" + pos);
+		mutedChecks = ((in > 1000) && (out >= 0) && (out < 8)) ? mutedChecks + 1 : 0;
+		if (mutedChecks == 2) {
+			DiagnosticLog.w(LogCat.ENGINE, "effects let no sound through, reset", "item=" + src, "pos=" + pos, "in=" + in, "out=" + out,
+					"gain=" + joinProc.getGain());
+			joinProc.setGain(1f);
+			stageProc.clear();
+			seekInPlace(pos);
+		}
+		if (!DiagnosticLog.isEnabled()) return;
+		try {
+			Context ctx = FermataApplication.get();
+			var am = (android.media.AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+			if (am == null) return;
+			int vol = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC);
+			String to = "?";
+			if (android.os.Build.VERSION.SDK_INT >= 33) {
+				var d = am.getAudioDevicesForAttributes(new android.media.AudioAttributes.Builder()
+						.setUsage(android.media.AudioAttributes.USAGE_MEDIA).build());
+				if (!d.isEmpty()) to = d.get(0).getType() + ":" + d.get(0).getProductName();
+			}
+			var proc = new android.app.ActivityManager.RunningAppProcessInfo();
+			android.app.ActivityManager.getMyMemoryState(proc);
+			String said = src.getId() + "|" + to + "|" + (vol == 0) + "|" + am.isStreamMute(android.media.AudioManager.STREAM_MUSIC) + "|" +
+					me.aap.fermata.media.service.FermataMediaService.isForeground() + "|" + (getVolumeNow() < 0.05f) + "|" + (out == 0);
+			if (said.equals(soundLogged)) return;
+			soundLogged = said;
+			DiagnosticLog.log(LogCat.ENGINE, "sound check", "item=" + src, "pos=" + pos, "in=" + in, "out=" + out, "gain=" + joinProc.getGain(),
+					"playerVolume=" + getVolumeNow(), "deviceVolume=" + vol + "/" + am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC),
+					"muted=" + am.isStreamMute(android.media.AudioManager.STREAM_MUSIC), "output=" + to,
+					"foreground=" + me.aap.fermata.media.service.FermataMediaService.isForeground(), "importance=" + proc.importance,
+					"othersPlaying=" + Math.max(0, am.getActivePlaybackConfigurations().size() - 1));
+		} catch (RuntimeException ex) {
+			DiagnosticLog.w(LogCat.ENGINE, "sound check failed", ex);
+		}
+	}
+
 	private void checkStall(int gen, PlayableItem src, long at, boolean midPlay, long delay) {
 		FermataApplication.get().getHandler().postDelayed(() -> {
 			if ((gen != stallGen) || (source != src) || (accessor.player == null)) return;
@@ -362,6 +510,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 			long now = player.getCurrentPosition();
 			if ((player.getPlaybackState() != Player.STATE_READY) || (now > at + 300)) {
 				// Moving (or legitimately not: buffering, ended): watched on.
+				checkSound(src, now);
 				checkStall(gen, src, now, true, 4000);
 				return;
 			}
@@ -383,7 +532,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 				// the sound's clock): off for this track, the seek's flush takes it out of the pipeline.
 				audioProc.setBypass(true);
 				DiagnosticLog.w(LogCat.ENGINE, "stall: SubGen holding the sound, off for this track", "item=" + src, "pos=" + now);
-				player.seekTo(now);
+				seekInPlace(now);
 				checkStall(gen, src, now, midPlay, 4000);
 				return;
 			}
@@ -405,7 +554,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 				// picture goes off, the seek's flush gets the sound going again without it.
 				DiagnosticLog.w(LogCat.ENGINE, "stall: screen gone, picture off", "item=" + src);
 				setVideoTrackDisabled(true);
-				player.seekTo(now);
+				seekInPlace(now);
 				checkStall(gen, src, now, midPlay, 3000);
 				return;
 			}
@@ -420,7 +569,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 				// Frozen part way through: a seek to where it is restarts the decoders from a key frame.
 				stallNudged = true;
 				DiagnosticLog.w(LogCat.ENGINE, "stall: seek in place", "item=" + src, "pos=" + now);
-				player.seekTo(now);
+				seekInPlace(now);
 				checkStall(gen, src, now, true, 4000);
 				return;
 			}
@@ -501,10 +650,13 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 	public void setPosition(long position) {
 		if (source == null) return;
 		var pos = source.getOffset() + position;
+		// Nothing is done for a seek to the very position it is at, and the clock has to start over (see soundOutputChanged()).
+		if (outputChanged && !source.isNetResource() && (pos == player.getCurrentPosition())) pos += 5;
+		outputChanged = false;
 		headMs = 0;
 		joinProc.seeked(gainOf(source));
-		stageProc.setFx(YtOffline.isDownloadedYoutube(source));
-		stageProc.setNextFx((ahead == null) ? null : YtOffline.isDownloadedYoutube(ahead));
+		stageProc.setFx(isYoutube(source));
+		stageProc.setNextFx((ahead == null) ? null : isYoutube(ahead));
 		player.seekTo(pos);
 		// A seek is not a stall (a file with few key frames takes seconds to show the new position):
 		// what the watchdog was waiting on is dropped, and it watches on only well after the seek.
@@ -696,6 +848,10 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		return (f == null) ? 0 : f.height;
 	}
 
+	private static boolean isYoutube(PlayableItem i) {
+		return me.aap.fermata.ytdl.YtDownloads.videoIdOf(i) != null;
+	}
+
 	@Nullable
 	@Override
 	public AudioEffects getAudioEffects() {
@@ -716,7 +872,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 	@Override
 	public AudioEffects ensureAudioEffects() {
 		if (audioEffects == null) {
-			audioEffects = AudioEffects.create(0, player.getAudioSessionId());
+			audioEffects = AudioEffects.create(0, (sessionId > 0) ? sessionId : player.getAudioSessionId(), true);
 			attachAuxEffect();
 		}
 		return audioEffects;

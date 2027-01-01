@@ -134,7 +134,8 @@ final class Rig {
 
 	List<MusicTrackItem> queue(List<PlayableItem> items) {
 		List<MusicTrackItem> l = queue.replace(items, 0);
-		for (MusicTrackItem t : l) get(t.prepareSource());
+		// A streamed one is played by YouTube's page here: its made-up id is not to be looked up at the real YouTube.
+		for (MusicTrackItem t : l) if ((t.getVideoId() == null) || t.isDownloaded()) get(t.prepareSource());
 		return new ArrayList<>(l);
 	}
 
@@ -143,7 +144,10 @@ final class Rig {
 	}
 
 	<T> T get(FutureSupplier<T> f) {
-		until("a result", 10_000, f::isDone);
+		// What it waits for may be looked up by a thread that works in real time (a stream's address, a folder read).
+		long end = System.nanoTime() + 20_000_000_000L;
+		while (!f.isDone() && (System.nanoTime() < end)) run(10);
+		until("a result", 10, f::isDone);
 		return f.getOrThrow();
 	}
 

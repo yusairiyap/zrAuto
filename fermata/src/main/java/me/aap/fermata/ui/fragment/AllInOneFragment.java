@@ -47,6 +47,7 @@ import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.activity.MainActivityPrefs;
 import me.aap.fermata.ui.view.AllInOneMenu;
 import me.aap.fermata.ui.view.EffectsUi;
+import me.aap.fermata.ui.view.SettingsLook;
 import me.aap.fermata.ui.view.TopToast;
 import me.aap.utils.pref.PreferenceStore.Pref;
 import me.aap.utils.ui.UiUtils;
@@ -401,12 +402,11 @@ public class AllInOneFragment extends MainActivityFragment {
 		row.setOrientation(LinearLayout.HORIZONTAL);
 		row.setGravity(Gravity.CENTER_VERTICAL);
 		row.setPadding(dp(16), dp(12), dp(12), dp(12));
-		row.setBackground(pressable(rounded(tileFill, 16)));
-		LinearLayout labels = new LinearLayout(palette);
-		labels.setOrientation(LinearLayout.VERTICAL);
-		labels.addView(text(R.string.all_in_one_music_more, 16, textPrimary, true));
-		labels.addView(text(R.string.all_in_one_music_more_sub, 13, textSecondary, false));
-		row.addView(labels, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
+		row.setBackground(pressable(me.aap.fermata.ui.view.Glass.tile(tileFill, dp(22),
+				androidx.core.graphics.ColorUtils.calculateLuminance(textPrimary | 0xFF000000) < 0.5, false, accent, density)));
+		int colour = SettingsLook.colour(settingsEntryTitle());
+		SettingsLook.head(palette, row, row, R.string.all_in_one_music_more, R.string.all_in_one_music_more_sub, 0,
+				(colour != 0) ? colour : accent, textPrimary, textSecondary);
 		SwitchCompat sw = new SwitchCompat(palette);
 		me.aap.fermata.ui.view.SwitchStyle.apply(sw, palette);
 		sw.setChecked(prefs().getBooleanPref(pref(MainActivityPrefs.AIO_MUSIC_MORE)));
@@ -749,8 +749,7 @@ public class AllInOneFragment extends MainActivityFragment {
 
 	private void section(LinearLayout content, @StringRes int title) {
 		TextView t = text(title, 13, accent, true);
-		t.setAllCaps(true);
-		t.setLetterSpacing(0.08f);
+		me.aap.fermata.ui.view.Expressive.heading(t);
 		t.setPadding(dp(4), dp(20), 0, dp(6));
 		content.addView(t);
 	}

@@ -22,13 +22,19 @@ import java.util.Set;
 
 import me.aap.fermata.FermataApplication;
 import me.aap.fermata.R;
+import me.aap.fermata.addon.music.MusicPlayer;
+import me.aap.fermata.addon.music.MusicQueue;
+import me.aap.fermata.addon.music.MusicTrackItem;
+import me.aap.fermata.discover.VideoItem;
 import me.aap.fermata.media.lib.MediaLib.BrowsableItem;
 import me.aap.fermata.media.lib.MediaLib.Folders;
 import me.aap.fermata.media.lib.MediaLib.Item;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
 import me.aap.fermata.media.lib.MediaLib.Playlist;
+import me.aap.fermata.spotify.SpotifyImportModel.Video;
 import me.aap.fermata.ui.activity.MainActivityPrefs;
 import me.aap.fermata.ui.fragment.MediaLibFragment;
+import me.aap.fermata.ui.home.widget.QueueWidget;
 import me.aap.fermata.ui.view.MediaItemMenuHandler;
 import me.aap.utils.ui.menu.OverlayMenu;
 import me.aap.utils.ui.menu.OverlayMenuItem;
@@ -137,6 +143,44 @@ public class MenusTest extends ScreenTest {
 		Set<String> s = all("song", menu(song), "Playlist", "Options");
 		has(s, "Play", "Add to queue", "Add to favorites", "Add to playlist", "Move to playlist", "Remove from playlist", "Share",
 				"Create bookmark");
+	}
+
+	/** A song in the queue: what it has in a playlist too, saved as the library's own item, and its place in the queue. */
+	@Test
+	public void ofAQueueSong() {
+		PlayableItem yt = VideoItem.libraryItem(a.getLib(), new Video("dQw4w9WgXcQ", "A Song", "An Artist", null, 200_000));
+		MusicPlayer.addToQueue(a, yt);
+		MusicPlayer.addToQueue(a, song);
+		run(1000);
+		MusicQueue q = MusicPlayer.getQueue(a);
+		assertEquals(2, q.size());
+		OverlayMenu m = a.getContextMenu();
+		for (MusicTrackItem t : new ArrayList<>(q.getPlayOrder())) {
+			boolean local = t.getVideoId() == null;
+			QueueWidget.showMenu(a, t);
+			run(400);
+			Set<String> s = local ? all("queue file", m) : all("queue song", m, "YouTube");
+			has(s, "Play next", "Play as video", "Add to favorites", "Add to playlist", "Share", "Remove from queue");
+			if (!local) has(s, "Start radio", "Go to channel", "Refresh thumbnail");
+			else assertFalse(s.contains("Start radio"));
+
+			int had = get(a.getLib().getFavorites().getUnsortedChildren()).size();
+			tap(m, "Add to favorites");
+			List<Item> favs = get(a.getLib().getFavorites().getUnsortedChildren());
+			assertEquals(had + 1, favs.size());
+			Item fav = favs.stream().filter(i -> ((PlayableItem) i).getOrigId().equals(local ? song.getOrigId() : t.getSourceId())).findFirst().orElseThrow();
+			assertEquals(local ? song.getName() : "A Song", fav.getName());
+			QueueWidget.showMenu(a, t);
+			run(400);
+			tap(m, "Remove from favorites");
+			assertEquals(had, get(a.getLib().getFavorites().getUnsortedChildren()).size());
+
+			QueueWidget.showMenu(a, t);
+			run(400);
+			tap(m, "Remove from queue");
+			assertFalse(q.getPlayOrder().contains(t));
+		}
+		assertTrue(q.isEmpty());
 	}
 
 	@Test

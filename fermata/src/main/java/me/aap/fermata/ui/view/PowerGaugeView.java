@@ -34,7 +34,10 @@ public class PowerGaugeView extends View {
 	private final Paint tick = new Paint(Paint.ANTI_ALIAS_FLAG);
 	private final RectF oval = new RectF();
 	private final Matrix matrix = new Matrix();
-	private final float stroke;
+	private final float fullStroke;
+	private float stroke;
+	/** Under this size (px) it is a plain ring to the view's edges: no marks around it. */
+	private final float small;
 	private int low = 0xFF4DD0E1;
 	private int mid = 0xFFFFB020;
 	private int high = 0xFFFF5252;
@@ -57,7 +60,8 @@ public class PowerGaugeView extends View {
 
 	public PowerGaugeView(Context ctx, @Nullable AttributeSet attrs) {
 		super(ctx, attrs);
-		stroke = toPx(ctx, 14);
+		stroke = fullStroke = toPx(ctx, 14);
+		small = toPx(ctx, 160);
 		track.setStyle(Paint.Style.STROKE);
 		track.setStrokeCap(Paint.Cap.ROUND);
 		track.setStrokeWidth(stroke);
@@ -183,7 +187,12 @@ public class PowerGaugeView extends View {
 		float h = getHeight();
 		float size = Math.min(w, h);
 		if (size <= 0) return;
-		float pad = stroke * 1.6f;
+		boolean plain = size < small;
+		stroke = plain ? Math.min(fullStroke, size * 0.105f) : fullStroke;
+		track.setStrokeWidth(stroke);
+		arc.setStrokeWidth(stroke);
+		glow.setStrokeWidth(stroke * (plain ? 1.5f : 2.2f));
+		float pad = stroke * (plain ? 0.78f : 1.6f);
 		float cx = w / 2f;
 		float cy = h / 2f;
 		oval.set(cx - size / 2f + pad, cy - size / 2f + pad, cx + size / 2f - pad, cy + size / 2f - pad);
@@ -192,7 +201,7 @@ public class PowerGaugeView extends View {
 		// Tick marks outside the ring.
 		float tickR1 = r + stroke * 1.05f;
 		float tickLen = stroke * 0.5f;
-		for (int i = 0; i <= 18; i++) {
+		for (int i = 0; !plain && (i <= 18); i++) {
 			double ang = Math.toRadians(START + SWEEP * i / 18f);
 			float cos = (float) Math.cos(ang);
 			float sin = (float) Math.sin(ang);

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The mark on the launcher icon: the letters over a play sign of frosted glass. Written by tools/pictures/icon.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:translateX="0"
+        android:translateY="0">
+        <path android:pathData="M35.50,32.00A6.2,6.2 0 0 1 44.88,26.67L81.78,48.67A6.2,6.2 0 0 1 81.78,59.33L44.88,81.33A6.2,6.2 0 0 1 35.50,76.00Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endColor="#2EFFFFFF"
+                    android:endX="66"
+                    android:endY="76"
+                    android:startColor="#73FFFFFF"
+                    android:startX="36"
+                    android:startY="28"
+                    android:type="linear" />
+            </aapt:attr>
+        </path>
+        <path
+            android:pathData="M35.90,32.00A5.8,5.8 0 0 1 44.67,27.02L81.57,49.02A5.8,5.8 0 0 1 81.57,58.98L44.67,80.98A5.8,5.8 0 0 1 35.90,76.00Z"
+            android:strokeWidth="0.8">
+            <aapt:attr name="android:strokeColor">
+                <gradient
+                    android:endColor="#1FFFFFFF"
+                    android:endX="66"
+                    android:endY="76"
+                    android:startColor="#B3FFFFFF"
+                    android:startX="36"
+                    android:startY="28"
+                    android:type="linear" />
+            </aapt:attr>
+        </path>
+        <path
+            android:pathData="M33.770,42.790H51.020L34.630,65.210H51.880M63.090,65.210V42.790M63.090,52.300C63.090,45.800 67.330,42.300 74.230,42.790"
+            android:strokeWidth="7.8"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

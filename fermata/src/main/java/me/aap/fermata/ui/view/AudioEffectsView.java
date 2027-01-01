@@ -38,13 +38,13 @@ import java.util.Locale;
 
 import me.aap.fermata.R;
 import me.aap.fermata.media.engine.AudioEffects;
+import me.aap.fermata.media.engine.EffectsPrefs;
 import me.aap.fermata.media.engine.MediaEngine;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
 import me.aap.fermata.media.pref.MediaPrefs;
 import me.aap.fermata.media.service.MediaSessionCallback;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.utils.collection.CollectionUtils;
-import me.aap.utils.function.BooleanSupplier;
 import me.aap.utils.function.IntSupplier;
 import me.aap.utils.function.ShortConsumer;
 import me.aap.utils.function.Supplier;
@@ -52,7 +52,6 @@ import me.aap.utils.pref.BasicPreferenceStore;
 import me.aap.utils.pref.PreferenceStore;
 import me.aap.utils.pref.PreferenceStore.Pref;
 import me.aap.utils.pref.PreferenceView;
-import me.aap.utils.pref.PreferenceView.BooleanOpts;
 import me.aap.utils.pref.PreferenceView.ListOpts;
 import me.aap.utils.ui.UiUtils;
 
@@ -72,6 +71,11 @@ public class AudioEffectsView extends ScrollView implements PreferenceStore.List
 	// on the engine, not the effect) -- tracked locally instead so it can still be persisted/restored
 	// the same way the other effects' strengths are read directly off their AudioEffect objects.
 	private int reverbLevel;
+	private static final long SAVE_MS = 300;
+	private final Runnable saver = this::save;
+	/** The screen is set up: what changes from now on is the user's. */
+	private boolean ready;
+	private boolean unsaved;
 
 	public AudioEffectsView(Context context) {
 		this(context, null);
@@ -176,10 +180,17 @@ public class AudioEffectsView extends ScrollView implements PreferenceStore.List
 			hide(R.id.virtualizer_mode);
 		}
 
+		cb.holdAudioEffects(true);
+		if (virt != null) store.applyIntPref(MediaPrefs.VIRT_MODE, getAppliedIntPref(pi, ctrlPrefs, MediaPrefs.VIRT_MODE));
+		EffectsPrefs.restoreOff(EffectsPrefs.of(pi, ctrlPrefs), effects);
 		createChannels(eq, virt, bass, le, reverb, pi, ctrlPrefs);
+		ready = true;
 	}
 
 	public void cleanup() {
+		removeCallbacks(saver);
+		ready = unsaved = false;
+		if (cb != null) cb.holdAudioEffects(false);
 		removeAllViews();
 		store = null;
 		ctrlPrefs = null;
@@ -188,123 +199,46 @@ public class AudioEffectsView extends ScrollView implements PreferenceStore.List
 		reverbLevel = 0;
 	}
 
+	/** The user set something: stored a moment later, not only as the screen closes. By then the effects may be let go of (the next song). */
+	private void changed() {
+		if (!ready) return;
+		unsaved = true;
+		removeCallbacks(saver);
+		postDelayed(saver, SAVE_MS);
+	}
+
+	private void save() {
+		removeCallbacks(saver);
+		MediaSessionCallback cb = this.cb;
+		AudioEffects effects = this.effects;
+		PreferenceStore store = this.store;
+		if (!unsaved || (cb == null) || (effects == null) || (store == null)) return;
+		unsaved = false;
+		runWithRetry(() -> {
+			Equalizer eq = effects.getEqualizer();
+			short numPresets = (eq == null) ? 0 : eq.getNumberOfPresets();
+			int preset = store.getIntPref(MediaPrefs.EQ_PRESET);
+			if (preset > numPresets) preset = numPresets - preset;
+			EffectsPrefs.save(cb.getPlaybackControlPrefs(), effects, preset, store.getIntPref(MediaPrefs.VIRT_MODE), reverbLevel);
+			// One setting for everything that plays: what an older version stored for this track or its folder is dropped,
+			// so it cannot override the one set here.
+			MediaEngine eng = cb.getEngine();
+			if (eng != null) EffectsPrefs.clear(eng.getSource());
+		});
+	}
+
 	public void apply(MediaSessionCallback cb) {
 		if (store == null) return;
 
 		try {
-			// One setting for everything that plays: what an older version stored for this track or its folder is dropped,
-			// so it cannot override the one set here.
-			MediaEngine eng = cb.getEngine();
-			PlayableItem pi = (eng == null) ? null : eng.getSource();
-			if (pi != null) {
-				clearPrefs(pi.getPrefs());
-				clearPrefs(pi.getParent().getPrefs());
-			}
-			apply(cb.getPlaybackControlPrefs());
+			// Only what the user changed: effects another app took over, or made anew meanwhile, read as "all off".
+			save();
 		} finally {
+			cb.holdAudioEffects(false);
 			// Reconcile now rather than waiting for the next track boundary, so opening the screen
 			// (which lazily creates AudioEffects to show its switches) and leaving without enabling
 			// anything doesn't leave that just-created instance attached for the rest of the session.
 			cb.reconcileAudioEffects();
-		}
-	}
-
-	private void apply(PreferenceStore ps) {
-		runWithRetry(() -> applyPrefs(ps));
-	}
-
-	private void applyPrefs(PreferenceStore ps) {
-		try (PreferenceStore.Edit e = ps.editPreferenceStore()) {
-			PreferenceStore store = requireNonNull(this.store);
-			AudioEffects effects = requireNonNull(this.effects);
-			Equalizer eq = requireNonNull(effects.getEqualizer());
-			Virtualizer virt = requireNonNull(effects.getVirtualizer());
-			BassBoost bass = requireNonNull(effects.getBassBoost());
-			LoudnessEnhancer le = requireNonNull(effects.getLoudnessEnhancer());
-			PresetReverb reverb = effects.getPresetReverb();
-			boolean enabled = false;
-
-			if (eq.getEnabled()) {
-				enabled = true;
-				e.setBooleanPref(MediaPrefs.EQ_ENABLED, true);
-				int preset = store.getIntPref(MediaPrefs.EQ_PRESET);
-				short numPresets = eq.getNumberOfPresets();
-
-				if (preset == 0) {
-					int[] bands = getBandValues(eq);
-					e.setIntPref(MediaPrefs.EQ_PRESET, 0);
-					e.setIntArrayPref(MediaPrefs.EQ_BANDS, bands);
-				} else if (preset <= numPresets) {
-					e.setIntPref(MediaPrefs.EQ_PRESET, (short) preset);
-				} else {
-					e.setIntPref(MediaPrefs.EQ_PRESET, (short) (numPresets - preset));
-				}
-			} else {
-				e.removePref(MediaPrefs.EQ_ENABLED);
-				e.removePref(MediaPrefs.EQ_PRESET);
-				e.removePref(MediaPrefs.EQ_BANDS);
-			}
-
-			if (virt.getEnabled()) {
-				enabled = true;
-				e.setBooleanPref(MediaPrefs.VIRT_ENABLED, true);
-				e.setIntPref(MediaPrefs.VIRT_MODE, store.getIntPref(MediaPrefs.VIRT_MODE));
-				e.setIntPref(MediaPrefs.VIRT_STRENGTH, virt.getRoundedStrength());
-			} else {
-				e.removePref(MediaPrefs.VIRT_ENABLED);
-				e.removePref(MediaPrefs.VIRT_MODE);
-				e.removePref(MediaPrefs.VIRT_STRENGTH);
-			}
-
-			if (bass.getEnabled()) {
-				enabled = true;
-				e.setBooleanPref(MediaPrefs.BASS_ENABLED, true);
-				e.setIntPref(MediaPrefs.BASS_STRENGTH, bass.getRoundedStrength());
-			} else {
-				e.removePref(MediaPrefs.BASS_ENABLED);
-				e.removePref(MediaPrefs.BASS_STRENGTH);
-			}
-
-			if (le.getEnabled()) {
-				enabled = true;
-				e.setBooleanPref(MediaPrefs.VOL_BOOST_ENABLED, true);
-				e.setIntPref(MediaPrefs.VOL_BOOST_STRENGTH, (int) (le.getTargetGain() / 10));
-			} else {
-				e.removePref(MediaPrefs.VOL_BOOST_ENABLED);
-				e.removePref(MediaPrefs.VOL_BOOST_STRENGTH);
-			}
-
-			if (reverb != null) {
-				if (reverb.getEnabled()) {
-					enabled = true;
-					e.setBooleanPref(MediaPrefs.REVERB_ENABLED, true);
-					e.setIntPref(MediaPrefs.REVERB_STRENGTH, reverbLevel);
-				} else {
-					e.removePref(MediaPrefs.REVERB_ENABLED);
-					e.removePref(MediaPrefs.REVERB_STRENGTH);
-				}
-			}
-
-			if (enabled) e.setBooleanPref(AE_ENABLED, true);
-			else e.removePref(AE_ENABLED);
-		}
-	}
-
-	private void clearPrefs(PreferenceStore ps) {
-		try (PreferenceStore.Edit e = ps.editPreferenceStore()) {
-			e.removePref(MediaPrefs.AE_ENABLED);
-			e.removePref(MediaPrefs.EQ_ENABLED);
-			e.removePref(MediaPrefs.EQ_PRESET);
-			e.removePref(MediaPrefs.EQ_BANDS);
-			e.removePref(MediaPrefs.VIRT_ENABLED);
-			e.removePref(MediaPrefs.VIRT_MODE);
-			e.removePref(MediaPrefs.VIRT_STRENGTH);
-			e.removePref(MediaPrefs.BASS_ENABLED);
-			e.removePref(MediaPrefs.BASS_STRENGTH);
-			e.removePref(MediaPrefs.VOL_BOOST_ENABLED);
-			e.removePref(MediaPrefs.VOL_BOOST_STRENGTH);
-			e.removePref(MediaPrefs.REVERB_ENABLED);
-			e.removePref(MediaPrefs.REVERB_STRENGTH);
 		}
 	}
 
@@ -410,7 +344,9 @@ public class AudioEffectsView extends ScrollView implements PreferenceStore.List
 			@Override
 			public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
 				value.setText(formatPercent(progress));
-				if (fromUser) runWithRetry(() -> set.accept((short) progress));
+				if (!fromUser) return;
+				runWithRetry(() -> set.accept((short) progress));
+				changed();
 			}
 		});
 	}
@@ -429,6 +365,13 @@ public class AudioEffectsView extends ScrollView implements PreferenceStore.List
 
 		sw.setVisibility(VISIBLE);
 		configureSwitch(sw, () -> reverb);
+		// Its strength is the player's, not the effect's: nothing is sent to it while it is off, so on it would stay silent until the
+		// slider is moved.
+		sw.setOnCheckedChangeListener((b, checked) -> {
+			runWithRetry(() -> reverb.setEnabled(checked));
+			sendToReverb(checked ? reverbLevel : 0);
+			changed();
+		});
 
 		label.setText(R.string.live_hall);
 		value.setText(formatPercent(reverbLevel));
@@ -440,14 +383,19 @@ public class AudioEffectsView extends ScrollView implements PreferenceStore.List
 				value.setText(formatPercent(progress));
 				if (!fromUser) return;
 				reverbLevel = progress;
-				MediaEngine eng = (cb != null) ? cb.getEngine() : null;
-				// PresetReverb's aux send level is a hard platform API contract (0.0-1.0, where 1.0 =
-				// 0dB/no attenuation) -- there's no "boost past unity" concept for this effect type, so
-				// the 100%-150% region of the widened slider plateaus at 1.0 rather than sending an
-				// out-of-range value to the platform.
-				if (eng != null) eng.setAuxEffectSendLevel(Math.min(1f, progress / 1000f));
+				if (sw.isChecked()) sendToReverb(progress);
+				changed();
 			}
 		});
+	}
+
+	private void sendToReverb(int level) {
+		MediaEngine eng = (cb != null) ? cb.getEngine() : null;
+		// PresetReverb's aux send level is a hard platform API contract (0.0-1.0, where 1.0 =
+		// 0dB/no attenuation) -- there's no "boost past unity" concept for this effect type, so
+		// the 100%-150% region of the widened slider plateaus at 1.0 rather than sending an
+		// out-of-range value to the platform.
+		if (eng != null) eng.setAuxEffectSendLevel(Math.min(1f, level / 1000f));
 	}
 
 	/**
@@ -472,6 +420,7 @@ public class AudioEffectsView extends ScrollView implements PreferenceStore.List
 			int p = store.getIntPref(MediaPrefs.EQ_PRESET);
 			if ((p != 0) && (p <= eq.getNumberOfPresets())) store.applyIntPref(EQ_PRESET, 0);
 		});
+		changed();
 	}
 
 	private void setBandValues(Equalizer eq) {
@@ -507,7 +456,10 @@ public class AudioEffectsView extends ScrollView implements PreferenceStore.List
 	private void configureSwitch(CompoundButton sw, Supplier<AudioEffect> effect) {
 		styleSwitch(sw);
 		sw.setChecked(effect.get().getEnabled());
-		sw.setOnCheckedChangeListener((b, checked) -> runWithRetry(() -> effect.get().setEnabled(checked)));
+		sw.setOnCheckedChangeListener((b, checked) -> {
+			runWithRetry(() -> effect.get().setEnabled(checked));
+			changed();
+		});
 	}
 
 	/** The switches of the effects screens look like the settings pages' (see {@link SwitchStyle}). */
@@ -526,6 +478,7 @@ public class AudioEffectsView extends ScrollView implements PreferenceStore.List
 
 		int p = store.getIntPref(MediaPrefs.EQ_PRESET);
 		if ((p != 0) && (p <= eq.getNumberOfPresets())) store.applyIntPref(EQ_PRESET, 0);
+		changed();
 	}
 
 	private void savePreset(View v) {
@@ -601,6 +554,7 @@ public class AudioEffectsView extends ScrollView implements PreferenceStore.List
 	@Override
 	public void onPreferenceChanged(PreferenceStore store, List<Pref<?>> prefs) {
 		runWithRetry(() -> preferenceChanged(store, prefs));
+		changed();
 	}
 
 	private void preferenceChanged(PreferenceStore store, List<Pref<?>> prefs) {

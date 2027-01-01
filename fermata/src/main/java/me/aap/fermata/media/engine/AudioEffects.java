@@ -24,7 +24,8 @@ public class AudioEffects {
 	private static final byte BASS_BOOST = 4;
 	private static final byte LOUDNESS_ENHANCER = 8;
 	private static final byte PRESET_REVERB = 16;
-	private static final byte supported;
+	// (Not final: a test stands for phones with other effects.)
+	private static byte supported;
 	private final Equalizer equalizer;
 	private final Virtualizer virtualizer;
 	private final BassBoost bassBoost;
@@ -43,7 +44,7 @@ public class AudioEffects {
 		supported = s;
 	}
 
-	private AudioEffects(int priority, int audioSessionId) {
+	private AudioEffects(int priority, int audioSessionId, boolean auxReverb) {
 		equalizer = supported(EQUALIZER) ? new Equalizer(priority, audioSessionId) : null;
 		virtualizer = SDK_INT < VANILLA_ICE_CREAM && supported(VIRTUALIZER) ?
 				new Virtualizer(priority, audioSessionId) : null;
@@ -57,7 +58,18 @@ public class AudioEffects {
 		// failure is isolated here so it can't take the other four (otherwise solid) effects down
 		// with it, unlike everything else in this constructor which is allowed to propagate and be
 		// retried by create() below.
-		presetReverb = supported(PRESET_REVERB) ? tryBuildPresetReverb(priority, audioSessionId) : null;
+		presetReverb = supported(PRESET_REVERB) ? tryBuildPresetReverb(priority, audioSessionId, auxReverb) : null;
+	}
+
+	@Nullable
+	private static PresetReverb tryBuildPresetReverb(int priority, int audioSessionId, boolean aux) {
+		// A player that sends its sound to the reverb needs it on session 0 (Android's documentation of PresetReverb): made for the
+		// player's own session it is another kind of effect, which the send level (its strength here) does nothing to.
+		if (aux) {
+			PresetReverb reverb = tryBuildPresetReverb(priority, 0);
+			if (reverb != null) return reverb;
+		}
+		return tryBuildPresetReverb(priority, audioSessionId);
 	}
 
 	@Nullable
@@ -67,7 +79,7 @@ public class AudioEffects {
 			reverb.setPreset(PresetReverb.PRESET_LARGEHALL);
 			return reverb;
 		} catch (Exception ex) {
-			Log.w(ex, "PresetReverb (Live Hall) unavailable on this device");
+			Log.w(ex, "PresetReverb (Live Hall) unavailable on this device, session ", audioSessionId);
 			return null;
 		}
 	}
@@ -83,17 +95,23 @@ public class AudioEffects {
 
 	@Nullable
 	public static AudioEffects create(int priority, int audioSessionId) {
+		return create(priority, audioSessionId, false);
+	}
+
+	/** {@code auxReverb}: the player sends its sound to the reverb itself (attachAuxEffect and a send level). */
+	@Nullable
+	public static AudioEffects create(int priority, int audioSessionId, boolean auxReverb) {
 		if (supported == 0) return null;
 
 		try {
-			return new AudioEffects(priority, audioSessionId);
+			return new AudioEffects(priority, audioSessionId, auxReverb);
 		} catch (Exception ex) {
 			// Sometimes it fails with RuntimeException: AudioEffect: set/get parameter error
 			Log.w("Failed to create AudioEffects - retrying...");
 
 			try {
 				Thread.sleep(300);
-				return new AudioEffects(priority, audioSessionId);
+				return new AudioEffects(priority, audioSessionId, auxReverb);
 			} catch (Exception ex1) {
 				Log.e(ex1, "Failed to create AudioEffects");
 				return null;

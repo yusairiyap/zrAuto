@@ -422,7 +422,7 @@ public final class SidePanel {
 		try {
 			android.view.Window w = a.getWindow();
 			if (w == null) return;
-			android.window.OnBackInvokedCallback cb = SidePanel::dismissOpen;
+			android.window.OnBackInvokedCallback cb = docked ? SidePanel::dismissOpen : PredictiveBack.guard(card, SidePanel::dismissOpen);
 			w.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_OVERLAY, cb);
 			backGuard = cb;
 		} catch (RuntimeException ex) {

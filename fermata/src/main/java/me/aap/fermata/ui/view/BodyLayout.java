@@ -156,6 +156,12 @@ public class BodyLayout extends SplitLayout
 	private final Runnable glide = () -> Glass.invalidateTree(getRootView());
 
 	@Override
+	protected void onWindowVisibilityChanged(int visibility) {
+		super.onWindowVisibilityChanged(visibility);
+		if (visibility != VISIBLE) Glass.windowGone(this);
+	}
+
+	@Override
 	protected void onDetachedFromWindow() {
 		getViewTreeObserver().removeOnPreDrawListener(topFadeSync);
 		Glass.removeAnimListener(glide);
@@ -219,11 +225,16 @@ public class BodyLayout extends SplitLayout
 		// Only in the tab mode (FRAME): never over fullscreen video (a SurfaceView or a web page, neither of which the recording
 		// can show), and never with a WebView in the tab: drawing a WebView a second time flickered or crashed (see PageBlur).
 		boolean want = Glass.realBlur() && Glass.wantsSource() && (getMode() == Mode.FRAME);
+		MainActivityDelegate a = MainActivityDelegate.getActivityDelegate(getContext()).peek();
+		ActivityFragment f = (a != null) ? a.getActiveFragment() : null;
+		int id = (f != null) ? f.getFragmentId() : 0;
+		// Over a web page the bars, menus and cards are solid, unless the page blurs itself under them.
+		if (a != null) {
+			Glass.setOverWebPage(this, (getMode() == Mode.FRAME) && !a.isVideoMode() &&
+					((id == R.id.youtube_fragment) || (id == R.id.web_browser_fragment)));
+		}
 		if (want) {
 			long now = SystemClock.uptimeMillis();
-			MainActivityDelegate a = MainActivityDelegate.getActivityDelegate(getContext()).peek();
-			ActivityFragment f = (a != null) ? a.getActiveFragment() : null;
-			int id = (f != null) ? f.getFragmentId() : 0;
 			// A WebView must not be drawn twice in a frame (it flickers): the web tabs are known at once,
 			// before their first frame, and stay "web" while they fade out after a switch; any other
 			// WebView is looked for twice a second.
@@ -248,12 +259,13 @@ public class BodyLayout extends SplitLayout
 
 	/**
 	 * Something in the tab asked to be drawn again: the glass surfaces showing it blurred are drawn
-	 * again too (in the same frame; nothing changed, nothing is redrawn).
+	 * again too (in the same frame; nothing changed, nothing is redrawn). Not for a small thing that isn't
+	 * under them, see {@link Glass#contentChanged}.
 	 */
 	@Override
 	public void onDescendantInvalidated(@NonNull View child, @NonNull View target) {
 		super.onDescendantInvalidated(child, target);
-		if (glassActive) Glass.invalidateSurfaces();
+		if (glassActive) Glass.contentChanged(target);
 	}
 
 	/** {@link #statusBarInside()}, asked again at most once a second (window insets cost). */

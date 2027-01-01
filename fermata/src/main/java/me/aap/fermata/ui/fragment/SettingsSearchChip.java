@@ -25,11 +25,28 @@ final class SettingsSearchChip {
 					R.style.MusicPalette_Light : R.style.MusicPalette_Dark);
 			View chip = LayoutInflater.from(palette).inflate(R.layout.toolbar_chip, tb, false);
 			TextView t = chip.findViewById(R.id.toolbar_chip_text);
-			t.setText(R.string.settings_search_chip);
+			// On a narrow screen only the icon: the page's name needs the room.
+			if (ctx.getResources().getConfiguration().screenWidthDp >= 480) t.setText(R.string.settings_search_chip);
+			else t.setCompoundDrawablePadding(0);
+			t.setContentDescription(ctx.getString(R.string.settings_search_chip));
 			t.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.search, 0, 0, 0);
 			t.setOnClickListener(v -> me.aap.fermata.ui.activity.MainActivityDelegate.get(ctx)
 					.showFragment(R.id.search_settings_fragment));
 			addView(tb, chip, R.id.settings_search_chip);
+			show(chip, f);
+		}
+
+		@Override
+		public void onActivityEvent(ToolBarView tb, me.aap.utils.ui.activity.ActivityDelegate a, long e) {
+			ToolBarView.Mediator.BackTitle.super.onActivityEvent(tb, a, e);
+			View chip = tb.findViewById(R.id.settings_search_chip);
+			if (chip != null) show(chip, tb.getActiveFragment());
+		}
+
+		/** Not on the main screen, which starts with a search box. */
+		private void show(View chip, ActivityFragment f) {
+			int v = ((f instanceof SettingsFragment s) && s.isHomeShown()) ? View.GONE : View.VISIBLE;
+			if (chip.getVisibility() != v) chip.setVisibility(v);
 		}
 	};
 }

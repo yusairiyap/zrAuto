@@ -13,6 +13,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.ParcelFileDescriptor;
 
 import androidx.annotation.IdRes;
 import androidx.annotation.Keep;
@@ -20,6 +21,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.io.File;
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Map;
@@ -121,6 +123,23 @@ public class FelexAddon implements MediaLibAddon, FermataContentAddon {
 
 		a.showFragment(getFragmentId(), u);
 		return true;
+	}
+
+	/** Any app may ask, for any file: only dictionaries are given out. */
+	@Nullable
+	@Override
+	public ParcelFileDescriptor openFile(Uri uri) throws FileNotFoundException {
+		String name = uri.getPath();
+		if ("file".equals(uri.getScheme())) {
+			try {
+				// As the file is opened by the default: not decoded.
+				name = new File(uri.toString().substring(6)).getCanonicalPath();
+			} catch (IOException ex) {
+				name = null;
+			}
+		}
+		if ((name == null) || !name.endsWith(DICT_EXT)) throw new FileNotFoundException("Not a dictionary: " + uri);
+		return FermataContentAddon.super.openFile(uri);
 	}
 
 	@Nullable

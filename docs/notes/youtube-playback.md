@@ -241,10 +241,12 @@ pause source.
 - **`ui/view/NoNetworkView`**: the shared placeholder (rings, big crossed signal, three hints, Network settings / Try again). `attach(host, onRestored)` covers a
   FrameLayout host (YouTube tab, browser tab, Spotify import is wrapped in a frame for it); `compact` is the Home card kind, switched on by a widget returning
   true from `HomeWidgetView#needsNetwork` (YouTube suggestions, Comments, Search) and reloading in `onNetworkBack`. New network-only screens should use it.
+- **What takes over by itself does not change the tab**: stored songs that go on for a stalled stream go through `MusicPlayer.playInstead`, which shows the Music tab
+  only when the screen showed the video that is gone (`showsVideoPage`). So does `YtOffline.switchToDownloaded`. `play(a, items, idx)` always shows it: for what the user tapped. Test: `WatchOnTest`.
 - **Audio effects are a panel, never a page**: every entry point ends in `SidePanels.effects`, which puts the full screen (`AudioEffectsView` for local engines, the
   YouTube equalizer view for YouTube and downloaded YouTube) in a `SidePanel` (docked beside fullscreen video, else a centred modal card). `AudioEffectsFragment` is deleted;
   `showFragment(audio_effects_fragment)` is intercepted in `MainActivityDelegate`. There is **no "Apply to" (track/folder)** any more: effects are one setting for all playback
-  (`AudioEffectsView#apply` writes the control prefs and drops leftover track/folder overrides of the current item).
+  (`EffectsPrefs` writes the control prefs and drops leftover track/folder overrides of the current item, see home.md).
 - **Screen snap** (`Action.SNAPSHOT`, `ui/view/VideoSnapshot`, log category `SNAPSHOT`): YouTube page via canvas (`YoutubeWebView#captureFrame`, JPEG 95 at the stream's
   size), local/downloaded video via `MediaMetadataRetriever` at the playing position, else `PixelCopy` of the video surface. Saved to Pictures/zrAuto (MediaStore on 10+,
   the app's Pictures folder before). In the FAB list, FAB long-press Screen group, All in One and key bindings. Never run on a device.
@@ -361,6 +363,14 @@ it). After the first refusal in a process the tap comes first (`fullScreenNeedsT
 The Fullscreen action (`Action.FULLSCREEN_TOGGLE`) goes to the video of a song playing as music (`MusicPlayer#watchCurrent`, shared with
 Play as music / video) and asks YouTube from any tab; Play as video of a song downloaded as sound only streams it (`MusicPlayer#prepareWatch`).
 
+**Watched stays watched** (`MusicPlayer#goesOnAsVideo` / `streamIfWatching`): while a YouTube video is on screen (streamed, or a downloaded one with
+its picture), a next/previous song downloaded as sound only is streamed too (`YtOffline#forceStream`), on the same page, so the fullscreen stays. It used to
+give way to the file and open the Music tab. Asked in `MusicTrackItem#getMediaEngine` (Music queue), `MediaSessionCallback#handOverYoutube`
+(Favorites, playlists) and `YoutubeMediaEngine#playing` (what the page goes on with by itself: YouTube's own next, autoplay, a video tapped there;
+`PhoneToCarTest`). Then made music, it goes on from its file (`MusicPlayer#backToFile`). Still from the file as music: offline, the app out of sight, music mode, or tapped in the Music tab. Only one id is streamed
+on purpose at a time, so the video being left may report `playing` once it is no longer the one: `YoutubeMediaEngine#playing` ignores that (`leaving`).
+Log: `MUSIC goes on as video (streamed: the download is sound only)`. `WatchOnTest`. Not confirmed on a device.
+
 ## PLAY log: a song ending and what follows (`util/PlayLog`, category `PLAY`)
 
 One trail for "a song ended, what played next", one `seq` per transition and `after=` ms since the end on every line:
@@ -439,7 +449,7 @@ Car mode's own use of the key and key bindings still come first. Tested off the 
 - `tools/gw compile`: the app and the web module in Java, seconds instead of a CI round.
 - `tools/gw app-tests [--tests "*Gapless*"]`: the real media service, queue and ExoPlayer on the JVM (Robolectric) with a fake sound output (`Speaker`) that records every sample.
 - `xvfb-run -a node tools/page-tests/test.js [part of a name]`: the app's own page scripts, taken out of the Java source, in Chromium on a stand-in for YouTube's player.
-- `tools/pictures/banner.sh`: not a test, draws `docs/banner.png` (the README's banner, laid out in `docs/banner.html`; `banner.sh banner` redraws only that). The app's real screens
+- `tools/pictures/banner.sh`: not a test, draws `docs/banner.webp` (the README's banner, laid out in `docs/banner.html`; `banner.sh banner` redraws only that). The app's real screens
   draw themselves on the JVM (`tools/app-tests/.../ui/Pictures`, with the phone and car ones beside it; skipped unless `SHOTS` is set), playing made-up songs with our own covers
   (`tools/pictures/covers.js`): never put real artwork or someone's playlists in there. Run it again when Home or the Music tab changes its looks. A stand-in activity needs the real one's
   `ActivityInfo` (hardware acceleration), or round corners and glass are gone; what glides needs several frames drawn.
@@ -466,5 +476,73 @@ Car mode's own use of the key and key bindings still come first. Tested off the 
   `loudnessDb`, corrects the volume if the player did not, and raises a quiet song (up to 6 dB) **only when the page's effects are on**, as an element's
   volume can't go over 1 and Web Audio only for this would bring back the choppy starts. Log: `level: loudness=.. want=.. boost=..`.
 - Streamed songs can't be crossfaded: the page has one player.
+
+### A joined song froze (December 26, from a tablet's log)
+
+- **Seen**: `ENGINE no progress` some way into a song that had been joined (6.5 s, 64 s), never in one that started by itself; nothing
+  helped but a new player. **Cause**: the silence `JoinAudioProcessor` leaves out at a song's start (up to 1 s) keeps ExoPlayer's clock that far behind what
+  is really read. For a file, `DefaultLoadControl` reads on only with less than 1 s left, so with 998 ms left out (plus the decoder's own delay) that never came:
+  the song ended where the first read (1 MB) ended. The held-back end (silence + crossfade) could keep the *next* file from being read the same way.
+  `ExoPlayerEngine.JoinLoadControl` reads on with less than 20 s plus the crossfade left. `AfterTheJoinTest`.
+- **The clock is also behind the sound after another speaker** (Jan 2027, tablet, 128 kbit/s m4a, no gapless): the Bluetooth speaker came and went, the 2 s written for
+  it were lost each time, and the song went silent for about 3 s every 65.5 s (1 MB), then at its end: `ENGINE sound output ran empty | lastFedMs=5313`. So the 20 s above hold
+  for every file (at most 48 MB, for videos), and after `ACTION_AUDIO_BECOMING_NOISY` (`soundOutputChanged`) the seek that Play
+  makes is never one ExoPlayer ignores (next but one below), so the clock starts over. `AnotherSpeakerTest`.
+- **A YouTube song on repeat began twice** (the look at the page half a second after its pause, `probePagePause`, found the song "just ended" and playing again at 0:00, and took
+  it for one more end): a look is dropped once an end was told since (`endsSeen`). `PhoneToCarTest#onRepeatItBeginsOnce`.
+- **ExoPlayer ignores a seek to the millisecond it is at**, so the watchdog's "seek in place" did nothing: `seekInPlace` goes a little off (and past what was left out).
+- **Android 17 silences an app that plays off screen without a foreground service**, with no error, and refuses it the audio focus
+  (developer.android.com/about/versions/17/changes/bg-audio). `FermataMediaService#goForeground`: kept through a pause another app causes
+  (`isAwaitingFocus`, 30 min at most) and through a short "stopped" between two songs (`LEAVE_MS`), taken before the focus is asked for (`beforePlay`),
+  and tried again when refused. `STATE not in the foreground: may be silenced`, `FOCUS audio focus refused`. `OtherAppsSoundTest`. Not seen on a device: found by reading.
+- **`ENGINE sound check`** (local files, once a song and when something changes): the level that came `in` from the decoder and went `out` after the effects,
+  gain, player and device volume, output, foreground. A silence shows there where it comes from. `volume was left down` / `effects let no sound through` put themselves right.
+- Up next (fullscreen panel and the tab's search panel) shows each video's channel (`YoutubeAddon#channelOf`); unknown ones are asked for once (`lookUpChannels`, oEmbed).
 - Not covered by the tests: decoding with the phone's own codecs (`Loudness#decode`); look for `loudness measured` / `loudness not measured`. A file
   that could not be measured plays as it is and is tried again after the app's next start.
+
+### Two of the phone's screens at once (blank video from Home)
+
+- Android can make a second `MainActivity` (opened from the installer or a file picker, then from the launcher). The app asked the one **made last**
+  (`MusicPlayer.activity`, `MainActivityDelegate.phoneDelegate`, the session's assistant), which was hidden or gone, so `needsDirectStream()` said there was no window and
+  a song on screen was played directly, sound only. "Video" then took it for a downloaded one and opened an empty video screen.
+- Now the one **in front** counts: `onActivityResume` sets all three; `MainActivity.finish` only lets go of the service with the last one. Log: `STATE one more screen of the app`,
+  `STATE another screen of the app is in front now`.
+- "Video" of a song played directly goes to YouTube's page (`MusicPlayer#streamVideo`), also when it was started with the app closed. `TwoScreensTest` covers all of it.
+
+### Started on the phone, then Android Auto connects (December 28, from a phone's log)
+
+- **Seen**: "Switch to video" on the car's Home, and from then on nothing played: each Play was heard for half a second. The song was still in the *phone's* page, the car
+  has a page of its own. `YoutubeMediaEngine#playing` silences the phone's page while the car is there (so it can't cut into the car's playback), also when that page
+  was the session's player: any `playing` event after the car connected (a new quality, buffering, Play) stopped it, and Play asked the same page again.
+- Now it goes on on the car's page from where it is (`YoutubeMediaEngine#moveToCar`): when its video is asked for (`MusicPlayer#videoToCar`), on Play, on Next
+  (`getYoutubeEngine`), and when the page reports `playing` while the session plays. Connecting alone moves nothing: the song plays on where it is until then.
+- A page already silenced (`yielded`), or one that starts by itself while the session is paused, stays silent as before. Log: `YT goes on on the car's page`.
+- `PhoneToCarTest` (what the pages are asked for; not YouTube itself, nor a car).
+
+### A video still on its way cut into a song (December 29, from a car's log)
+
+- **Seen**: Next on a YouTube video, an ad came first (16 s), a downloaded song was tapped meanwhile and played; 11 s later the video came up in the hidden page
+  and took the session: `YT playing .. goesOn=false` with no tap before it. A page that gave way is silenced when it plays by itself, unless a video is awaited
+  (`expectingPageNav`, the pending id), and that one still was. `leavePageForLocal` drops both now, and `YoutubeStartEngine#yieldToLocal` does it for a start that has no page yet.
+- The ad's end paused the page after more than `SWITCH_PAUSE_IGNORE_MS`, so the session said "paused" with the video still to come: `isAdPause` leaves it out while an ad
+  shows (three times at most) and plays on if the page really stays paused.
+- `PhoneToCarTest`. Log: `the video on its way is not wanted any more`, `paused in the ad before the video: play on`.
+
+## The grey play sign in fullscreen, the black box under the player
+
+- A video that goes fullscreen while it is being loaded again (`emptied`, `ready=0`: the quality for video being taken) has no picture yet, and the
+  WebView then draws its default poster, a large grey play sign. `FermataChromeClient#getDefaultVideoPoster` gives one clear pixel: black instead.
+- The black box over the page under the player was YouTube's ambient mode: a canvas with a blurred copy of the video, 1.5 x 2.5 its size.
+  `YoutubeWebView#hideAmbientLight` hides it by name and by size (page test "YouTube's glow behind the video").
+
+## Picture-in-picture's buttons
+
+`PipButtons` (from both places that open the window: `YoutubeFragment#onUserLeaveHint`, `MainActivity#enterLocalVideoPip`). Android shows its own
+previous, play and next from the media session only while the app gives none, so they are all given with "play in background"; it places them
+itself and shows at most `getMaxNumPictureInPictureActions()`, usually 3: play in background, play, next (previous only with room for 4).
+Play in background is `MusicPlayer#playCurrentAsMusic`, then `moveTaskToBack`, which closes a picture-in-picture window and leaves the activity
+as it is. In that order: once stopped, the app can't change tabs any more. The window is black meanwhile, or the Music tab showed in it.
+`PipButtonsTest`. As the window opens, YouTube's page pauses and plays on within a few ms; the session stayed "paused" (the position of that
+pause was answered after the page's `playing`), so the window showed Play, and play in background went back to where it had opened:
+`MediaSessionCallback#playedOnByPage`, `PhoneToCarTest#aPauseThePagePlaysOverIsNone`.

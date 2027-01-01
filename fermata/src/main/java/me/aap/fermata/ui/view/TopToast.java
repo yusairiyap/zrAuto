@@ -51,21 +51,46 @@ public final class TopToast {
 	public static void show(@DrawableRes int icon, @NonNull CharSequence title,
 													@Nullable CharSequence text, @StringRes int actionText,
 													@Nullable Runnable action) {
+		show(icon, title, text, actionText, action, (action == null) ? SHOW_MS : SHOW_WITH_ACTION_MS);
+	}
+
+	/** As above, gone after {@code ms}: longer for one that comes unasked, with a button worth reaching for. */
+	public static void show(@DrawableRes int icon, @NonNull CharSequence title,
+													@Nullable CharSequence text, @StringRes int actionText,
+													@Nullable Runnable action, long ms) {
 		// Any thread: everything below is UI work.
 		if (Looper.myLooper() != Looper.getMainLooper()) {
-			new Handler(Looper.getMainLooper()).post(() -> show(icon, title, text, actionText, action));
+			new Handler(Looper.getMainLooper()).post(() -> show(icon, title, text, actionText, action, ms));
 			return;
 		}
 
 		MainActivityDelegate a = MainActivityDelegate.getUiDelegate();
-		if ((a == null) || !showOn(a, icon, title, text, actionText, action)) {
+		if ((a == null) || !showOn(a, icon, title, text, actionText, action, ms)) {
 			UiUtils.showToast(App.get(), (text == null) ? title.toString() : title + "\n" + text);
 		}
 	}
 
+	/** What was to be said while the app was not in front. */
+	@Nullable
+	private static Runnable waiting;
+
+	/** Main thread. As {@link #show}, but not before the app is in front again: the end of something the user left running. */
+	public static void showWhenSeen(@DrawableRes int icon, @NonNull CharSequence title, @Nullable CharSequence text) {
+		Runnable r = () -> show(icon, title, text, 0, null, (text == null) ? SHOW_MS : SHOW_WITH_ACTION_MS);
+		if (me.aap.fermata.share.ShareManager.get().isUiVisible()) r.run();
+		else waiting = r;
+	}
+
+	/** The app is in front (again). */
+	public static void onAppVisible() {
+		Runnable r = waiting;
+		waiting = null;
+		if (r != null) App.get().getHandler().postDelayed(r, 600);
+	}
+
 	private static boolean showOn(MainActivityDelegate a, @DrawableRes int icon, CharSequence title,
 																@Nullable CharSequence text, @StringRes int actionText,
-																@Nullable Runnable action) {
+																@Nullable Runnable action, long ms) {
 		Context ctx = a.getContext();
 		View b;
 		try {
@@ -108,7 +133,7 @@ public final class TopToast {
 		close.setOnClickListener(v -> TopPopup.dismiss(b));
 
 		if (!TopPopup.show(a, b, null)) return false;
-		b.postDelayed(() -> TopPopup.dismiss(b), (action == null) ? SHOW_MS : SHOW_WITH_ACTION_MS);
+		b.postDelayed(() -> TopPopup.dismiss(b), ms);
 		return true;
 	}
 }

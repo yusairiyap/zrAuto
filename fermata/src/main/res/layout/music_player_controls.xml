@@ -95,10 +95,10 @@
             android:layout_width="0dp"
             android:layout_height="56dp"
             android:layout_weight="1"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/music_skip_bg"
             android:contentDescription="@string/action_prev"
             android:scaleType="fitCenter"
-            android:padding="12dp"
+            android:padding="14dp"
             android:src="@drawable/prev"
             android:tint="?attr/musicIconPrimary" />
 
@@ -142,10 +142,10 @@
             android:layout_width="0dp"
             android:layout_height="56dp"
             android:layout_weight="1"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/music_skip_bg"
             android:contentDescription="@string/action_next"
             android:scaleType="fitCenter"
-            android:padding="12dp"
+            android:padding="14dp"
             android:src="@drawable/next"
             android:tint="?attr/musicIconPrimary" />
 

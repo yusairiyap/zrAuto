@@ -65,6 +65,7 @@ final class FuelWidget extends HomeWidgetView {
 		tripCaption = text(ROLE_SECONDARY, 12, false);
 		tripCaption.setText(R.string.home_fuel_trip);
 		tripValue = text(ROLE_PRIMARY, 26, true);
+		tripValue.setMaxLines(1);
 		trip.addView(tripCaption);
 		trip.addView(tripValue);
 
@@ -131,12 +132,15 @@ final class FuelWidget extends HomeWidgetView {
 		int avail = ((heightPx() > 0) ? heightPx() : px(getCellsH() * 90f)) - px(28) - (strip ? 0 : px(34));
 		boolean room = avail >= px(118);
 		boolean wide = getCellsW() >= 4;
+		// A narrow strip has the width for one figure: the trip.
+		last.setVisibility((strip && (widthPx() > 0) && (widthPx() < px(190))) ? GONE : VISIBLE);
 		figures.setOrientation(tall ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
 		for (LinearLayout b : new LinearLayout[]{trip, last}) {
 			LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) b.getLayoutParams();
 			lp.width = tall ? ViewGroup.LayoutParams.MATCH_PARENT : 0;
 			lp.height = tall ? 0 : ViewGroup.LayoutParams.WRAP_CONTENT;
-			lp.weight = (b == last && !tall) ? 1.3f : 1f;
+			// A narrow strip shows no day under the last refuel, so the trip, in the larger letters, gets the room.
+			lp.weight = (b == last && !tall) ? ((strip && !wide) ? 0.8f : 1.3f) : 1f;
 			b.setLayoutParams(lp);
 		}
 		tripValue.setTextSize(strip ? (wide ? 26 : 20) : tall ? (avail >= px(170) ? 26 : 22) : 26);

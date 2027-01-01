@@ -22,6 +22,8 @@ tested on a device) is in `docs/notes/`. **Before changing an area, read its not
 | `ambience-sleep-power.md` | Ambience, Sleep and Power usage addons, lyrics page, power saver |
 | `youtube-playback.md` | Playback tests (`tools/`), gapless, Go to channel, YouTube engine and fullscreen, local-video pitfalls (SurfaceView etc.), captions/lyrics, comments, offline mode, downloads, PLAY log, **open issues list** |
 | `share-transition-backup.md` | Share (Wi-Fi/hotspot, app sharing), Spotify import, transition screen, backup and restore |
+| `media-screen-and-radio.md` | Android Auto's own media screen (`CarBrowser`), YouTube radio, New releases, Recently played |
+| `review-1.0.md` | What the review before 1.0.0 found: done, still to do, for the user to decide |
 | `new-tab-addon.md` | Step by step: adding a nav-bar tab (addon), bars collapsing on scroll |
 
 **Keep this file small.** Do not append new feature write-ups or round-by-round notes here: add them to the matching note above (or a new
@@ -119,6 +121,8 @@ Conventions worth knowing:
   Java; if Java-side resolution is unavoidable, grep this codebase for an existing
   `androidx.appcompat.R.attr.*` / `com.google.android.material.R.attr.*` reference to the exact same
   attr name first rather than assuming which one it lives in.
+- **A new file under `fermata/src/main/res/` must not have the name of one in a `modules/*` add-on** (`git ls-files '*/<name>.xml'` first): two different
+  `drawable/library.xml` compiled fine and only failed in CI, at `packageAutoReleaseBundle` ("Modules 'base' and 'felex' contain entry ... with different content").
 - **Confirmations go in the top popup, not a toast.** A short "it's done" message (added to favorites,
   download started, quality set, sleep timer set) uses `ui/view/TopToast.show(icon, text)`, the card
   that drops in at the top of the app (it falls back to a plain toast only when no UI is up). Don't use

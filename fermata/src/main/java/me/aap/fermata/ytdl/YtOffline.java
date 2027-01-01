@@ -46,6 +46,13 @@ public final class YtOffline {
 		forcedStreamUntil = android.os.SystemClock.uptimeMillis() + FORCED_STREAM_MS;
 	}
 
+	/** {@code videoId} is still what is watched: if it was streamed on purpose it goes on so, however long it takes. */
+	public static void keepForcedStream(@Nullable String videoId) {
+		if ((videoId != null) && videoId.equals(forcedStreamId)) {
+			forcedStreamUntil = android.os.SystemClock.uptimeMillis() + FORCED_STREAM_MS;
+		}
+	}
+
 	public static void clearForcedStream() {
 		forcedStreamId = null;
 	}
@@ -87,6 +94,11 @@ public final class YtOffline {
 	 * a downloaded video or should be streamed, so the caller carries on as usual.
 	 */
 	public static boolean tryPlayLocal(MainActivityDelegate a, PlayableItem item, long pos) {
+		return tryPlayLocal(a, item, pos, true);
+	}
+
+	/** @param show whether a song with no picture brings the Music tab up, or the tab shown stays */
+	private static boolean tryPlayLocal(MainActivityDelegate a, PlayableItem item, long pos, boolean show) {
 		String id = YtDownloads.videoIdOf(item);
 		if (!useLocal(id)) return false;
 		YtDownloads.Entry e = YtDownloads.get().getEntry(id);
@@ -106,7 +118,7 @@ public final class YtOffline {
 			a.getBody().playLocalVideo(item);
 		} else if (MusicPlayer.isEnabled()) {
 			// Just the sound: the Music tab, like a track.
-			MusicPlayer.play(a, item, true);
+			MusicPlayer.play(a, item, show, pos);
 		} else {
 			a.getMediaServiceBinder().playItem(item);
 		}
@@ -118,9 +130,12 @@ public final class YtOffline {
 		return useLocal(YtDownloads.videoIdOf(item));
 	}
 
-	/** Same, from where the page's player was when the connection gave out. */
+	/**
+	 * Same, from where the page's player is (the connection gave out, or the page went on with a video that is downloaded). The
+	 * tab shown stays, unless it is the video that goes.
+	 */
 	public static void switchToDownloaded(MainActivityDelegate a, PlayableItem item, long pos) {
-		if (!tryPlayLocal(a, item, pos)) {
+		if (!tryPlayLocal(a, item, pos, MusicPlayer.showsVideoPage(a))) {
 			TopToast.show(R.drawable.download, R.string.ytdl_not_downloaded);
 			return;
 		}
@@ -146,6 +161,18 @@ public final class YtOffline {
 		return true;
 	}
 
+	/** The same with no window of the app (only Android Auto's own media screen). */
+	public static boolean playAllDownloaded(me.aap.fermata.media.service.MediaSessionCallback cb) {
+		List<String> ids = new ArrayList<>();
+		for (YtDownloads.Entry e : YtDownloads.get().getDownloaded()) ids.add(e.videoId);
+		if (ids.isEmpty()) return false;
+		DiagnosticLog.log(LogCat.YTDL, "playing all downloads", "count=" + ids.size());
+		resolveIds(cb.getMediaLib(), ids, 0, new ArrayList<>(ids.size()), l -> {
+			if (!l.isEmpty()) MusicPlayer.playList(cb, l, 0);
+		});
+		return true;
+	}
+
 	/**
 	 * The library items of the downloaded videos {@code ids}, in that order (any that can't be
 	 * resolved left out), handed to {@code done} on the main thread -- what a list of downloads is
@@ -153,19 +180,19 @@ public final class YtOffline {
 	 */
 	public static void resolveAll(MainActivityDelegate a, List<String> ids,
 																Consumer<List<PlayableItem>> done) {
-		resolveIds(a, ids, 0, new ArrayList<>(ids.size()), done);
+		resolveIds(a.getLib(), ids, 0, new ArrayList<>(ids.size()), done);
 	}
 
-	private static void resolveIds(MainActivityDelegate a, List<String> ids, int i,
+	private static void resolveIds(me.aap.fermata.media.lib.MediaLib lib, List<String> ids, int i,
 																 List<PlayableItem> out, Consumer<List<PlayableItem>> done) {
 		if (i == ids.size()) {
 			done.accept(out);
 			return;
 		}
 
-		a.getLib().getItem(YtDownloads.ID_PREFIX + ids.get(i)).main().onCompletion((it, err) -> {
+		lib.getItem(YtDownloads.ID_PREFIX + ids.get(i)).main().onCompletion((it, err) -> {
 			if ((err == null) && (it instanceof PlayableItem pi)) out.add(pi);
-			resolveIds(a, ids, i + 1, out, done);
+			resolveIds(lib, ids, i + 1, out, done);
 		});
 	}
 
@@ -174,7 +201,7 @@ public final class YtOffline {
 		if (i == list.size()) {
 			if (out.isEmpty()) return;
 			silenceYoutubePage(a);
-			MusicPlayer.play(a, out, 0);
+			MusicPlayer.playInstead(a, out, 0);
 			return;
 		}
 

@@ -7,7 +7,6 @@ import android.content.res.ColorStateList;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -55,6 +54,12 @@ public class PowerSettingsFragment extends ReorderListFragment {
 	private TextView saverTab;
 	@Nullable
 	private TextView usageTab;
+
+	/** The category this page belongs to: marked in the list beside it, and its colour is the icons' here. */
+	@Override
+	public int settingsEntryTitle() {
+		return R.string.addons;
+	}
 
 	@Override
 	public int getFragmentId() {
@@ -194,6 +199,17 @@ public class PowerSettingsFragment extends ReorderListFragment {
 		return t;
 	}
 
+	@Override
+	protected void unhide(View row) {
+		for (View v = row; v != null; v = (v.getParent() instanceof View p) ? p : null) {
+			if ((v == saverBox) || (v == usageBox)) {
+				saverPart = v == saverBox;
+				showPart();
+				return;
+			}
+		}
+	}
+
 	/** Shows the part picked, and lights its pill. */
 	private void showPart() {
 		if ((saverBox == null) || (usageBox == null) || (saverTab == null) || (usageTab == null)) return;
@@ -251,9 +267,12 @@ public class PowerSettingsFragment extends ReorderListFragment {
 
 		// More ways to save battery, which the app can't do for you.
 		section(box, R.string.power_saver_tips_title);
-		TextView tips = text(R.string.power_saver_tips, 13.5f, textSecondary, false);
-		tips.setLineSpacing(dp(3), 1f);
-		tips.setPadding(dp(16), dp(14), dp(16), dp(14));
+		LinearLayout tips = new LinearLayout(box.getContext());
+		tips.setOrientation(LinearLayout.VERTICAL);
+		int[] icons = {R.drawable.battery_charging, R.drawable.music, R.drawable.download, R.drawable.dim_screen, R.drawable.set_power_settings_new};
+		int[] words = {R.string.power_tip_cable, R.string.power_tip_music, R.string.power_tip_download, R.string.power_tip_screen, R.string.power_tip_off};
+		for (int i = 0; i < icons.length; i++) tips.addView(me.aap.fermata.ui.view.Hints.row(box.getContext(), icons[i], words[i], accent, textPrimary));
+		tips.setPadding(dp(16), dp(9), dp(16), dp(9));
 		tips.setBackground(rounded(tileFill, 16));
 		LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
 		tp.topMargin = dp(4);
@@ -316,19 +335,10 @@ public class PowerSettingsFragment extends ReorderListFragment {
 		row.setOrientation(LinearLayout.HORIZONTAL);
 		row.setGravity(Gravity.CENTER_VERTICAL);
 		row.setPadding(dp(16), dp(12), dp(16), dp(12));
-		row.setBackground(pressable(rounded(tileFill, 16)));
+		row.setBackground(pressable(rounded(tileFill, (int) me.aap.fermata.ui.view.Expressive.OUTER)));
 		row.setClickable(true);
 		row.setFocusable(true);
-		ImageView iv = new ImageView(palette);
-		iv.setImageResource(R.drawable.power_usage);
-		iv.setImageTintList(ColorStateList.valueOf(accent));
-		row.addView(iv, new LinearLayout.LayoutParams(dp(22), dp(22)));
-		LinearLayout labels = new LinearLayout(palette);
-		labels.setOrientation(LinearLayout.VERTICAL);
-		labels.setPadding(dp(14), 0, dp(8), 0);
-		labels.addView(text(R.string.power_set_capacity, 15, textPrimary, true));
-		labels.addView(text(R.string.power_set_capacity_sub, 12.5f, textSecondary, false));
-		row.addView(labels, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
+		head(row, row, R.string.power_set_capacity, R.string.power_set_capacity_sub, 0);
 		TextView value = text(0, 14, accent, true);
 		row.addView(value);
 		Runnable refresh = () -> {

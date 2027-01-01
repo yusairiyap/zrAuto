@@ -18,7 +18,6 @@ import android.os.Build.VERSION_CODES;
 import android.os.Bundle;
 import android.view.KeyEvent;
 
-import androidx.activity.result.ActivityResultCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContract;
 import androidx.annotation.CallSuper;
@@ -46,6 +45,12 @@ public abstract class ActivityBase extends AppCompatActivity implements AppActiv
 	private static Completable<AppActivity> pendingConsumer;
 	private Promise<int[]> checkPermissions;
 	private ActivityResultLauncher<StartActivityPromise> activityLauncher;
+	private StartActivityContract activityContract;
+	/**
+	 * Who waits for a result (a picked file) while their activity was made anew behind the picker: Android hands the result to
+	 * the new one, which knows nothing of it. By the activity's class.
+	 */
+	private static final java.util.Map<Class<?>, StartActivityPromise> orphans = new java.util.HashMap<>();
 	@NonNull
 	private FutureSupplier<? extends ActivityDelegate> delegate = NO_DELEGATE;
 
@@ -96,8 +101,15 @@ public abstract class ActivityBase extends AppCompatActivity implements AppActiv
 		super.onCreate(savedInstanceState);
 		assert delegate == NO_DELEGATE;
 		delegate = createDelegate(this);
-		StartActivityContract ac = new StartActivityContract();
-		activityLauncher = registerForActivityResult(ac, ac);
+		StartActivityContract ac = activityContract = new StartActivityContract();
+		activityLauncher = registerForActivityResult(ac, result -> {
+			StartActivityPromise p = ac.take();
+			if (p == null) p = orphans.remove(getClass());
+			if (p == null) return;
+			StartActivityPromise waiting = p;
+			// Of a new activity, once it is ready to show something.
+			delegate.onCompletion((d, err) -> waiting.complete(result));
+		});
 		if (delegate == NO_DELEGATE) return;
 		delegate.onCompletion((d, err) -> {
 			if (err != null) {
@@ -165,8 +177,10 @@ public abstract class ActivityBase extends AppCompatActivity implements AppActiv
 	protected void onDestroy() {
 		delegate.onSuccess(ActivityDelegate::onActivityDestroy);
 		super.onDestroy();
+		StartActivityPromise p = (activityContract == null) ? null : activityContract.take();
+		if ((p != null) && !isFinishing()) orphans.put(getClass(), p);
 		delegate = NO_DELEGATE;
-		instance = null;
+		if (instance == this) instance = null;
 	}
 
 	@CallSuper
@@ -263,8 +277,7 @@ public abstract class ActivityBase extends AppCompatActivity implements AppActiv
 	}
 
 	private static final class StartActivityContract
-			extends ActivityResultContract<StartActivityPromise, Intent>
-			implements ActivityResultCallback<Intent> {
+			extends ActivityResultContract<StartActivityPromise, Intent> {
 		private StartActivityPromise promise;
 
 
@@ -282,11 +295,10 @@ public abstract class ActivityBase extends AppCompatActivity implements AppActiv
 			return intent;
 		}
 
-		@Override
-		public void onActivityResult(Intent result) {
+		StartActivityPromise take() {
 			StartActivityPromise p = promise;
 			promise = null;
-			if (p != null) p.complete(result);
+			return p;
 		}
 	}
 }

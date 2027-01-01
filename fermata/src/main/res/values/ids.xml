@@ -36,10 +36,15 @@
     <item name="car_mode_fragment" type="id" />
     <item name="car_nav_skip" type="id" />
     <item name="car_nav_state" type="id" />
+    <!-- Marks a view that draws only inside its own bounds, see Glass#drawsInside. -->
+    <item name="glass_draws_inside" type="id" />
     <item name="car_nav_modal" type="id" />
     <item name="car_nav_wrap" type="id" />
     <item name="all_in_one_fragment" type="id" />
     <item name="nav_tabs_fragment" type="id" />
+    <item name="car_media_fragment" type="id" />
+    <item name="car_buttons_fragment" type="id" />
+    <item name="discover_fragment" type="id" />
     <item name="fab_settings_fragment" type="id" />
     <item name="fab_app_settings" type="id" />
     <item name="captions_fragment" type="id" />
@@ -81,6 +86,8 @@
     <item name="menu_at_finger" type="id" />
     <item name="menu_place_listener" type="id" />
     <item name="settings_row_tag" type="id" />
+    <item name="settings_title_tag" type="id" />
+    <item name="settings_colour_tag" type="id" />
     <item name="ambience_addon" type="id" />
     <item name="ambience_toolbar_chip" type="id" />
     <item name="sleep_addon" type="id" />
@@ -158,6 +165,11 @@
     <item name="spotify_search_more" type="id" />
     <item name="spotify_toggle" type="id" />
     <item name="youtube_channel" type="id" />
+    <item name="radio_start" type="id" />
+    <item name="radio_forget" type="id" />
+    <item name="radio_hide" type="id" />
+    <item name="car_row_look" type="id" />
+    <item name="radio_manage" type="id" />
     <item name="youtube_alternatives" type="id" />
     <item name="tool_select" type="id" />
     <item name="youtube_refresh_thumbnail" type="id" />
@@ -305,6 +317,8 @@
     <item name="caption_menu_romaji" type="id" />
     <item name="caption_menu_translation" type="id" />
     <item name="caption_menu_item" type="id" />
+    <item name="expressive_shape" type="id" />
+    <item name="expressive_margin" type="id" />
     <item name="art_orig_text" type="id" />
     <item name="art_orig_tint" type="id" />
     <item name="art_orig_progress" type="id" />

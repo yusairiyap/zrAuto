@@ -105,6 +105,12 @@ public class NavTabsFragment extends ReorderListFragment {
 		return R.string.nav_tabs_reset_question;
 	}
 
+	/** How the rows are moved is worth saying. */
+	@Override
+	protected boolean showsHint() {
+		return true;
+	}
+
 	@Override
 	protected int hintRes() {
 		return R.string.nav_tabs_hint;

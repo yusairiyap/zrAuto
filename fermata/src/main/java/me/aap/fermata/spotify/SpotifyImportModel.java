@@ -57,6 +57,9 @@ public final class SpotifyImportModel {
 		/** Spotify's album art for the track, if known; shown until a YouTube video is matched. */
 		@Nullable
 		public String imageUrl;
+		/** {@code spotify:track:<id>}, if known: its cover can be asked for by it, see {@link SpotifyArt}. */
+		@Nullable
+		public String uri;
 		/** The album's name, if known; stored with the imported entry. */
 		@Nullable
 		public String album;

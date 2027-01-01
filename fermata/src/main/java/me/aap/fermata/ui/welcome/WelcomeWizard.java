@@ -292,7 +292,7 @@ public final class WelcomeWizard {
 	}
 
 	/** Whether the wizard is on screen; one left over from a screen that has gone is forgotten. */
-	private static boolean isOpen() {
+	public static boolean isOpen() {
 		WelcomeWizard w = open;
 		if (w == null) return false;
 		if ((w.overlay != null) && (w.overlay.getParent() != null) && !w.closing) return true;
@@ -1081,16 +1081,9 @@ public final class WelcomeWizard {
 	}
 
 	private void backupNow() {
-		Context ctx = a.getContext();
-		TopToast.show(R.drawable.save, R.string.wz_backing_up);
-		new Thread(() -> {
-			String name = BackupManager.runBackup(ctx);
-			App.get().getHandler().post(() -> {
-				if (name != null) TopToast.show(R.drawable.save, R.string.auto_backup_done, name);
-				else TopToast.show(R.drawable.save, R.string.auto_backup_failed);
-			});
-			BackupManager.schedule(ctx);
-		}, "backup-now").start();
+		me.aap.fermata.backup.BackupFlow.backup(a, () -> {
+			if (backupFolder != null) backupFolder.setText(BackupManager.getDestinationName(pc));
+		});
 	}
 
 	// ---------------------------------------------------------------------------------------------
@@ -1210,7 +1203,7 @@ public final class WelcomeWizard {
 
 	private static final Key[] SIM_KEYS = {Key.MEDIA_PREVIOUS, Key.MEDIA_PLAY_PAUSE, Key.MEDIA_NEXT,
 			Key.VOICE_ASSIST};
-	private static final int[] SIM_ICONS = {R.drawable.prev, R.drawable.play_pause, R.drawable.next,
+	private static final int[] SIM_ICONS = {R.drawable.prev, R.drawable.set_play_pause, R.drawable.next,
 			R.drawable.record_voice};
 	private static final int[] SIM_LABELS = {R.string.key_label_previous, R.string.key_label_play_pause,
 			R.string.key_label_next, R.string.key_label_voice};

@@ -1,6 +1,6 @@
 package me.aap.fermata.ui.home.widget;
 
-import static me.aap.utils.async.Completed.completedVoid;
+import static me.aap.utils.async.Completed.completed;
 
 import android.view.View;
 import android.widget.LinearLayout;
@@ -17,16 +17,26 @@ import me.aap.fermata.addon.music.MusicPlayer;
 import me.aap.fermata.addon.music.MusicQueue;
 import me.aap.fermata.addon.music.QueueSave;
 import me.aap.fermata.addon.music.MusicTrackItem;
+import me.aap.fermata.discover.RadioMenu;
+import me.aap.fermata.discover.Song;
+import me.aap.fermata.discover.VideoItem;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
 import me.aap.fermata.media.service.FermataServiceUiBinder;
+import me.aap.fermata.spotify.SpotifyImportModel.Video;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
+import me.aap.fermata.ui.fragment.MediaLibFragment;
 import me.aap.fermata.ui.home.HomeHost;
 import me.aap.fermata.ui.home.HomeOption;
 import me.aap.fermata.ui.home.HomePlay;
 import me.aap.fermata.ui.home.HomeWidgetType;
 import me.aap.fermata.ui.view.ShareSheet;
+import me.aap.fermata.ui.view.YoutubeAlternativesPicker;
 import me.aap.fermata.ytdl.YtChannelMenu;
 import me.aap.fermata.ytdl.YtDownloadMenu;
+import me.aap.fermata.ytdl.YtThumbnails;
+import me.aap.utils.async.FutureSupplier;
+import me.aap.utils.ui.menu.MenuGroup;
+import me.aap.utils.ui.menu.OverlayMenu;
 
 /**
  * The Music tab's queue, in the order it plays: the song playing now marked and scrolled into view
@@ -142,39 +152,80 @@ public final class QueueWidget extends LibraryWidget {
 		if (q != null) q.remove(position);
 	}
 
-	/** The song's own menu: play it next or as a video, download, share, or take it out of the queue. */
 	@Override
 	protected void showMenu(Row r) {
 		if (r.art() instanceof MusicTrackItem t) showMenu(act(), t);
 	}
 
-	/** The same menu for a row of the Music tab's queue. */
+	/**
+	 * The menu of a song in the queue, here and in the Music tab: what the song has in a playlist (favorites, add to a playlist,
+	 * radio, YouTube's own entries...), and its place in the queue. What saves the song goes by the library's item, never by the
+	 * queue's entry, which is gone when the queue is.
+	 */
 	public static void showMenu(MainActivityDelegate a, MusicTrackItem t) {
-		a.getContextMenu().showFuture(b -> {
-			b.addItem(R.id.queue_row_play_next, R.drawable.queue_music, R.string.youtube_play_next)
-					.setHandler(i -> {
-						MusicPlayer.playNext(a, t);
-						return true;
-					});
-			b.addItem(R.id.queue_row_play_video, R.drawable.video, R.string.play_as_video)
-					.setHandler(i -> {
-						HomePlay.asVideo(a, t);
-						return true;
-					});
-			YtChannelMenu.addTo(b, a, t);
-			YtDownloadMenu.addTo(b, a, Collections.singletonList(t));
-			b.addItem(R.id.queue_row_share, R.drawable.share, R.string.share)
-					.setHandler(i -> {
-						ShareSheet.share(a, t);
-						return true;
-					});
-			b.addItem(R.id.queue_row_remove, R.drawable.home_row_remove, R.string.home_row_remove)
-					.setHandler(i -> {
-						MusicQueue q = MusicPlayer.getQueue(a);
-						if (q != null) q.remove(q.indexInPlayOrder(t));
-						return true;
-					});
-			return completedVoid();
+		a.getContextMenu().showFuture(b -> songOf(a, t).main().map(song -> {
+			buildMenu(b, a, t, song);
+			return (Void) null;
+		}));
+	}
+
+	/** The song {@code t} plays, as the library has it; null if it is not there (any more). Never fails. */
+	private static FutureSupplier<PlayableItem> songOf(MainActivityDelegate a, MusicTrackItem t) {
+		Song s = Song.of(t);
+		Video v = (s == null) ? null : s.video();
+		if (v != null) return completed(VideoItem.libraryItem(a.getLib(), v));
+		PlayableItem known = t.getFavoritableItem();
+		if (known != null) return completed(known);
+		return a.getLib().getItem(t.getSourceId()).map(i -> (i instanceof PlayableItem p) ? p : null).ifFail(err -> null);
+	}
+
+	private static void buildMenu(OverlayMenu.Builder b, MainActivityDelegate a, MusicTrackItem t, @Nullable PlayableItem song) {
+		b.addItem(R.id.queue_row_play_next, R.drawable.queue_music, R.string.youtube_play_next).setHandler(i -> {
+			MusicPlayer.playNext(a, t);
+			return true;
+		});
+		b.addItem(R.id.queue_row_play_video, R.drawable.video, R.string.play_as_video).setHandler(i -> {
+			HomePlay.asVideo(a, t);
+			return true;
+		});
+		if (song != null) {
+			boolean fav = song.isFavoriteItem();
+			b.addItem(fav ? R.id.favorites_remove : R.id.favorites_add, fav ? R.drawable.favorite_filled : R.drawable.favorite,
+					fav ? R.string.favorites_remove : R.string.favorites_add).setHandler(i -> {
+				if (fav) a.getLib().getFavorites().removeItem(song);
+				else a.getLib().getFavorites().addItem(song);
+				MediaLibFragment f = a.getMediaLibFragment(R.id.favorites_fragment);
+				if (f != null) f.reload();
+				return true;
+			});
+			a.addPlaylistMenu(b, completed(Collections.singletonList(song)));
+		}
+		RadioMenu.addTo(b, a, t);
+		YtDownloadMenu.addTo(b, a, Collections.singletonList(t));
+		b.addItem(R.id.queue_row_share, R.drawable.share, R.string.share).setHandler(i -> {
+			ShareSheet.share(a, t);
+			return true;
+		});
+		MenuGroup.add(b, R.id.menu_youtube, R.drawable.youtube, R.string.youtube, null, g -> {
+			YtChannelMenu.addTo(g, a, t);
+			if ((song == null) || (t.getVideoId() == null)) return;
+			if (YoutubeAlternativesPicker.canSearch(song)) {
+				g.addItem(R.id.youtube_alternatives, R.drawable.search, R.string.youtube_alternatives).setHandler(i -> {
+					// Posted: this menu is still closing.
+					a.post(() -> YoutubeAlternativesPicker.show(a, song, true));
+					return true;
+				});
+			}
+			g.addItem(R.id.youtube_refresh_thumbnail, R.drawable.refresh, R.string.youtube_refresh_thumbnail).setHandler(i -> {
+				YtThumbnails.refresh(a, Collections.singletonList(song));
+				return true;
+			});
+		});
+		b.addItem(R.id.queue_row_remove, R.drawable.home_row_remove, R.string.home_row_remove).setHandler(i -> {
+			MusicQueue q = MusicPlayer.getQueue(a);
+			int at = (q == null) ? -1 : q.indexInPlayOrder(t);
+			if (at != -1) q.remove(at);
+			return true;
 		});
 	}
 

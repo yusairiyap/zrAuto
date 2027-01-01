@@ -1,6 +1,7 @@
 package me.aap.fermata.addon.web.yt;
 
 import static me.aap.utils.async.Completed.completed;
+import static me.aap.utils.async.Completed.completedNull;
 
 import android.content.Context;
 
@@ -16,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import me.aap.fermata.FermataApplication;
@@ -27,11 +29,13 @@ import me.aap.fermata.addon.music.MusicPlayer;
 import me.aap.fermata.addon.music.MusicTrackItem;
 import me.aap.fermata.addon.web.R;
 import me.aap.fermata.addon.web.WebBrowserAddon;
+import me.aap.fermata.discover.RadioPlayer;
 import me.aap.fermata.media.engine.MediaEngine;
 import me.aap.fermata.media.engine.stage.FxSettings;
 import me.aap.fermata.media.lib.DefaultMediaLib;
 import me.aap.fermata.media.lib.MediaLib.Item;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
+import me.aap.fermata.spotify.SpotifyImportModel.Video;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.activity.MainActivityPrefs;
 import me.aap.fermata.util.DiagnosticLog;
@@ -291,6 +295,23 @@ public class YoutubeAddon extends WebBrowserAddon
 		}
 
 		@Override
+		public void giveWay(MainActivityDelegate a) {
+			YoutubeWebView web = (a.getFragment(getFragmentId()) instanceof YoutubeFragment f) ? f.getWebView() : null;
+			YoutubeMediaEngine e = (web == null) ? null : web.getEngine();
+			if (e != null) e.yieldToLocal();
+		}
+
+		@Override
+		public boolean isLeftOnPhone(@Nullable MediaEngine eng) {
+			return (eng instanceof YoutubeMediaEngine yt) && yt.isLeftOnPhone();
+		}
+
+		@Override
+		public boolean moveToCar(@Nullable MediaEngine eng) {
+			return (eng instanceof YoutubeMediaEngine yt) && yt.moveToCar("its video was asked for");
+		}
+
+		@Override
 		public android.view.View createEffectsView(MainActivityDelegate a) {
 			YoutubeWebView web = (a.getFragment(getFragmentId()) instanceof YoutubeFragment f) ? f.getWebView() : null;
 			YoutubeEqualizerView v = new YoutubeEqualizerView(a.getContext());
@@ -502,6 +523,53 @@ public class YoutubeAddon extends WebBrowserAddon
 		}
 
 		@Override
+		public int watchRadio(MainActivityDelegate a, List<Video> videos) {
+			if (videos.isEmpty() || !(a.getFragment(getFragmentId()) instanceof YoutubeFragment f)) return -1;
+			YoutubeWebView web = f.getWebView();
+			YoutubeMediaEngine eng = (web == null) ? null : web.getEngine();
+			if ((eng == null) || !eng.isActive()) return -1;
+			Video first = videos.get(0);
+			List<Video> next = videos.subList(1, videos.size());
+			int n = Math.min(getUpNextMax(), next.size());
+			cacheVideos(videos.subList(0, n + 1));
+			List<String> ids = new ArrayList<>(n);
+			for (Video v : next.subList(0, n)) ids.add(v.videoId);
+			setUpNext(ids);
+			PlayableItem cur = eng.getFavoritableItem();
+			if (!first.videoId.equals(YoutubeVideoItem.extractYoutubeVideoId(cur))) f.playVideoNow(first.videoId, first.title);
+			return n;
+		}
+
+		@Override
+		public boolean isUpNext(String videoId) {
+			return videoId.equals(peekUpNext());
+		}
+
+		@Override
+		public void takeUpNext(String videoId) {
+			removeUpNext(videoId);
+		}
+
+		@Override
+		public int addRadioUpNext(List<Video> videos) {
+			List<String> ids = getUpNext();
+			int n = Math.min(Math.max(0, getUpNextMax() - ids.size()), videos.size());
+			if (n == 0) return 0;
+			List<Video> l = videos.subList(0, n);
+			cacheVideos(l);
+			for (Video v : l) if (!ids.contains(v.videoId)) ids.add(v.videoId);
+			setUpNext(ids);
+			return n;
+		}
+
+		/** Their titles and channels, which Up next shows, in one go. */
+		private void cacheVideos(List<Video> videos) {
+			Map<String, VideoInfo> m = new LinkedHashMap<>();
+			for (Video v : videos) m.put(v.videoId, new VideoInfo(v.title, v.channel, null, v.durationMs));
+			cacheVideoInfo(m);
+		}
+
+		@Override
 		public int addToVideoQueue(MainActivityDelegate a, List<? extends PlayableItem> items) {
 			if (!(a.getFragment(getFragmentId()) instanceof YoutubeFragment f)) return -1;
 			YoutubeWebView web = f.getWebView();
@@ -675,6 +743,8 @@ public class YoutubeAddon extends WebBrowserAddon
 		if (!l.remove(videoId) && (l.size() >= getUpNextMax())) return false;
 		if (first) l.add(0, videoId);
 		else l.add(videoId);
+		// Listed with its channel after a restart too.
+		if (getChannel(videoId) != null) recordAddedVideo(videoId);
 		setUpNext(l);
 		return true;
 	}
@@ -684,10 +754,12 @@ public class YoutubeAddon extends WebBrowserAddon
 		List<String> l = getUpNext();
 		if (!l.remove(videoId)) return false;
 		setUpNext(l);
+		RadioPlayer.get().upNextTaken(l.size());
 		return true;
 	}
 
 	void clearUpNext() {
+		RadioPlayer.get().upNextReplaced();
 		if (hasUpNext()) setUpNext(Collections.emptyList());
 	}
 
@@ -811,14 +883,6 @@ public class YoutubeAddon extends WebBrowserAddon
 		}
 	}
 
-	@Override
-	public void storedVideosReplaced() {
-		synchronized (videosLock) {
-			titles = null;
-			videoInfo = null;
-		}
-	}
-
 	@NonNull
 	String getVideoTitle(String videoId) {
 		String title = titles().get(videoId);
@@ -874,8 +938,61 @@ public class YoutubeAddon extends WebBrowserAddon
 
 	@Nullable
 	@Override
+	public String getCachedTitle(String videoId) {
+		return titles().get(videoId);
+	}
+
+	@Nullable
+	@Override
 	public VideoInfo getCachedVideoInfo(String videoId) {
-		return getVideoInfo(videoId);
+		VideoInfo i = getVideoInfo(videoId);
+		// Nothing kept of it, but it was played a moment ago.
+		return (i != null) ? i : liveInfo.get(videoId);
+	}
+
+	/** The channel {@code videoId} is from, as it is shown; null while it isn't known (see {@link #lookUpChannels}). */
+	@Nullable
+	String getChannel(String videoId) {
+		VideoInfo live = liveInfo.get(videoId);
+		String c = (live == null) ? null : emptyToNull(live.artist);
+		if (c == null) {
+			VideoInfo known = getVideoInfo(videoId);
+			if (known != null) c = known.artist;
+		}
+		return MusicTrackItem.cleanArtist(c);
+	}
+
+	/** Whose song it is: the video's channel, or the artist of a file; null while that isn't known. */
+	@Nullable
+	String channelOf(PlayableItem pi, @Nullable String videoId) {
+		String c = (pi instanceof MusicTrackItem t) ? t.getArtistName() : null;
+		if ((c == null) && (videoId != null)) c = getChannel(videoId);
+		if (c == null) {
+			var md = pi.getMediaData().peek();
+			if (md != null) c = MusicTrackItem.cleanArtist(md.getString(android.support.v4.media.MediaMetadataCompat.METADATA_KEY_ARTIST));
+		}
+		return ((c == null) || c.isEmpty()) ? null : c;
+	}
+
+	/** Videos whose channel was asked for already: not again until the app starts anew. */
+	private final Set<String> channelsAsked = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+	/** Finds out the channels of the {@code videoIds} it is not known of; {@code found} is called on the main thread once there are any. */
+	void lookUpChannels(List<String> videoIds, Runnable found) {
+		if (!me.aap.fermata.util.NetworkState.isOnline()) return;
+		List<String> ask = new ArrayList<>();
+		for (String id : videoIds) if ((getChannel(id) == null) && channelsAsked.add(id)) ask.add(id);
+		if (ask.isEmpty()) return;
+		App.get().getExecutor().execute(() -> {
+			Map<String, VideoInfo> m = new LinkedHashMap<>();
+			for (String id : ask) {
+				me.aap.fermata.spotify.SpotifyImportModel.Video v = me.aap.fermata.spotify.YoutubeSearch.lookUpById(id);
+				if ((v != null) && (v.channel != null)) m.put(id, new VideoInfo(v.title.equals(id) ? null : v.title, v.channel, null, -1));
+			}
+			if (m.isEmpty()) return;
+			cacheVideoInfo(m);
+			App.get().run(found);
+		});
 	}
 
 	/** What's stored about {@code videoId}, or null if nothing is. */
@@ -895,12 +1012,13 @@ public class YoutubeAddon extends WebBrowserAddon
 		if (!titles.isEmpty()) cacheVideoTitles(titles);
 
 		synchronized (videosLock) {
-			Map<String, VideoInfo> m = new LinkedHashMap<>(videoInfo());
-			boolean changed = false;
+			// Copied only once something is new: most of what a page tells is known.
+			Map<String, VideoInfo> known = videoInfo();
+			Map<String, VideoInfo> m = null;
 
 			for (Map.Entry<String, VideoInfo> e : info.entrySet()) {
 				VideoInfo vi = e.getValue();
-				VideoInfo old = m.get(e.getKey());
+				VideoInfo old = ((m != null) ? m : known).get(e.getKey());
 				String artist = emptyToNull(vi.artist);
 				String album = emptyToNull(vi.album);
 				long dur = vi.durationMs;
@@ -912,11 +1030,11 @@ public class YoutubeAddon extends WebBrowserAddon
 				if (dur <= 0) dur = -1;
 				if ((artist == null) && (album == null) && (dur == -1)) continue;
 				if ((old != null) && Objects.equals(artist, old.artist) && Objects.equals(album, old.album) && (dur == old.durationMs)) continue;
+				if (m == null) m = new LinkedHashMap<>(known);
 				m.put(e.getKey(), new VideoInfo(null, artist, album, dur));
-				changed = true;
 			}
 
-			if (!changed) return;
+			if (m == null) return;
 			String[] a = new String[m.size() * VIDEO_INFO_FIELDS];
 			int i = 0;
 			for (Map.Entry<String, VideoInfo> e : m.entrySet()) {
@@ -984,6 +1102,8 @@ public class YoutubeAddon extends WebBrowserAddon
 																								 String id) {
 		if (!"youtube".equals(scheme)) return null;
 		String videoId = id.substring(id.indexOf(':') + 1);
+		// The player's stand-ins are no videos. One saved by an older version (the car's favorite button did) is left out of its list.
+		if (YoutubeMediaEngine.isPlaceholderId(id)) return completedNull();
 		return completed(new YoutubeVideoItem(videoId, getRootItem(lib)));
 	}
 
@@ -1129,6 +1249,7 @@ public class YoutubeAddon extends WebBrowserAddon
 	}
 
 	void setBassEnabled(boolean enabled) {
+		DiagnosticLog.log(LogCat.YT, "bass boost switched", "on=" + enabled, "strength=" + bassStrength());
 		getPreferenceStore().applyBooleanPref(YT_BASS_ENABLED, enabled);
 	}
 

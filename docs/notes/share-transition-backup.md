@@ -10,13 +10,30 @@ backup switch, interval, hour and count. A PreferenceSet row's Opts is built aga
 supplier runs each time), so a dynamic subtitle must be set inside the row's builder, never on a captured
 Opts; `SettingsFragment#refreshBackupPage` just redraws the page. A missed alarm is caught up: the
 planned time is kept in `AUTO_BACKUP_DUE` and `BackupManager.init` backs up at app start when it has
-passed; everything is traced in the Diagnostic log under BACKUP. The zip has every shared-prefs file except
-`image-cache` and `spotify_auth` (`BackupManager#includeFile`; no login tokens in a cloud zip). `backup/BackupManager` writes the zip and keeps ONE inexact alarm set for the chosen interval and hour,
+passed; everything is traced in the Diagnostic log under BACKUP. `backup/BackupManager` writes the zip and keeps ONE inexact alarm set for the chosen interval and hour,
 fired into `backup/BackupReceiver` (which backs up, then sets the next alarm; a boot receiver re-sets it,
 and `FermataApplication` does at start and on any change of the `AUTO_BACKUP*` prefs). The destination is a
 folder picked with `ACTION_OPEN_DOCUMENT_TREE` (persistable permission), else the app's own
 `getExternalFilesDir/backups`; `zrAuto_auto_*.zip` beyond the "keep" count are pruned. Google Drive's
 provider doesn't offer a folder to pick, so Drive is manual only.
+
+**Parts.** A backup is made of `backup/BackupPart`s (Settings, Home, Library, History, Usage records, Fuel log, Downloads, Other
+files). `BackupPart#ofPref(file, key)` and `#ofFile(path)` say which part each stored thing belongs to, or none: caches, the Spotify
+login and what belongs to one install (`INSTALL_KEYS`: the picked folder, the wizard's state, the traffic counter's base). **A new
+shared-prefs file, or a new file in `files/`, that should not count as Settings has to be added there**, or it is not backed up as it
+should be (files are left out unless named). `BackupFlow` is the UI for both ways (settings and wizard): `ui/view/BackupPartsCard`
+(a switch per part, all on), then a `ModalProgressPopup` with Cancel. The automatic backup takes `BackupPart.small()` (all but
+Downloads and Other files). Ones made by hand are `zrAuto_backup_*.zip` and never pruned.
+
+**The zip** (`backup/BackupArchive`) is streamed, `manifest.json` first (parts, sizes, app id), so the restore card needs only its
+first bytes; sound and video are stored without compression. A zip without a manifest is one from before there were parts and still
+restores.
+
+**Restoring** puts Downloads and Other files in place at once. All the rest is laid down in `files/restore` and applied by
+`applyPending`, the first thing `FermataApplication#attachBaseContext` does: the running app holds preferences, Home's layout and the
+usage records in memory and would write them back over what was restored. A restored part replaces what is there; a part the backup has
+nothing of stays. The app's own paths hold its id, which differs between the test builds and the release, so it is rewritten in every
+preference. If anything fails while reading, nothing is applied. Tests: `BackupTest`, `BackupCardTest` (`tools/gw app-tests`).
 
 ## Spotify Liked Songs, duplicate popup, Share (Wi-Fi)
 
@@ -25,8 +42,25 @@ provider doesn't offer a folder to pick, so Drive is manual only.
   picker/"Liked Songs" chip counts the account's likes first (`SpotifyApi.getLikedTotal`) and asks "Latest N or
   All?" when there are more. They land in the local playlist named `SpotifyApi.LIKED_PLAYLIST_NAME` ("Liked from
   Spotify"): created as the first playlist (the user may reorder), can't be renamed (`DefaultPlaylist#rename`, menu
-  hides Rename), and a sync of a playlist with that name reads Liked Songs (`SpotifyPlaylistSync`). A sync that
-  adds songs shows them in the progress card (`ModalProgressPopup#showResult(msg, ok, songs)`).
+  hides Rename), and a sync of a playlist with that name reads Liked Songs (`SpotifyPlaylistSync`).
+  (then of at least as many songs as the playlist was given, so older ones it lost can come back; only the latest N count as new).
+- **What a sync adds** (`SpotifyPlaylistSync#find`): the Spotify tracks the local playlist doesn't have, whether new (`Found.NEW`) or removed
+  from it (`REMOVED`, brought back with the video it had last, `SpotifyOriginals#videoOf`). Whether a track is there is told by the songs' originals
+  (`SpotifyOriginals.Presence`), not by which keys were synced once. `sure` is false where a song of unknown origin may be it: then only the
+  user adds it. Two tracks with one video are `addTwin`s, or the second would count as removed for ever.
+- **The end of a sync by hand** is a toast (`TopToast.showWhenSeen`: held back until the app is in front again), not a second card; while songs are
+  added, `ModalProgressPopup#setTrack` shows which one.
+- **Picking**: a sync the user started shows `SyncPickCard` before anything is searched (`Callback#onFound`; closing it adds nothing). An automatic
+  one adds everything and ends with one toast for all playlists, whose "Pick songs" opens the same card to take some out again
+  (`AutoSync#tellAdded`, `SpotifyPlaylistSync#leaveOut`). Songs not ticked are left out from then on (`SPOTIFY_SYNC_SKIP_<ref>`), until ticked under
+  "Left out before". `SpotifyMissingTest`, `SyncCardsTest`.
+- **The Auto Sync card** (`AutoSyncCard`) and `SyncPickCard` share `ModalCard` (dimmed screen, panel, header, main button, `Tick`): use it for new ones.
+- **The original of each song** (`spotify/SpotifyOriginals`, pref `SPOTIFY_SYNC_SONGS`, in a backup's Library part; read from the older
+  `SPOTIFY_SYNC_ORIGINALS` until first written): Spotify's title, artists, album, length and cover by video id, written with the playlist by import and sync, and carried to the new video by "Find alternatives".
+  Playlists from before it have none: `learn` tells them when the Spotify playlist is read again (any sync, or once per app start when "Find
+  alternatives" opens on a song of it). `match` goes by title and artist, then the album kept in `VideoInfo` (only Spotify's writer sets it, so it
+  tells even a completely wrong video), and leaves out whatever is not clear. `SpotifyOriginalsTest`. The cover (`SpotifyArt`) is an address from the Web API, or for playlists read from
+  Spotify's public page the track's uri, whose cover Spotify's oEmbed tells when it is shown.
 - The Spotify import header uses chips (`ChipFlowLayout#chip`, Music-tab palette, the accent-filled one is the main
   action); `bindChips` rebuilds the row only when it would look different, since the header is rebound on every
   matched track and a rebuild under a finger drops the tap.
@@ -117,7 +151,10 @@ provider doesn't offer a folder to pick, so Drive is manual only.
   port `SHARE_PORT` (47653, any port if taken) and answers a `ZRPROBE1` hello with its id and name; while the Share window is open the sender tries that
   port on the /24 of every Wi-Fi / hotspot / USB-tether interface (`wlan*`, `ap*`, `swlan*`, `softap*`, `rndis*`, ... never the mobile network), every 7 s,
   and lists what answers next to the NSD finds (`scan:` service names; a scan-found phone that stops answering is dropped). So one phone's hotspot and the
-  other phone joined to it, with no internet, is enough. Not run on a device: look for `SHARE found by address` in the Diagnostic log.
+  other phone joined to it, with no internet, is enough. Until just before 1.0.0
+  `receive()` never answered the hello, so this never found anyone: **both** phones need a build with `answerProbe`. A second copy of the app listens on 47654. Each look is
+  logged: `SHARE looked for phones | networks=.. zrAuto=.. otherDevices=..`, and the window says when there is no network or only devices where zrAuto does not answer
+  (`ShareManager.Scan`). `isLocalNetwork` leaves out mobile and VPN interfaces by name, as hotspot names differ per phone. `ShareProbeTest` runs the hello over real sockets.
 - **Car keys on settings pages**: `CarNav#findScope` only walked `MediaLibFragment`, `DownloadsFragment` and `SettingsFragment`, so every page built in code
   (`ReorderListFragment` pages: Home, Power, Sleep, Transition, ...; Captions/Lyrics, UI style, All in One) could not be walked on the car screen. Every
   `MainActivityFragment` that says `isSettingsPage()` is a scope now, and long Previous on such a page (not Settings itself) is always "up" (`onBackPressed`).
@@ -158,3 +195,13 @@ provider doesn't offer a folder to pick, so Drive is manual only.
 - **Comments panel** shows views/likes from the `next` response (`YtComments#views/likes`, best effort).
 - **Download picker** shows sizes per quality (`DownloadsAddon#estimateSizes`, one player request per video,
   up to 10 videos).
+
+The transition screen's editor (`TransitionSettingsFragment`) has the screen to itself: `barsAway` puts the control panel, the floating buttons and the nav
+bar away while it is open; the tool bar, with Back, stays.
+
+### Restoring from Google Drive
+
+- `openAssetFileDescriptor` on a Drive file returns only once Drive has downloaded all of it. `BackupFlow.Opening` shows a card with the size meanwhile (after 250 ms); Cancel goes through a
+  `CancellationSignal`. Drive does not tell how far it is, so the bar has no percentage until the restore itself.
+- A file picked while the activity was made anew behind the picker was dropped without a word: `ActivityBase.orphans` hands it to the new one, and `MainActivityDelegate.live(a)` is the screen to
+  show things on. Log: `BACKUP file picker closed | picked=.. newScreen=..`, `opening a backup`, `backup opened | took=..`.

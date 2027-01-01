@@ -142,12 +142,14 @@ public final class Glass {
 		public Look rimFor(int part) {
 			float r = rim(part);
 			if (r == rim) return this;
-			if (r <= 0f) {
-				Look n = noRim;
-				if (n == null) noRim = n = withRim(0f);
-				return n;
-			}
-			return withRim(r);
+			return (r <= 0f) ? withoutRim() : withRim(r);
+		}
+
+		/** This look with no line round what it is drawn on. */
+		Look withoutRim() {
+			Look n = noRim;
+			if (n == null) noRim = n = withRim(0f);
+			return n;
 		}
 
 		private Look withRim(float r) {
@@ -176,7 +178,7 @@ public final class Glass {
 	private static PreferenceStore.Listener listener;
 	@Nullable
 	private static Bitmap grainTile;
-	private static final WeakHashMap<View, long[]> surfaces = new WeakHashMap<>();
+	private static final WeakHashMap<View, Covered> surfaces = new WeakHashMap<>();
 	private static final List<Runnable> animListeners = new ArrayList<>();
 	private static final int[] loc = new int[2];
 
@@ -313,13 +315,65 @@ public final class Glass {
 		}
 	}
 
+	// ---------------------------------------------------------------------------------------------
+	// Over a web page
+
+	/**
+	 * How solid the surfaces over the tab are, 0 to 1: nothing of ours can blur a web page, and a see-through bar with
+	 * the page sharp behind it cannot be read, so with "Blur over web pages" off they turn solid over the YouTube tab
+	 * and the browser, gliding there and back.
+	 */
+	private static float solidFrom;
+	/** The windows that show a web page now. */
+	private static final java.util.Set<View> OVER_WEB = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+	private static float solidTo;
+	private static long solidStart = -1;
+
+	/** Before a frame: whether a web page is what the tab shows now (never fullscreen video, which keeps the frosted look). */
+	static void setOverWebPage(View window, boolean page) {
+		// The phone and the car are drawn by turns: each saying its own had the bars glide back and forth without end.
+		if (page) OVER_WEB.add(window);
+		else OVER_WEB.remove(window);
+		float to = (!OVER_WEB.isEmpty() && !webBlur()) ? 1f : 0f;
+		if (to == solidTo) return;
+		solidFrom = solid();
+		solidTo = to;
+		solidStart = SystemClock.uptimeMillis();
+		if (!ticking) {
+			ticking = true;
+			Choreographer.getInstance().postFrameCallback(tick);
+		}
+	}
+
+	/** {@code window} is no longer seen, whatever it shows. */
+	static void windowGone(View window) {
+		OVER_WEB.remove(window);
+	}
+
+	static float solid() {
+		if (solidStart < 0) return solidTo;
+		float f = (SystemClock.uptimeMillis() - solidStart) / (float) ANIM_MS;
+		if (f >= 1f) {
+			solidStart = -1;
+			return solidTo;
+		}
+		f = 1f - (1f - f) * (1f - f);
+		return solidFrom + (solidTo - solidFrom) * f;
+	}
+
+	/** {@code alpha} (0 to 255) of a plain bar's own fill, solid over a web page. */
+	static int solidAlpha(int alpha) {
+		return Math.round(alpha + (255 - alpha) * solid());
+	}
+
 	private static final Choreographer.FrameCallback tick = new Choreographer.FrameCallback() {
 		@Override
 		public void doFrame(long frameTimeNanos) {
 			look();
 			invalidateSurfaces();
 			for (Runnable r : new ArrayList<>(animListeners)) r.run();
-			if (animStart >= 0) {
+			solid();
+			if ((animStart >= 0) || (solidStart >= 0)) {
 				Choreographer.getInstance().postFrameCallback(this);
 			} else {
 				ticking = false;
@@ -342,6 +396,7 @@ public final class Glass {
 	 */
 	public static void notDrawn(Object slot) {
 		PageBlur.clear(slot);
+		for (Covered s : surfaces.values()) s.parts.remove(slot);
 	}
 
 	/** Whether a change of {@code prefs} changes the look. */
@@ -383,7 +438,7 @@ public final class Glass {
 	 * Experimental (Settings > UI style): blur over web pages (the YouTube tab, the browser) too. Our surfaces cannot read
 	 * a WebView (drawing it a second time flickered or crashed), so the page blurs itself under them (PageBlur). Over
 	 * fullscreen video (YouTube or local) nothing can be blurred and the glass is frosted (thicker tint and grain). Off by
-	 * default.
+	 * default, and the surfaces are then solid over a page (see {@link #setOverWebPage}).
 	 */
 	public static boolean webBlur() {
 		Boolean w = web;
@@ -409,9 +464,21 @@ public final class Glass {
 	// ---------------------------------------------------------------------------------------------
 	// Surfaces
 
-	/** {@code v} draws the tab content through a lens: drawn again when the content changes. Weakly held. */
-	public static void register(View v) {
-		if (!surfaces.containsKey(v)) surfaces.put(v, new long[]{Long.MIN_VALUE});
+	/** Where a view draws the tab blurred. */
+	private static final class Covered {
+		/** The view's place at the last frame, see {@link #syncSurfaces}. */
+		long place = Long.MIN_VALUE;
+		/** What it covers, in its own coordinates, by lens slot: the floating bars' view is as big as the screen, its bars aren't. */
+		final java.util.Map<Object, RectF> parts = new java.util.HashMap<>(4);
+	}
+
+	/** {@code v} draws the tab content under {@code r} through the lens in {@code slot}: drawn again when that changes. Weakly held. */
+	public static void register(View v, Object slot, RectF r) {
+		Covered s = surfaces.get(v);
+		if (s == null) surfaces.put(v, s = new Covered());
+		RectF p = s.parts.get(slot);
+		if (p == null) s.parts.put(slot, new RectF(r));
+		else p.set(r);
 	}
 
 	public static void unregister(View v) {
@@ -426,6 +493,51 @@ public final class Glass {
 		}
 	}
 
+	/**
+	 * Marks {@code v} as drawing nothing outside its bounds, nor anything in it: a card, or a small thing that moves all the time
+	 * (a player's wave). The surfaces it isn't under are then left as they are, see {@link #contentChanged}. Not for a background
+	 * that reaches under the bars.
+	 */
+	public static void drawsInside(View v) {
+		v.setTag(me.aap.fermata.R.id.glass_draws_inside, Boolean.TRUE);
+	}
+
+	/**
+	 * {@code target} in the tab asked to be drawn again: so are the surfaces that show it. All of them, unless it is (in) a view
+	 * marked by {@link #drawsInside}. A surface drawn anew costs far more than what moved: the whole tab is drawn into its blur, and
+	 * the floating bars' view is as big as the screen, so all of it is drawn again. Home, with a dozen glass cards on it, drew twice
+	 * the current of the Music tab while a song played, for the wave on its player card.
+	 */
+	public static void contentChanged(View target) {
+		if (surfaces.isEmpty()) return;
+		View in = target;
+		while ((in != null) && (in.getTag(me.aap.fermata.R.id.glass_draws_inside) == null)) {
+			in = (in.getParent() instanceof View p) ? p : null;
+		}
+		if (in == null) {
+			invalidateSurfaces();
+			return;
+		}
+		in.getLocationInWindow(loc);
+		// How far a surface's blur reads past its edges (GlassLens#draw), and a little for how it is drawn.
+		int m = Math.round((look().blurDp * 1.5f + 16) * target.getResources().getDisplayMetrics().density);
+		int l = loc[0] - m;
+		int t = loc[1] - m;
+		int r = loc[0] + in.getWidth() + m;
+		int b = loc[1] + in.getHeight() + m;
+		for (var e : new ArrayList<>(surfaces.entrySet())) {
+			View v = e.getKey();
+			if ((v == null) || !v.isAttachedToWindow() || (v.getVisibility() != View.VISIBLE)) continue;
+			v.getLocationInWindow(loc);
+			for (RectF p : e.getValue().parts.values()) {
+				if (p.intersects(l - loc[0], t - loc[1], r - loc[0], b - loc[1])) {
+					v.invalidate();
+					break;
+				}
+			}
+		}
+	}
+
 	/** Before a frame: a surface that moved (a bar sliding, a menu rising) is drawn again at its new place. */
 	public static void syncSurfaces() {
 		if (surfaces.isEmpty()) return;
@@ -435,9 +547,9 @@ public final class Glass {
 			v.getLocationInWindow(loc);
 			long key = (((long) loc[0]) << 32) ^ (loc[1] & 0xFFFFFFFFL) ^ (((long) v.getWidth()) << 48) ^
 					(((long) v.getHeight()) << 16);
-			long[] last = e.getValue();
-			if (last[0] != key) {
-				last[0] = key;
+			Covered s = e.getValue();
+			if (s.place != key) {
+				s.place = key;
 				v.invalidate();
 			}
 		}
@@ -493,19 +605,32 @@ public final class Glass {
 		paintOver(c, r, radius, rgb, alpha, l, light, density, paint, realBlur());
 	}
 
+	/** A bar, a menu or a card over the tab: as {@link #paintOver}, but solid over a web page that cannot be blurred. */
+	public static void paintBar(Canvas c, RectF r, float radius, int rgb, float alpha, Look l, boolean light,
+															float density, Paint paint, boolean blurred) {
+		paint(c, r, radius, rgb, alpha, l, light, density, paint, blurred, solid());
+	}
+
 	/** As above; {@code blurred} says whether a blur is under it (else the tint never goes thinner than 45%). */
 	public static void paintOver(Canvas c, RectF r, float radius, int rgb, float alpha, Look l, boolean light,
 															 float density, Paint paint, boolean blurred) {
+		paint(c, r, radius, rgb, alpha, l, light, density, paint, blurred, 0f);
+	}
+
+	private static void paint(Canvas c, RectF r, float radius, int rgb, float alpha, Look l, boolean light,
+														float density, Paint paint, boolean blurred, float solid) {
 		if (r.isEmpty() || (alpha <= 0f)) return;
 		paint.setShader(null);
 		paint.setStyle(Paint.Style.FILL);
 		paint.clearShadowLayer();
 		int ta = blurred ? l.tintAlpha() : Math.max(115, l.tintAlpha());
+		ta = Math.round(ta + (255 - ta) * solid);
 		paint.setColor((rgb & 0x00FFFFFF) | (Math.round(ta * alpha) << 24));
 		c.drawRoundRect(r, radius, radius, paint);
 		// With nothing blurred under it (fullscreen video, a page that can't blur itself, below Android 12) the frosted
 		// look is faked: the thicker tint above and always some grain, so what shows through reads as frosted glass.
 		float grain = blurred ? l.grain : Math.max(l.grain, 0.7f * amount());
+		grain *= 1f - solid;
 		if (grain > 0f) {
 			paint.setColor(0xFFFFFFFF);
 			paint.setShader(grainShader());
@@ -579,6 +704,19 @@ public final class Glass {
 		return d instanceof Tile;
 	}
 
+	/** The tile in a row's background: the background itself, or what is under its ripple. */
+	@Nullable
+	public static android.graphics.drawable.Drawable tileOf(@Nullable android.graphics.drawable.Drawable bg) {
+		return ((bg instanceof android.graphics.drawable.LayerDrawable l) && (l.getNumberOfLayers() > 0)) ? l.getDrawable(0) : bg;
+	}
+
+	/** The corners of the tile in {@code bg}, and of the ripple over it: {@code top} and {@code bottom} px. */
+	public static void corners(@Nullable android.graphics.drawable.Drawable bg, float top, float bottom) {
+		if (!(tileOf(bg) instanceof Tile t) || !t.setCorners(top, bottom)) return;
+		if ((bg instanceof android.graphics.drawable.LayerDrawable l) &&
+				(l.findDrawableByLayerId(android.R.id.mask) instanceof GradientDrawable m)) m.setCornerRadii(t.radii);
+	}
+
 	private static final class Tile extends GradientDrawable implements Manual {
 		private final int normalFill;
 		private final boolean light;
@@ -609,6 +747,18 @@ public final class Glass {
 			// (Whatever the superclass set up is not a colour from outside.)
 			hasManual = false;
 			apply(tileAmount(), pick);
+		}
+
+		/** The top and bottom corners where they differ (a row of a group), else null. */
+		@Nullable
+		private float[] radii;
+		private final android.graphics.Path rimPath = new android.graphics.Path();
+
+		boolean setCorners(float top, float bottom) {
+			if ((radii != null) && (radii[0] == top) && (radii[4] == bottom)) return false;
+			radii = new float[]{top, top, top, top, bottom, bottom, bottom, bottom};
+			setCornerRadii(radii);
+			return true;
 		}
 
 		void setPicked(boolean picked, boolean animate) {
@@ -659,7 +809,15 @@ public final class Glass {
 					light ? 0x0F000000 : 0x08FFFFFF, Shader.TileMode.CLAMP));
 			rimPaint.setAlpha(Math.round(255 * rim));
 			float r = Math.max(0f, getCornerRadius() - h);
-			c.drawRoundRect(rimRect, r, r, rimPaint);
+			if (radii == null) {
+				c.drawRoundRect(rimRect, r, r, rimPaint);
+				return;
+			}
+			float[] in = new float[8];
+			for (int i = 0; i < 8; i++) in[i] = Math.max(0f, radii[i] - h);
+			rimPath.rewind();
+			rimPath.addRoundRect(rimRect, in, android.graphics.Path.Direction.CW);
+			c.drawPath(rimPath, rimPaint);
 		}
 
 		private int shownArt = -1;
@@ -689,231 +847,9 @@ public final class Glass {
 		}
 	}
 
-	/**
-	 * A seek bar's knob that follows the UI style: the plain filled disc in Normal; in glass a see-through
-	 * bead with a bright rim and the accent in its middle. Replaces the thumb and its tint.
-	 */
+	/** Gives a slider the app's look (see {@link ExpressiveSlider}), which follows the UI style. */
 	public static void knob(android.widget.SeekBar sb) {
-		if (sb.getThumb() instanceof Knob) return;
-		android.content.res.ColorStateList tl = sb.getThumbTintList();
-		int accent = (tl != null) ? tl.getDefaultColor() : 0xFF7FA6FF;
-		float d = sb.getResources().getDisplayMetrics().density;
-		sb.setThumbTintList(null);
-		Knob k = new Knob(accent, d);
-		sb.setThumb(k);
-		// The filled part of the track ends round under the bead in glass (the bead is see-through, and the
-		// track's square cut showed through it).
-		if ((sb.getProgressDrawable() instanceof android.graphics.drawable.LayerDrawable pd) &&
-				(pd.mutate() instanceof android.graphics.drawable.LayerDrawable ld) &&
-				(ld.findDrawableByLayerId(android.R.id.progress) instanceof android.graphics.drawable.ClipDrawable cd)) {
-			RoundFill f = new RoundFill(cd, k);
-			f.setBounds(cd.getBounds());
-			f.setLevel(cd.getLevel());
-			f.setState(cd.getState());
-			ld.setDrawableByLayerId(android.R.id.progress, f);
-			ld.invalidateSelf();
-		}
-	}
-
-	/**
-	 * A seek bar's filled track: the usual clipped bar in Normal; in glass a pill from the start to the level,
-	 * with a round end that sits under the knob. Blends with the style's glide.
-	 */
-	private static final class RoundFill extends android.graphics.drawable.Drawable
-			implements android.graphics.drawable.Drawable.Callback {
-		private final android.graphics.drawable.Drawable inner;
-		private final Knob knob;
-		private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-		private final RectF rect = new RectF();
-		@Nullable
-		private android.content.res.ColorStateList tint;
-		private int alpha = 255;
-
-		RoundFill(android.graphics.drawable.Drawable inner, Knob knob) {
-			this.inner = inner;
-			this.knob = knob;
-			inner.setCallback(this);
-		}
-
-		@Override
-		public void draw(Canvas c) {
-			float g = amount();
-			if (g < 1f) {
-				inner.setAlpha(Math.round(alpha * (1f - g)));
-				inner.draw(c);
-			}
-			if (g <= 0f) return;
-			android.graphics.Rect b = getBounds();
-			float h = b.height();
-			if ((h <= 0) || (b.width() <= 0)) return;
-			float x = b.left + b.width() * (getLevel() / 10000f);
-			if (x <= b.left) return;
-			// At least a circle: a round start that grows into the pill.
-			rect.set(b.left, b.top, Math.max(x, b.left + h), b.bottom);
-			int color = (tint != null) ? tint.getColorForState(getState(), tint.getDefaultColor()) : ArtAccent.map(knob.accent);
-			paint.setColor(color);
-			paint.setAlpha(Math.round((color >>> 24) * (alpha / 255f) * g));
-			c.drawRoundRect(rect, h / 2f, h / 2f, paint);
-		}
-
-		@Override
-		protected boolean onLevelChange(int level) {
-			inner.setLevel(level);
-			invalidateSelf();
-			return true;
-		}
-
-		@Override
-		protected void onBoundsChange(android.graphics.Rect bounds) {
-			inner.setBounds(bounds);
-		}
-
-		@Override
-		public boolean isStateful() {
-			return true;
-		}
-
-		@Override
-		protected boolean onStateChange(int[] state) {
-			inner.setState(state);
-			invalidateSelf();
-			return true;
-		}
-
-		@Override
-		public void setTintList(@Nullable android.content.res.ColorStateList t) {
-			tint = t;
-			inner.setTintList(t);
-			invalidateSelf();
-		}
-
-		@Override
-		public void setTintMode(@Nullable android.graphics.PorterDuff.Mode mode) {
-			inner.setTintMode(mode);
-		}
-
-		@Override
-		public int getIntrinsicHeight() {
-			return inner.getIntrinsicHeight();
-		}
-
-		@Override
-		public int getIntrinsicWidth() {
-			return inner.getIntrinsicWidth();
-		}
-
-		@Override
-		public void setAlpha(int alpha) {
-			this.alpha = alpha;
-			invalidateSelf();
-		}
-
-		@Override
-		public void setColorFilter(@Nullable android.graphics.ColorFilter cf) {
-			paint.setColorFilter(cf);
-			inner.setColorFilter(cf);
-		}
-
-		@Override
-		public int getOpacity() {
-			return android.graphics.PixelFormat.TRANSLUCENT;
-		}
-
-		@Override
-		public void invalidateDrawable(@androidx.annotation.NonNull android.graphics.drawable.Drawable who) {
-			invalidateSelf();
-		}
-
-		@Override
-		public void scheduleDrawable(@androidx.annotation.NonNull android.graphics.drawable.Drawable who,
-																 @androidx.annotation.NonNull Runnable what, long when) {
-			scheduleSelf(what, when);
-		}
-
-		@Override
-		public void unscheduleDrawable(@androidx.annotation.NonNull android.graphics.drawable.Drawable who,
-																	 @androidx.annotation.NonNull Runnable what) {
-			unscheduleSelf(what);
-		}
-	}
-
-	private static final class Knob extends android.graphics.drawable.Drawable {
-		private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-		private int accent;
-		private final float density;
-		private final int size;
-		private int alpha = 255;
-
-		Knob(int accent, float density) {
-			this.accent = accent;
-			this.density = density;
-			size = Math.round(20 * density);
-		}
-
-		/** A thumb tint given to the seek bar later (a slider in another colour) is the disc's colour. */
-		@Override
-		public void setTintList(@Nullable android.content.res.ColorStateList tint) {
-			if (tint != null) {
-				accent = tint.getDefaultColor();
-				invalidateSelf();
-			}
-		}
-
-		@Override
-		public int getIntrinsicWidth() {
-			return size;
-		}
-
-		@Override
-		public int getIntrinsicHeight() {
-			return size;
-		}
-
-		@Override
-		public void draw(Canvas c) {
-			android.graphics.Rect b = getBounds();
-			float cx = b.exactCenterX();
-			float cy = b.exactCenterY();
-			float r = Math.min(b.width(), b.height()) / 2f;
-			float g = amount();
-			float a = alpha / 255f;
-			paint.setStyle(Paint.Style.FILL);
-			paint.setShader(null);
-			if (g < 1f) {
-				paint.setColor(ArtAccent.map(accent));
-				paint.setAlpha(Math.round(255 * a * (1f - g)));
-				c.drawCircle(cx, cy, r, paint);
-			}
-			if (g <= 0f) return;
-			// The bead: a see-through white body, lighter at the top, and a light rim brightest at the top (no
-			// coloured core: the track's filled part says where it is).
-			paint.setShader(new LinearGradient(0, cy - r, 0, cy + r, 0x8CFFFFFF, 0x40FFFFFF, Shader.TileMode.CLAMP));
-			paint.setAlpha(Math.round(255 * a * g));
-			c.drawCircle(cx, cy, r, paint);
-			paint.setStyle(Paint.Style.STROKE);
-			paint.setStrokeWidth(1.5f * density);
-			paint.setShader(new LinearGradient(0, cy - r, 0, cy + r, 0xFFFFFFFF, 0x66FFFFFF, Shader.TileMode.CLAMP));
-			paint.setAlpha(Math.round(255 * a * g));
-			c.drawCircle(cx, cy, r - 0.75f * density, paint);
-			paint.setShader(null);
-			paint.setStyle(Paint.Style.FILL);
-		}
-
-		@Override
-		public void setAlpha(int alpha) {
-			this.alpha = alpha;
-			invalidateSelf();
-		}
-
-		@Override
-		public void setColorFilter(@Nullable android.graphics.ColorFilter cf) {
-			paint.setColorFilter(cf);
-		}
-
-		@Override
-		public int getOpacity() {
-			return android.graphics.PixelFormat.TRANSLUCENT;
-		}
+		ExpressiveSlider.apply(sb);
 	}
 
 	/** Every view under {@code v} drawn again (the glide reaching tiles and knobs that draw by {@link #amount}). */

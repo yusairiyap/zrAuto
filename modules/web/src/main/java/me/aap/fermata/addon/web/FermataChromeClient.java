@@ -23,6 +23,8 @@ import android.webkit.WebView;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 
+import androidx.annotation.Nullable;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -56,6 +58,19 @@ public class FermataChromeClient extends WebChromeClient {
 
 	public FermataWebView getWebView() {
 		return web;
+	}
+
+	@Nullable
+	private static android.graphics.Bitmap noPoster;
+
+	/**
+	 * What a video without a picture yet shows: by default Android's own large grey play sign, which filled the screen when a
+	 * video went fullscreen just as it was being loaded again (in the quality for video). One clear pixel leaves it black.
+	 */
+	@Override
+	public android.graphics.Bitmap getDefaultVideoPoster() {
+		if (noPoster == null) noPoster = android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888);
+		return noPoster;
 	}
 
 	@Override

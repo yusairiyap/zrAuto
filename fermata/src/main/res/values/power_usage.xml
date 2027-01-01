@@ -17,8 +17,8 @@
     <string name="power_state_light">Draining · light</string>
     <string name="power_state_moderate">Draining · moderate</string>
     <string name="power_state_heavy">Draining · heavy</string>
-    <string name="power_load_note">Light, moderate and heavy are judged against this device\'s battery (about %1$d mAh): light is 10 hours or more at this draw, heavy is under 4 hours.</string>
-    <string name="power_load_note_guess">Light, moderate and heavy are judged against the battery\'s size: light is 10 hours or more at this draw, heavy is under 4 hours. This device\'s size is not known yet, so a typical %1$d mAh is assumed for now.</string>
+    <string name="power_load_note">For this battery (%1$d mAh): light lasts 10 hours or more, heavy under 4.</string>
+    <string name="power_load_note_guess">Light lasts 10 hours or more, heavy under 4. Battery size not known yet: %1$d mAh assumed.</string>
     <string name="power_state_full">Full</string>
     <string name="power_state_steady">Steady</string>
     <string name="power_state_waiting">Reading…</string>
@@ -64,7 +64,11 @@
     <string name="power_saver_does_downloads">Downloads are paused until it is off.</string>
     <string name="power_saver_does_tracker">Power readings are taken half as often.</string>
     <string name="power_saver_tips_title">More ways to save battery</string>
-    <string name="power_saver_tips">• Connect the phone to the car with a cable. Android Auto then charges it while it projects, instead of draining it.\n• Wireless Android Auto keeps Wi-Fi and Bluetooth busy; it costs noticeably more than a cable.\n• Play as music (sound only): the screen and the video decoder get to rest, and YouTube uses the lowest quality.\n• Download what you will play. Streaming keeps the mobile radio awake; a downloaded song does not.\n• Let the phone screen go dark while driving; Android Auto does not need it.\n• Switch off what you do not use: Share, lyrics and captions, on-device subtitles.</string>
+    <string name="power_tip_cable">Use a cable in the car: it charges while it plays</string>
+    <string name="power_tip_music">Play as music, not video</string>
+    <string name="power_tip_download">Download what you play often</string>
+    <string name="power_tip_screen">Let the phone\'s screen go dark</string>
+    <string name="power_tip_off">Switch off what you don\'t use</string>
 
     <string name="power_breakdown">Where it went</string>
     <string name="power_cat_video">Playing video</string>
@@ -78,7 +82,7 @@
     <string name="power_charged">Charged: %1$s over %2$s</string>
     <string name="power_car_insight">With Android Auto connected the phone drew about %1$s on average, against %2$s on its own.</string>
     <string name="power_footer_since">Counting since %1$s</string>
-    <string name="power_footer_note">These are the whole phone\'s figures while zrAuto was open, playing or connected to a car: Android does not tell an app what other apps use. Compare the rows to see what costs most. Reading the battery gauge takes next to no power: one quick system call every second while this tab or the overlay is on screen, otherwise every 15 to 60 seconds, and only while the app is at work.</string>
+    <string name="power_footer_note">The whole phone while zrAuto was in use: Android does not tell apps apart. Compare the rows to see what costs most.</string>
     <string name="power_chart_total">%1$s drawn</string>
     <string name="power_mah">%1$s mAh</string>
     <string name="power_ma">%1$s mA</string>

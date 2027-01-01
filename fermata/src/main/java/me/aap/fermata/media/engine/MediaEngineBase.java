@@ -218,6 +218,31 @@ public abstract class MediaEngineBase implements MediaEngine {
 		if (fade == null) applyVolume(volumeTarget);
 	}
 
+	// Since when the sound is down with no fade going on; 0: it is not.
+	private long downSince;
+	/** Longer than any wait for another player to take over (see MediaSessionCallback#watchHandOver). */
+	private static final long DOWN_MAX_MS = 40_000;
+
+	/** The volume it plays at, 0 (silent) to 1. */
+	protected final float getVolumeNow() {
+		return volumeNow;
+	}
+
+	/** Asked now and then while it plays: sound left down by a fade whose follow-up never came is brought back. True if it was. */
+	protected final boolean checkVolume() {
+		if ((fade != null) || (volumeTarget <= 0f) || (volumeNow > 0.05f) || !isPlaying()) {
+			downSince = 0;
+			return false;
+		}
+		long now = SystemClock.uptimeMillis();
+		if (downSince == 0) downSince = now;
+		if ((now - downSince) < DOWN_MAX_MS) return false;
+		downSince = 0;
+		endFaded = false;
+		fadeTo(volumeTarget, FADE_IN_MS, null, false, false);
+		return true;
+	}
+
 	/** Ends the fade in progress where it is; the pause it was for, if it was one, still happens. */
 	private void cancelFade() {
 		Runnable f = fade;

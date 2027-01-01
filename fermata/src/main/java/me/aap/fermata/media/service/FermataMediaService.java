@@ -57,6 +57,7 @@ import me.aap.fermata.R;
 import me.aap.fermata.addon.AddonManager;
 import me.aap.fermata.addon.FermataAddon;
 import me.aap.fermata.addon.FermataMediaServiceAddon;
+import me.aap.fermata.discover.Discover;
 import me.aap.fermata.media.lib.DefaultMediaLib;
 import me.aap.fermata.media.lib.MediaLib;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
@@ -98,6 +99,9 @@ public class FermataMediaService extends MediaBrowserServiceCompat {
 	private DefaultMediaLib lib;
 	private MediaSessionCompat session;
 	MediaSessionCallback callback;
+	private Discover discover;
+	/** Android Auto's own media screen. */
+	CarBrowser carBrowser;
 
 	private BroadcastReceiver intentReceiver;
 	private int notifColor;
@@ -132,6 +136,8 @@ public class FermataMediaService extends MediaBrowserServiceCompat {
 				FermataApplication.get().getHandler());
 		callback.onPrepare();
 		session.setCallback(callback);
+		discover = new Discover(callback);
+		carBrowser = new CarBrowser(this, lib, callback);
 
 		Intent mediaButtonIntent =
 				new Intent(Intent.ACTION_MEDIA_BUTTON, null, ctx, MediaButtonReceiver.class);
@@ -152,12 +158,15 @@ public class FermataMediaService extends MediaBrowserServiceCompat {
 			if (a instanceof FermataMediaServiceAddon)
 				((FermataMediaServiceAddon) a).onServiceDestroy(callback);
 		}
-		stopHandler.removeCallbacks(stopStarted);
+		stopHandler.removeCallbacksAndMessages(null);
+		foreground = false;
 		holdPlayWakeLock(false);
 		super.onDestroy();
 		NotificationManagerCompat.from(this).cancel(NOTIF_ID);
 		if (intentReceiver != null) unregisterReceiver(intentReceiver);
 		intentReceiver = null;
+		carBrowser.close();
+		discover.close();
 		callback.close();
 		session.release();
 		Log.d("FermataMediaService destroyed");
@@ -217,7 +226,8 @@ public class FermataMediaService extends MediaBrowserServiceCompat {
 		extras.putBoolean(CONTENT_STYLE_SUPPORTED, true);
 		extras.putInt(CONTENT_STYLE_BROWSABLE_HINT, CONTENT_STYLE_LIST_ITEM_HINT_VALUE);
 		extras.putInt(CONTENT_STYLE_PLAYABLE_HINT, CONTENT_STYLE_LIST_ITEM_HINT_VALUE);
-		return new BrowserRoot(getLib().getRootId(), extras);
+		BrowserRoot car = carBrowser.root(clientPackageName, rootHints, extras);
+		return (car != null) ? car : new BrowserRoot(getLib().getRootId(), extras);
 	}
 
 	@Override
@@ -228,7 +238,8 @@ public class FermataMediaService extends MediaBrowserServiceCompat {
 	@Override
 	public void onLoadChildren(@NonNull String parentMediaId,
 														 @NonNull Result<List<MediaItem>> result) {
-		getLib().getChildren(parentMediaId, result);
+		if (CarBrowser.isCarId(parentMediaId)) carBrowser.load(parentMediaId, result);
+		else getLib().getChildren(parentMediaId, result);
 	}
 
 	@Override
@@ -237,9 +248,15 @@ public class FermataMediaService extends MediaBrowserServiceCompat {
 	}
 
 	@Override
+	public void onCustomAction(@NonNull String action, Bundle extras, @NonNull Result<Bundle> result) {
+		carBrowser.action(action, extras, result);
+	}
+
+	@Override
 	public void onSearch(@NonNull String query, Bundle extras,
 											 @NonNull Result<List<MediaItem>> result) {
-		getLib().search(query, result);
+		if (carBrowser.isInUse()) carBrowser.search(query, result);
+		else getLib().search(query, result);
 	}
 
 	@Override
@@ -295,59 +312,137 @@ public class FermataMediaService extends MediaBrowserServiceCompat {
 				(st == PlaybackStateCompat.STATE_SKIPPING_TO_QUEUE_ITEM));
 		switch (st) {
 			case STATE_NONE, STATE_STOPPED, STATE_ERROR -> {
-				stopForeground(true);
-				// Posted while paused (stopForeground(false) leaves it detached from the service), the
-				// notification is not removed by the above: it stayed after Exit or a stop.
-				NotificationManagerCompat.from(this).cancel(NOTIF_ID);
+				// Not at once while in the foreground: a track change that passes through "stopped" with the app off screen would
+				// not get back there, and Android 17 plays nothing of an app that is not (see goForeground()).
+				stopHandler.removeCallbacks(leave);
+				stopHandler.removeCallbacks(awaitedLongEnough);
+				if (foreground) stopHandler.postDelayed(leave, LEAVE_MS);
+				else leave.run();
 				// Started while playing (below): no longer needed once it has stayed stopped.
 				stopHandler.removeCallbacks(stopStarted);
 				if (started) stopHandler.postDelayed(stopStarted, 5000);
 			}
 			case STATE_PAUSED -> {
 				stopHandler.removeCallbacks(stopStarted);
+				stopHandler.removeCallbacks(leave);
+				stopHandler.removeCallbacks(awaitedLongEnough);
 				// The permission exists from Android 13; before it nothing is asked for.
 				if ((android.os.Build.VERSION.SDK_INT >= 33) &&
 						(ActivityCompat.checkSelfPermission(this, POST_NOTIFICATIONS) != PERMISSION_GRANTED)) {
 					return;
 				}
 				NotificationManagerCompat.from(this).notify(NOTIF_ID, createNotification(st, currentItem));
-				stopForeground(false);
+				// Another app has the sound for a moment and playback goes on by itself after it: from off screen it could not
+				// get back to the foreground then.
+				if (foreground && callback.isAwaitingFocus()) {
+					stopHandler.postDelayed(awaitedLongEnough, AWAIT_FOCUS_MS);
+				} else {
+					foreground = false;
+					stopForeground(false);
+				}
 			}
 			case STATE_PLAYING -> {
-				stopHandler.removeCallbacks(stopStarted);
-				try {
-					Notification n = createNotification(st, currentItem);
-					// The service is only bound to the UI, which can go away (and take a bound-only
-					// service with it) while the screen is off; a started foreground one keeps playing.
-					// Started only once it is certain to get to the foreground: startForegroundService()
-					// demands startForeground() within seconds, or the app is killed.
-					boolean wasStarted = started;
-					if (!wasStarted) {
-						ContextCompat.startForegroundService(this, new Intent(this, FermataMediaService.class));
-						started = true;
-					}
-					try {
-						if (android.os.Build.VERSION.SDK_INT >= 29) {
-							startForeground(NOTIF_ID, n,
-									android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
-						} else {
-							startForeground(NOTIF_ID, n);
-						}
-					} catch (Throwable ex) {
-						// Not allowed right now: playback itself carries on; the service is not left
-						// started without a foreground notification.
-						Log.w(ex, "Failed to start the media foreground service");
-						if (!wasStarted) {
-							started = false;
-							stopSelf();
-						}
-					}
-				} catch (Throwable ex) {
-					Log.w(ex, "Failed to show the playback notification");
-				}
+				goForeground(currentItem);
 			}
 			default -> {
 			}
+		}
+	}
+
+	private static final long LEAVE_MS = 1500;
+	/** So long the service stays in the foreground for another app to give the sound back (a call, mostly). */
+	private static final long AWAIT_FOCUS_MS = 30 * 60_000L;
+	private static final long FOREGROUND_RETRY_MS = 10_000;
+	private static volatile boolean foreground;
+	private boolean foregroundRefused;
+
+	/** Whether the playback service is in the foreground: only then is an app that is off screen heard (Android 17). */
+	public static boolean isForeground() {
+		return foreground;
+	}
+
+	private final Runnable leave = () -> {
+		foreground = false;
+		stopForeground(true);
+		// Posted while paused (stopForeground(false) leaves it detached from the service), the
+		// notification is not removed by the above: it stayed after Exit or a stop.
+		NotificationManagerCompat.from(this).cancel(NOTIF_ID);
+	};
+	private final Runnable awaitedLongEnough = () -> {
+		if (!foreground || callback.isPlaying()) return;
+		foreground = false;
+		stopForeground(false);
+	};
+	private final Runnable foregroundRetry = () -> {
+		if (!foreground && callback.isPlaying()) goForeground(callback.getCurrentItem());
+	};
+
+	/**
+	 * About to ask for the audio focus: refused on Android 17 to an app that is neither on screen nor in the foreground, so the
+	 * service has to be there before, not once it plays.
+	 */
+	void beforePlay(PlayableItem i) {
+		if (android.os.Build.VERSION.SDK_INT < 37) return;
+		if (foreground) stopHandler.removeCallbacks(leave);
+		else goForeground(i);
+	}
+
+	/** The focus was not given: back to what the state asks for. */
+	void notPlaying() {
+		if (foreground) updateNotification(callback.getPlaybackState().getState(), callback.getCurrentItem());
+	}
+
+	/**
+	 * Puts the service in the foreground, with the notification of what plays. Android 17 silences an app that plays off screen
+	 * without that, with no error to any player: a refusal is logged and tried again, as it is allowed once the app is on screen.
+	 */
+	private void goForeground(PlayableItem currentItem) {
+		stopHandler.removeCallbacks(stopStarted);
+		stopHandler.removeCallbacks(leave);
+		stopHandler.removeCallbacks(awaitedLongEnough);
+		stopHandler.removeCallbacks(foregroundRetry);
+		try {
+			Notification n = createNotification(STATE_PLAYING, currentItem);
+			// The service is only bound to the UI, which can go away (and take a bound-only
+			// service with it) while the screen is off; a started foreground one keeps playing.
+			// Started only once it is certain to get to the foreground: startForegroundService()
+			// demands startForeground() within seconds, or the app is killed.
+			boolean wasStarted = started;
+			try {
+				// (From off screen this is what Android refuses.)
+				if (!wasStarted) {
+					ContextCompat.startForegroundService(this, new Intent(this, FermataMediaService.class));
+					started = true;
+				}
+				if (android.os.Build.VERSION.SDK_INT >= 29) {
+					startForeground(NOTIF_ID, n,
+							android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+				} else {
+					startForeground(NOTIF_ID, n);
+				}
+				if (foregroundRefused) {
+					me.aap.fermata.util.DiagnosticLog.log(me.aap.fermata.util.LogCat.STATE, "in the foreground again");
+				}
+				foreground = true;
+				foregroundRefused = false;
+			} catch (Throwable ex) {
+				// Not allowed right now: playback itself carries on; the service is not left
+				// started without a foreground notification.
+				Log.w(ex, "Failed to start the media foreground service");
+				foreground = false;
+				if (!foregroundRefused) {
+					foregroundRefused = true;
+					me.aap.fermata.util.DiagnosticLog.w(me.aap.fermata.util.LogCat.STATE, "not in the foreground: may be silenced",
+							"sdk=" + android.os.Build.VERSION.SDK_INT, ex);
+				}
+				stopHandler.postDelayed(foregroundRetry, FOREGROUND_RETRY_MS);
+				if (!wasStarted) {
+					started = false;
+					stopSelf();
+				}
+			}
+		} catch (Throwable ex) {
+			Log.w(ex, "Failed to show the playback notification");
 		}
 	}
 
@@ -394,7 +489,7 @@ public class FermataMediaService extends MediaBrowserServiceCompat {
 		builder.addAction(actionPrev).addAction(actionRw)
 				.addAction((st == STATE_PLAYING) ? actionPause : actionPlay).addAction(actionFf)
 				.addAction(actionNext)
-				.addAction(((i != null) && i.isFavoriteItem()) ? actionFavRm : actionFavAdd);
+				.addAction(((i != null) && callback.isPlayingFavorite()) ? actionFavRm : actionFavAdd);
 
 		return builder.build();
 	}

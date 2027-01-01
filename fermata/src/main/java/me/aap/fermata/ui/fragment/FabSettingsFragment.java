@@ -275,6 +275,12 @@ public class FabSettingsFragment extends ReorderListFragment {
 		return R.string.fab_reset_question;
 	}
 
+	/** How the rows are moved is worth saying. */
+	@Override
+	protected boolean showsHint() {
+		return true;
+	}
+
 	@Override
 	protected int hintRes() {
 		return R.string.fab_hint;

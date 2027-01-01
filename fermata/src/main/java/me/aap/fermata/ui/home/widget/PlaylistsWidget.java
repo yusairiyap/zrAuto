@@ -19,6 +19,8 @@ import me.aap.fermata.ui.home.HomeOption;
 import me.aap.fermata.ui.home.HomePins;
 import me.aap.fermata.ui.home.HomePlay;
 import me.aap.fermata.ui.home.HomeWidgetType;
+import me.aap.fermata.util.DiagnosticLog;
+import me.aap.fermata.util.LogCat;
 import me.aap.utils.app.App;
 import me.aap.utils.async.FutureSupplier;
 
@@ -166,6 +168,7 @@ final class PlaylistsWidget extends LibraryWidget {
 		read(a).main().onCompletion((all, err) -> {
 			List<Playlist> lists = (all == null) ? null : pinnedFirst(a, all);
 			if (lists == null) {
+				DiagnosticLog.w(LogCat.HOME, "playlists not read", err);
 				focusRow = -1;
 				done.done(new ArrayList<>(), 0);
 				return;
@@ -248,6 +251,8 @@ final class PlaylistsWidget extends LibraryWidget {
 	@Override
 	protected void onBackOut() {
 		OPEN.remove(getItem().id);
+		// Gone back from: the playlist of the playing song does not open by itself after that.
+		OPENED_LAST.add(getItem().id);
 		openPlaylist = null;
 		songIndex.clear();
 	}
@@ -292,6 +297,7 @@ final class PlaylistsWidget extends LibraryWidget {
 		pl.getUnsortedChildren().main().onCompletion((items, err) -> {
 			List<Row> rows = new ArrayList<>();
 			if (items == null) {
+				DiagnosticLog.w(LogCat.HOME, "playlist not read", "id=" + pl.getId(), err);
 				done.done(rows, 0);
 				return;
 			}

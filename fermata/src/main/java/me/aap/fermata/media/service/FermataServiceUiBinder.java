@@ -586,10 +586,10 @@ public class FermataServiceUiBinder extends BasicEventBroadcaster<FermataService
 					progressTime.setText(timeToString(pos));
 				}
 				if (progressTotal != null) {
-					progressTotal.setVisibility(VISIBLE);
+					progressTotal.setVisibility(shortPanel() ? GONE : VISIBLE);
 					progressTotal.setText(timeToString(dur));
 				}
-				int rwFf = rwFfShown() ? VISIBLE : GONE;
+				int rwFf = (rwFfShown() && !shortPanel()) ? VISIBLE : GONE;
 				if (rwButton != null) rwButton.setVisibility(rwFf);
 				if (ffButton != null) ffButton.setVisibility(rwFf);
 			} else {
@@ -629,6 +629,10 @@ public class FermataServiceUiBinder extends BasicEventBroadcaster<FermataService
 			syncVideoControls();
 
 			showPanel(true);
+		}
+
+		private boolean shortPanel() {
+			return (controlPanel instanceof ControlPanelView cp) && cp.isShort();
 		}
 
 		private void showPanel(boolean show) {

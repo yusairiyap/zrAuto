@@ -272,6 +272,50 @@ test('a busy page costs little', {audioOnly: true}, async (h) => {
   return '200 page changes cost ' + Math.round(ms) + ' ms';
 });
 
+test("YouTube's glow behind the video is taken away, whatever it is called", {audioOnly: true}, async (h) => {
+  const {run} = require('./scripts');
+  await h.js(`(() => {
+    const add = (html) => { const d = document.createElement('div'); d.innerHTML = html; document.body.appendChild(d); return d; };
+    const v = document.querySelector('video');
+    v.style.cssText = 'display:block;width:200px;height:200px';
+    const r = v.getBoundingClientRect();
+    add('<div class="ytmCinematicHost" id="named"><canvas></canvas></div>');
+    add('<div class="cinematic-page" id="page"><a href="#">a</a></div>');
+    const place = (id, k, m) => { const c = add('<canvas id="' + id + '"></canvas>').firstChild;
+      c.style.cssText = 'position:absolute;width:' + 200 * k + 'px;height:' + 200 * m + 'px;left:' + (r.left + scrollX - 100 * (k - 1)) + 'px;top:' + (r.top + scrollY - 100 * (m - 1)) + 'px'; };
+    place('glow', 1.5, 2.5);
+    place('small', 0.5, 0.5);
+  })()`);
+  for (const s of [].concat(run('hideAmbientLight', []))) await h.js(s);
+  await h.sleep(200);
+  const shown = async (id) => h.js(`getComputedStyle(document.getElementById('${id}')).display !== 'none'`);
+  check(!(await shown('named')), 'the named one shows');
+  check(!(await shown('glow')), 'the unnamed one shows');
+  check(await shown('small'), 'a small canvas was hidden');
+  check(await shown('page'), 'a part of the page with links was hidden');
+});
+
+test('beside a square video is black, not the page scrolling past under it', {audioOnly: true}, async (h) => {
+  const {run} = require('./scripts');
+  await h.js(`(() => {
+    history.replaceState(null, '', '/watch?v=abcdefghijk');
+    const v = document.querySelector('video');
+    const pane = document.createElement('div'), inner = document.createElement('div'), page = document.createElement('div');
+    page.id = 'thePage'; pane.id = 'pane'; inner.id = 'inner';
+    page.style.cssText = 'width:400px;height:2000px';
+    pane.style.cssText = 'position:sticky;top:0;width:400px;height:225px';
+    inner.style.cssText = 'width:400px;height:225px';
+    v.style.cssText = 'display:block;margin:0 auto;width:225px;height:225px';
+    v.parentElement.insertBefore(page, v); page.appendChild(pane); pane.appendChild(inner); inner.appendChild(v);
+  })()`);
+  for (const s of [].concat(run('hideAmbientLight', []))) await h.js(s);
+  await h.sleep(200);
+  const bg = async (id) => h.js(`getComputedStyle(document.getElementById('${id}')).backgroundColor`);
+  check((await bg('pane')) === 'rgb(0, 0, 0)', 'pane is ' + await bg('pane'));
+  check((await bg('inner')) === 'rgb(0, 0, 0)', 'inner is ' + await bg('inner'));
+  check((await bg('thePage')) !== 'rgb(0, 0, 0)', 'the page itself was painted');
+});
+
 (async () => {
   const only = process.argv[2];
   const list = tests.filter((t) => !only || t.name.includes(only));

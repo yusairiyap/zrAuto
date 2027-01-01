@@ -323,6 +323,15 @@ public class MainActivityDelegate extends ActivityDelegate
 		return (d != null) ? d : phoneDelegate.get();
 	}
 
+	private boolean destroyed;
+
+	/** {@code a}, or the phone's UI there is now when {@code a} is gone (made anew while a file was being picked). */
+	@NonNull
+	public static MainActivityDelegate live(@NonNull MainActivityDelegate a) {
+		MainActivityDelegate now = a.destroyed ? phoneDelegate.get() : null;
+		return (now != null) ? now : a;
+	}
+
 	/**
 	 * Puts any keyboard away and takes the focus off the text field it was typing into: Android
 	 * Auto's own keyboard (the car's text input) as well as the phone's. For car mode, whose keys
@@ -733,8 +742,19 @@ public class MainActivityDelegate extends ActivityDelegate
 	@Override
 	public void onActivityResume() {
 		super.onActivityResume();
+		if (!getAppActivity().isCarActivity()) {
+			// There can be two of the phone's screens (opened from the installer, then from the launcher): the one in front counts,
+			// not the one made last.
+			if (phoneDelegate.get() != this) {
+				DiagnosticLog.log(LogCat.STATE, "another screen of the app is in front now", "had=" + (phoneDelegate.get() != null));
+				phoneDelegate = new WeakReference<>(this);
+			}
+			getMediaServiceBinder().getMediaSessionCallback().bringAssistantToFront(this);
+		}
 		me.aap.fermata.share.ShareManager.get().onUiVisible(true);
 		me.aap.fermata.sync.AutoSync.onAppVisible();
+		me.aap.fermata.ui.view.TopToast.onAppVisible();
+		me.aap.fermata.addon.power.DrawMeter.onVisible(this, true);
 		refreshContentInsets();
 		checkMirroringMode(true);
 		for (FermataAddon addon : AddonManager.get().getAddons()) {
@@ -748,6 +768,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		super.onActivityPause();
 		me.aap.fermata.share.ShareManager.get().onUiVisible(false);
 		me.aap.fermata.sync.AutoSync.onAppHidden();
+		me.aap.fermata.addon.power.DrawMeter.onVisible(this, false);
 		for (FermataAddon addon : AddonManager.get().getAddons()) {
 			if (addon instanceof FermataActivityAddon)
 				((FermataActivityAddon) addon).onActivityPause(this);
@@ -794,6 +815,7 @@ public class MainActivityDelegate extends ActivityDelegate
 	@Override
 	public void onActivityDestroy() {
 		super.onActivityDestroy();
+		destroyed = true;
 		if (getAppActivity().isCarActivity()) {
 			carActivityActive = false;
 			if (carDelegate.get() == this) carDelegate = new WeakReference<>(null);
@@ -969,6 +991,12 @@ public class MainActivityDelegate extends ActivityDelegate
 		return toolBar;
 	}
 
+	/** The window's height changed (the phone was turned): the bars' size goes by it. */
+	void fitBars() {
+		if (toolBar != null) toolBar.setSize(getPrefs().getToolBarSizePref(this));
+		if (controlPanel != null) controlPanel.computeSize();
+	}
+
 	@Override
 	public float getToolBarSize() {
 		return getPrefs().getToolBarSizePref(this);
@@ -1133,7 +1161,7 @@ public class MainActivityDelegate extends ActivityDelegate
 			if (tb.getMediator() != ToolBarView.Mediator.Invisible.instance) {
 				animateBar(tb, !barsHidden, 0, -tb.getBottom());
 			}
-			animateNavBar(!barsHidden);
+			animateNavBar(!barsHidden && !navBarAway);
 			syncSideNavInset();
 			// tool_bar keeps its actual layout height above even when its mediator is Invisible (e.g.
 			// while browsing a WebView, which draws its own navigation) -- its own visibility is
@@ -1142,6 +1170,21 @@ public class MainActivityDelegate extends ActivityDelegate
 			// a WebView never reclaims that reserved top space when the user hides the bars.
 			refreshContentInsets();
 		});
+	}
+
+	// Whether the page showing keeps the nav bar away, see setNavBarAway().
+	private boolean navBarAway;
+
+	/** A page that wants the whole screen for itself (an editor with a preview) keeps the nav bar away; its tool bar stays. */
+	public void setNavBarAway(boolean away) {
+		if (navBarAway == away) return;
+		navBarAway = away;
+		// Away with the others already, or to stay so.
+		if (barsHidden) return;
+		if (scrollBars != null) scrollBars.reset(false);
+		animateNavBar(!away);
+		syncSideNavInset();
+		refreshContentInsets();
 	}
 
 	/** "Class.method" of a stack frame: a release build's file name is a long map id that says nothing in the log. */
@@ -1559,7 +1602,7 @@ public class MainActivityDelegate extends ActivityDelegate
 	 * the nav bar's own visibility, which lags behind it by its fade (see animateNavBar()).
 	 */
 	private boolean isSideNavShown(NavBarView nb) {
-		return !nb.isBottom() && !barsHidden && (nb.getVisibility() == VISIBLE) && (nb.getWidth() > 0);
+		return !nb.isBottom() && !barsHidden && !navBarAway && (nb.getVisibility() == VISIBLE) && (nb.getWidth() > 0);
 	}
 
 	/**
@@ -1895,7 +1938,7 @@ public class MainActivityDelegate extends ActivityDelegate
 
 		anim.alpha(0f).translationX(outX).translationY(outY).setDuration(BARS_HIDE_MS)
 				.setInterpolator(new PathInterpolator(0f, 0f, 0.2f, 1f)).withEndAction(() -> {
-					if (barsHidden) v.setVisibility(GONE);
+					if (barsHidden || (navBarAway && (v == navBar))) v.setVisibility(GONE);
 					v.setAlpha(1f);
 					v.setTranslationX(0f);
 					v.setTranslationY(0f);
@@ -2456,6 +2499,12 @@ public class MainActivityDelegate extends ActivityDelegate
 			return new me.aap.fermata.ui.fragment.HomeSettingsFragment();
 		} else if (id == R.id.glass_settings_fragment) {
 			return new me.aap.fermata.ui.fragment.GlassSettingsFragment();
+		} else if (id == R.id.discover_fragment) {
+			return new me.aap.fermata.ui.fragment.DiscoverFragment();
+		} else if (id == R.id.car_media_fragment) {
+			return new me.aap.fermata.ui.fragment.CarMediaFragment();
+		} else if (id == R.id.car_buttons_fragment) {
+			return new me.aap.fermata.ui.fragment.CarButtonsFragment();
 		} else if (id == R.id.nav_tabs_fragment) {
 			return new me.aap.fermata.ui.fragment.NavTabsFragment();
 		} else if (id == R.id.info_overlay_fragment) {
@@ -2941,15 +2990,19 @@ public class MainActivityDelegate extends ActivityDelegate
 		if (isVideoMode()) {
 			DiagnosticLog.log(LogCat.BACK, "back in fullscreen video", "commentsOpen=" + me.aap.fermata.ui.view.YoutubeCommentsView.isOpen());
 		}
+		// Over the welcome wizard too.
+		if (me.aap.fermata.ui.view.BackupPartsCard.dismissOpen()) return;
 		if (me.aap.fermata.ui.welcome.WelcomeWizard.onBack()) return;
 		if (me.aap.fermata.ui.home.HomeModal.dismissOpen()) return;
 		if (me.aap.fermata.ui.view.ShareSheet.dismissOpen()) return;
 		if (me.aap.fermata.ui.view.WebLoginCard.dismissOpen()) return;
 		if (me.aap.fermata.ui.transition.TransitionController.dismissOpen(this)) return;
 		if (PlaylistPicker.dismissOpen()) return;
+		if (me.aap.fermata.ui.view.SyncPickCard.dismissOpen()) return;
 		if (me.aap.fermata.ui.view.AutoSyncCard.dismissOpen()) return;
 		if (me.aap.fermata.ui.view.SleepGuide.dismissOpen()) return;
-		if (me.aap.fermata.ui.view.YoutubeAlternativesPicker.dismissOpen()) return;
+		// A menu or a dialog over it (a new playlist's name) goes first.
+		if ((getActiveMenu() == null) && me.aap.fermata.ui.view.YoutubeAlternativesPicker.dismissOpen()) return;
 		if (me.aap.fermata.ui.view.SidePanel.dismissOpen()) return;
 		if (me.aap.fermata.ui.view.YoutubeCommentsView.dismissOpen()) return;
 		if (me.aap.fermata.ui.view.LyricsCard.dismissOpen()) return;
@@ -2977,6 +3030,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		me.aap.utils.ui.view.DialogView.setStyler(me.aap.fermata.ui.view.DialogStyle::apply);
 		me.aap.utils.ui.menu.OverlayMenuView.setStyler(new me.aap.fermata.ui.view.MenuStyle());
 		// One switch look everywhere (see SwitchStyle); the settings rows' switches follow it too.
+		me.aap.utils.pref.PreferenceViewAdapter.setRowJoiner(me.aap.fermata.ui.view.Expressive.JoinedRows::new);
 		me.aap.utils.pref.PreferenceView.setRowStyler(me.aap.fermata.ui.view.SettingsStyle::apply);
 		me.aap.utils.pref.PreferenceView.setSwitchStyler(b -> {
 			if (b instanceof androidx.appcompat.widget.SwitchCompat sw) {
@@ -3149,6 +3203,7 @@ public class MainActivityDelegate extends ActivityDelegate
 
 	@Override
 	public void onPreferenceChanged(PreferenceStore store, List<PreferenceStore.Pref<?>> prefs) {
+		me.aap.fermata.ui.view.SettingsSplit.valuesChanged();
 		if (prefs.contains(MainActivityPrefs.ART_ACCENT)) {
 			me.aap.fermata.ui.view.ArtAccent.onSwitched();
 			// The whole window is looked at at once (the settings page you are on too), then as the colour glides.
@@ -3430,6 +3485,7 @@ public class MainActivityDelegate extends ActivityDelegate
 	}
 
 	private void resyncOverlaysAfterSwitch() {
+		setNavBarAway(getActiveFragment() instanceof me.aap.fermata.ui.fragment.TransitionSettingsFragment);
 		if (keepsOverlaysAway(getActiveFragment()) || isVideoMode() || pipSuppressed) return;
 		ControlPanelView cp = getControlPanel();
 		if ((cp != null) && cp.isSuppressed()) {
@@ -3439,9 +3495,10 @@ public class MainActivityDelegate extends ActivityDelegate
 		getMediaServiceBinder().resyncControlPanel();
 	}
 
-	/** The tabs with their own player UI (Music, Home): no control panel, floating buttons or loading spinner over them. */
+	/** The tabs with their own player UI (Music, Home), and the transition screen's editor: no control panel, floating buttons or loading spinner over them. */
 	private static boolean keepsOverlaysAway(@Nullable ActivityFragment f) {
-		return (f instanceof MusicPlayerFragment) || (f instanceof HomeFragment);
+		return (f instanceof MusicPlayerFragment) || (f instanceof HomeFragment) ||
+				(f instanceof me.aap.fermata.ui.fragment.TransitionSettingsFragment);
 	}
 
 	/** The tab being shown (already the new one while a switch runs) has its own player UI: Music or Home. */

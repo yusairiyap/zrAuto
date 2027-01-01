@@ -8,10 +8,14 @@ import org.json.JSONObject;
 
 import java.io.IOException;
 import java.net.URLEncoder;
+import java.text.ParseException;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -72,6 +76,61 @@ public final class YoutubeChannel {
 		} catch (JSONException ex) {
 			throw new IOException("Unexpected YouTube response", ex);
 		}
+	}
+
+	/** A video and when it came out. */
+	public static final class Release {
+		public final Video video;
+		public final long published;
+
+		public Release(Video video, long published) {
+			this.video = video;
+			this.published = published;
+		}
+	}
+
+	/**
+	 * The latest videos of channel {@code channelId} (about 15, no Shorts) with the time each came out, from the channel's
+	 * public feed: a few KB, where its page is ten times that and only says "2 weeks ago".
+	 */
+	public static List<Release> latest(String channelId) throws IOException {
+		if (!channelId.startsWith("UC")) return new ArrayList<>();
+		Http.Response r = Http.get("https://www.youtube.com/feeds/videos.xml?playlist_id=UULF" + channelId.substring(2), null);
+		// A channel with nothing but Shorts or live streams has no such list.
+		if (r.code == 404) return new ArrayList<>();
+		if (!r.isOk()) throw new IOException("YouTube returned HTTP " + r.code);
+		return releasesIn(r.body);
+	}
+
+	static List<Release> releasesIn(String feed) {
+		List<Release> out = new ArrayList<>();
+		SimpleDateFormat df = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", Locale.ROOT);
+		for (int s = feed.indexOf("<entry>"); s != -1; s = feed.indexOf("<entry>", s + 7)) {
+			int e = feed.indexOf("</entry>", s);
+			if (e == -1) break;
+			String entry = feed.substring(s, e);
+			String id = tag(entry, "yt:videoId");
+			String title = tag(entry, "title");
+			String date = tag(entry, "published");
+			if (id.isEmpty() || title.isEmpty() || date.isEmpty()) continue;
+			try {
+				// "+00:00": a colon SimpleDateFormat's Z does not take.
+				Date d = df.parse(date.replaceFirst("([+-]\\d\\d):(\\d\\d)$", "$1$2").replaceFirst("Z$", "+0000"));
+				String name = tag(entry, "name");
+				if (d != null) out.add(new Release(new Video(id, title, name.isEmpty() ? null : name, null, -1), d.getTime()));
+			} catch (ParseException ignore) {
+				// Not a date this knows: without one it can't be told to be new.
+			}
+		}
+		return out;
+	}
+
+	private static String tag(String xml, String name) {
+		int s = xml.indexOf('<' + name + '>');
+		int e = (s == -1) ? -1 : xml.indexOf("</" + name + '>', s);
+		if (e == -1) return "";
+		return xml.substring(s + name.length() + 2, e).trim().replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
+				.replace("&#39;", "'").replace("&apos;", "'").replace("&amp;", "&");
 	}
 
 	@Nullable
@@ -163,7 +222,7 @@ public final class YoutubeChannel {
 
 	/** The first object called {@code key} anywhere in {@code o}. */
 	@Nullable
-	private static JSONObject find(Object o, String key, int depth) {
+	static JSONObject find(Object o, String key, int depth) {
 		if (depth > 40) return null;
 		if (o instanceof JSONObject j) {
 			JSONObject f = j.optJSONObject(key);

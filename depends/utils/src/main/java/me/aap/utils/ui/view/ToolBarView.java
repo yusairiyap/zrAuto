@@ -695,6 +695,7 @@ public class ToolBarView extends ConstraintLayout implements ActivityListener,
 				MaterialTextView t = new MaterialTextView(ctx, null,
 						androidx.appcompat.R.attr.toolbarStyle);
 				t.setTextAppearance(tb.textAppearance);
+				t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
 				t.setMaxLines(1);
 				t.setFocusable(false);
 				t.setEllipsize(TextUtils.TruncateAt.END);
