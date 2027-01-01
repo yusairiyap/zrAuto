@@ -535,3 +535,12 @@ Car mode's own use of the key and key bindings still come first. Tested off the 
   WebView then draws its default poster, a large grey play sign. `FermataChromeClient#getDefaultVideoPoster` gives one clear pixel: black instead.
 - The black box over the page under the player was YouTube's ambient mode: a canvas with a blurred copy of the video, 1.5 x 2.5 its size.
   `YoutubeWebView#hideAmbientLight` hides it by name and by size (page test "YouTube's glow behind the video").
+
+## Picture-in-picture's buttons
+
+`PipButtons` (from both places that open the window: `YoutubeFragment#onUserLeaveHint`, `MainActivity#enterLocalVideoPip`). Android shows its own
+previous, play and next from the media session only while the app gives none, so they are all given with "play in background"; it places them
+itself and shows at most `getMaxNumPictureInPictureActions()`, usually 3: play in background, play, next (previous only with room for 4).
+Play in background is `MusicPlayer#playCurrentAsMusic`, then `moveTaskToBack`, which closes a picture-in-picture window and leaves the activity
+as it is. In that order: once stopped, the app can't change tabs any more. The window is black meanwhile, or the Music tab showed in it.
+`PipButtonsTest`.

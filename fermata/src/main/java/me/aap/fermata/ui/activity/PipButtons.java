@@ -26,7 +26,7 @@ import me.aap.fermata.R;
 import me.aap.fermata.addon.music.MusicPlayer;
 import me.aap.fermata.media.service.MediaSessionCallback;
 import me.aap.fermata.util.DiagnosticLog;
-import me.aap.fermata.util.DiagnosticLog.LogCat;
+import me.aap.fermata.util.LogCat;
 import me.aap.utils.log.Log;
 
 /**
