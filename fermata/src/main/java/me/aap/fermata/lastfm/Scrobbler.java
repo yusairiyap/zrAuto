@@ -100,7 +100,8 @@ public final class Scrobbler implements MediaSessionCallback.Listener, Preferenc
 		if (!LastFm.isAllowed()) play.setSecret();
 		play.update(playing, state.getPosition(), state.getPlaybackSpeed(), now);
 		handler.removeCallbacks(check);
-		if (playing && !play.isSecret() && !play.isDone()) handler.postDelayed(check, announced ? 0 : SETTLED_MS);
+		// Also for one that is done: the player may have said that it plays before it said that it is another song.
+		if (playing) handler.postDelayed(check, announced && !play.isSecret() && !play.isDone() ? 0 : SETTLED_MS);
 	}
 
 	@Nullable
@@ -112,10 +113,15 @@ public final class Scrobbler implements MediaSessionCallback.Listener, Preferenc
 
 	private void check() {
 		Play p = play;
-		if ((p == null) || !p.isPlaying() || p.isDone() || p.isSecret()) return;
+		if ((p == null) || !p.isPlaying()) return;
 		PlayableItem i = Discover.playing(cb);
-		// The next one is on, the player has only not said so yet.
-		if (!p.key.equals(keyOf(i))) return;
+		if (!p.key.equals(keyOf(i))) {
+			// Another one has been on since the player last said something.
+			DiagnosticLog.d(LogCat.LASTFM, "another song than was told");
+			if (cb.isPlaying()) onPlaybackStateChanged(cb, cb.getPlaybackState());
+			return;
+		}
+		if (p.isDone() || p.isSecret()) return;
 		SongName s = nameOf(i);
 		if (s == null) {
 			handler.postDelayed(check, RETRY_MS);

@@ -110,7 +110,7 @@ public class ScrobbleTest {
 		assertEquals("paused", 0, waiting().length());
 		LastFmPrefs.store().applyBooleanPref(LastFmPrefs.SCROBBLE, true);
 		play(0);
-		r.run(23_000);
-		assertEquals(1, waiting().length());
+		r.run(32_000);
+		assertEquals("on again", 1, waiting().length());
 	}
 }
