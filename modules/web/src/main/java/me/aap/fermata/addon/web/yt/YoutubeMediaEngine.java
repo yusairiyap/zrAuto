@@ -430,6 +430,8 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 	}
 
 	void playing(String data) {
+		// (Not one the app or the user asked for, which is to hold.)
+		boolean ownPauseOver = !lastPauseAsked && !appRequestedPause;
 		lastPauseAsked = false;
 		lostId = null;
 		earlyEndPaused = null;
@@ -707,6 +709,7 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 		DiagnosticLog.log(LogCat.YT, "playing", "id=" + actualId, "title=" + currentVideoTitle, "afterBuffering=" + wasBuffering,
 				"goesOn=" + goesOn);
 		if (goesOn) {
+			if (ownPauseOver) cb.playedOnByPage();
 			cb.syncPosition(this);
 			return;
 		}

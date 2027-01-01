@@ -1064,6 +1064,17 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		return awaitingFocus;
 	}
 
+	// Bumped when the page plays again after a pause of its own: that pause is over, whatever of it is still to be published.
+	private int pagePausesOver;
+
+	/**
+	 * YouTube's page plays again right after it paused by itself (it does as picture-in-picture starts, a few ms apart). The position of
+	 * that pause was still being asked for then, and came after: "paused" for as long as the video played on.
+	 */
+	public void playedOnByPage() {
+		pagePausesOver++;
+	}
+
 	private void doPause() {
 		DiagnosticLog.log(LogCat.TRANSPORT, "onPause", "state=" + stateName(getPlaybackState().getState()), "from=" + pauseSource());
 		PlayableItem i;
@@ -1075,9 +1086,10 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			return;
 		}
 
+		int over = pagePausesOver;
 		eng.pause();
 		eng.getPosition().and(eng.getSpeed()).main().onSuccess(h -> {
-			if (eng != getEngine()) return;
+			if ((eng != getEngine()) || (over != pagePausesOver)) return;
 			// The position comes back asynchronously. An engine that plays everything in one page (the
 			// YouTube player) can have moved on to the next track by then -- the pause the ended track's
 			// own page reported -- and this stale answer must not stop that one, nor make its record

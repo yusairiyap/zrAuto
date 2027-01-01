@@ -56,6 +56,7 @@ import me.aap.fermata.ytdl.YtDownloads;
 import me.aap.fermata.ytdl.YtOffline;
 import me.aap.utils.async.Completed;
 import me.aap.utils.async.FutureSupplier;
+import me.aap.utils.async.Promise;
 import me.aap.utils.ui.activity.ActivityDelegate;
 
 /**
@@ -96,6 +97,8 @@ public class PhoneToCarTest {
 		int replayed;
 		/** What the page says when it is looked into after a pause. */
 		String looksLike;
+		/** The page's answer when it takes its time. */
+		Promise<Long> answers;
 		PageState state = PageState.parse("1|0|0|62000|" + ONE);
 
 		Page(Context ctx) {
@@ -109,7 +112,7 @@ public class PhoneToCarTest {
 
 		@Override
 		FutureSupplier<Long> getPosition() {
-			return Completed.completed(62_000L);
+			return (answers != null) ? answers : Completed.completed(62_000L);
 		}
 
 		@Override
@@ -505,6 +508,36 @@ public class PhoneToCarTest {
 		// A pause right after the start is the page's own trouble, played over: told by the real time.
 		run(6000);
 		ReflectionHelpers.setField(eng, "lastActivePlayTime", 0L);
+	}
+
+	/** Picture-in-picture starts: the page pauses and plays on at once, before it said where it paused. */
+	@Test
+	public void aPauseThePagePlaysOverIsNone() {
+		ReflectionHelpers.setField(eng, "lastActivePlayTime", 0L);
+		page.answers = new Promise<>();
+		eng.paused();
+		eng.playing(ONE + "|0|Song|Channel|blob:1");
+		page.answers.complete(62_000L);
+		run(300);
+		assertTrue("paused, and it plays: " + cb.getPlaybackState(), cb.isPlaying());
+		// One that holds.
+		page.answers = new Promise<>();
+		eng.paused();
+		page.answers.complete(62_000L);
+		run(300);
+		assertFalse(cb.isPlaying());
+	}
+
+	/** The user's own pause holds, whatever the page says meanwhile. */
+	@Test
+	public void thePauseAskedForHolds() {
+		page.answers = new Promise<>();
+		cb.onPause();
+		eng.playing(ONE + "|0|Song|Channel|blob:1");
+		eng.paused();
+		page.answers.complete(62_000L);
+		run(300);
+		assertFalse(cb.isPlaying());
 	}
 
 	/** The song on repeat: it pauses at its end, ends and is played again. The look at that pause, half a second later, is not one more end. */

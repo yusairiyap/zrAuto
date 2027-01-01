@@ -543,4 +543,6 @@ previous, play and next from the media session only while the app gives none, so
 itself and shows at most `getMaxNumPictureInPictureActions()`, usually 3: play in background, play, next (previous only with room for 4).
 Play in background is `MusicPlayer#playCurrentAsMusic`, then `moveTaskToBack`, which closes a picture-in-picture window and leaves the activity
 as it is. In that order: once stopped, the app can't change tabs any more. The window is black meanwhile, or the Music tab showed in it.
-`PipButtonsTest`.
+`PipButtonsTest`. As the window opens, YouTube's page pauses and plays on within a few ms; the session stayed "paused" (the position of that
+pause was answered after the page's `playing`), so the window showed Play, and play in background went back to where it had opened:
+`MediaSessionCallback#playedOnByPage`, `PhoneToCarTest#aPauseThePagePlaysOverIsNone`.
