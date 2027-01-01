@@ -127,7 +127,10 @@ public class PipButtonsTest extends ScreenTest {
 				case "getSpeed": return Completed.completed(1f);
 				default:
 			}
-			if (FutureSupplier.class.isAssignableFrom(m.getReturnType())) return Completed.completed(0L);
+			if (FutureSupplier.class.isAssignableFrom(m.getReturnType())) {
+				return m.getGenericReturnType().toString().contains("Long") ? Completed.completed(0L) :
+						m.getGenericReturnType().toString().contains("List") ? Completed.completed(List.of()) : Completed.completedNull();
+			}
 			if (List.class.isAssignableFrom(m.getReturnType())) return List.of();
 			Class<?> r = m.getReturnType();
 			return (r == boolean.class) ? (Object) false : (r == int.class) ? (Object) 0 : (r == float.class) ? (Object) 0f :
