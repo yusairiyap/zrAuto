@@ -1241,6 +1241,7 @@
     <string name="music_title">Music</string>
     <string name="music_queue">Music queue</string>
     <string name="play_as_music">Play as music</string>
+    <string name="play_in_background">Play in background</string>
     <string name="music_queue_add">Add to queue</string>
     <string name="default_play_mode">First play after the app starts, as</string>
     <string name="crossfade">Crossfade (seconds)</string>
