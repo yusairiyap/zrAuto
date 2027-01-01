@@ -17,7 +17,7 @@ import me.aap.fermata.ui.view.LyricsView;
 import me.aap.fermata.ytcaptions.CaptionsHub;
 
 /**
- * The lyrics (the captions of a YouTube song) following along, drawn by the same view the Music tab
+ * The lyrics following along, drawn by the same view the Music tab
  * has: the line singing now, big, the ones around it fading away. A drag up or down scrubs through
  * them and lets go on a line to play it; a tap on a line seeks to it. The look (size, font,
  * alignment) is Settings > Lyrics. The page does not take the drag over while a finger is on it.
@@ -50,7 +50,7 @@ final class LyricsWidget extends HomeWidgetView {
 			holder.removeView(lyrics);
 		}
 		lyrics = new LyricsView(ctx, host.activity(), color(ROLE_SECONDARY), color(ROLE_PRIMARY), false);
-		lyrics.setLineListener(i -> CaptionsHub.get().seekTo(i));
+		lyrics.setLineListener(i -> CaptionsHub.lyrics().seekTo(i));
 		lyrics.setInteractive(scrubbing());
 		holder.addView(lyrics, new FrameLayout.LayoutParams(-1, -1));
 	}

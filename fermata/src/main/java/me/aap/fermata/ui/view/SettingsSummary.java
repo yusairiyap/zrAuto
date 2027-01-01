@@ -124,6 +124,7 @@ public final class SettingsSummary {
 			long limit = DataUsageTracker.getLimit();
 			l.add((limit > 0) ? c.getString(R.string.summary_limit, Formatter.formatShortFileSize(c, limit)) : c.getString(R.string.summary_no_limit));
 		} else if (title == R.string.private_mode_prefs) {
+			if (me.aap.fermata.discover.PrivateListening.isSwitchedOn()) l.add(c.getString(R.string.summary_private_listening));
 			l.add(c.getString(p.getBooleanPref(MainActivityPrefs.PRIVATE_MODE_ENABLED) ? R.string.private_mode_on : R.string.private_mode_off));
 		} else if (title == R.string.addons) {
 			int on = 0;

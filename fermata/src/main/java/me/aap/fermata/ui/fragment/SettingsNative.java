@@ -155,6 +155,7 @@ final class SettingsNative {
 			}),
 			new Page(R.id.lyrics_fragment, R.string.settings_group_subtitles, R.string.lyrics, Open.PLAIN, new int[]{
 					R.string.lyrics_show, R.string.lyrics_show_sub,
+					R.string.lyrics_source, 0,
 					R.string.caption_font, 0,
 					R.string.lyrics_size, 0,
 					R.string.caption_bold, 0,
@@ -172,6 +173,7 @@ final class SettingsNative {
 			new Page(R.id.privacy_settings_fragment, R.string.private_mode_prefs, R.string.private_mode_prefs, Open.PLAIN, new int[]{
 					R.string.clear_browsing_data, R.string.clear_browsing_data_sub,
 					R.string.private_mode_clear_now, R.string.private_mode_clear_now_sub,
+					R.string.private_listening, R.string.private_listening_sub,
 					R.string.private_mode, R.string.private_mode_sub,
 					R.string.private_mode_always, R.string.private_mode_always_sub,
 					R.string.private_mode_block_trackers, R.string.private_mode_block_trackers_sub,

@@ -263,6 +263,10 @@ public enum Action {
 	GO_TO_CHANNEL(R.string.youtube_channel, a(me.aap.fermata.ytdl.YtChannelMenu::openCurrent)),
 	// Songs that go with the YouTube song that plays, one after the other.
 	START_RADIO(R.string.radio_start, a(me.aap.fermata.discover.RadioPlayer::startCurrent)),
+	// Nothing that plays is remembered, here, by YouTube or by Last.fm.
+	PRIVATE_LISTENING(R.string.private_listening, a(a -> me.aap.fermata.discover.PrivateListening.toggle())),
+	// Scrobbling to Last.fm, paused and resumed.
+	LASTFM_TOGGLE(R.string.action_lastfm_toggle, a(me.aap.fermata.lastfm.LastFm::toggle)),
 	;
 
 	private static final List<Action> all = unmodifiableList(asList(values()));

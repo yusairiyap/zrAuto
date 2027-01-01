@@ -90,6 +90,8 @@ public final class YtCaptions {
 
 	/** A caption track the video offers. */
 	public static final class Track {
+		/** What lyrics from LRCLIB have instead of a track: they say nothing of their language. */
+		static final Track LRCLIB = new Track("", "LRCLIB", false, "");
 		public final String language;
 		public final String name;
 		/** Written by YouTube's speech recognition rather than by a person. */
@@ -115,6 +117,11 @@ public final class YtCaptions {
 			this.translatedFrom = translatedFrom;
 		}
 
+		/** Not YouTube's: see {@link LrcLib}. */
+		public boolean isLrcLib() {
+			return this == LRCLIB;
+		}
+
 		/** This track as YouTube translates it into {@code lang}. */
 		Track translatedTo(String lang) {
 			return new Track(lang, name, false, url + "&tlang=" + lang, false, language);
@@ -127,10 +134,17 @@ public final class YtCaptions {
 		@Nullable
 		public final Track track;
 		public final List<Cue> cues;
+		/** Whether the lines have the times of what plays; without, they are only the words in their order (see {@link LrcLib}). */
+		public final boolean timed;
 
 		Result(@Nullable Track track, List<Cue> cues) {
+			this(track, cues, true);
+		}
+
+		Result(@Nullable Track track, List<Cue> cues, boolean timed) {
 			this.track = track;
 			this.cues = cues;
+			this.timed = timed;
 		}
 
 		public boolean isEmpty() {
@@ -277,14 +291,15 @@ public final class YtCaptions {
 	 * The song's lines with what the settings add under each: its Latin letters (Korean and Japanese, see {@link Romanizer})
 	 * and YouTube's translation into another language. A line comes first, then its romanization, then the translation.
 	 */
-	private static Result withExtras(String videoId, Result base) {
+	static Result withExtras(String videoId, Result base) {
 		MainActivityPrefs p = MainActivityPrefs.get();
 		boolean romaji = p.getBooleanPref(MainActivityPrefs.CAPTIONS_ROMAJI);
 		String target = p.getStringPref(MainActivityPrefs.CAPTIONS_TRANSLATION).trim().toLowerCase(Locale.ROOT);
 		if ((base.track == null) || base.cues.isEmpty() || (!romaji && target.isEmpty())) return base;
 		List<Cue> second = null;
 		String own = base.track.language.toLowerCase(Locale.ROOT);
-		if (!target.isEmpty() && !own.equals(target) && !own.startsWith(target + "-")) second = translationCues(videoId, target);
+		// YouTube translates only its own captions.
+		if (!base.track.isLrcLib() && !target.isEmpty() && !own.equals(target) && !own.startsWith(target + "-")) second = translationCues(videoId, target);
 		List<Cue> out = new ArrayList<>(base.cues.size());
 		int j = 0;
 		for (Cue c : base.cues) {
@@ -304,7 +319,7 @@ public final class YtCaptions {
 			}
 			out.add(new Cue(c.start, c.end, sb.toString()));
 		}
-		return new Result(base.track, out);
+		return new Result(base.track, out, base.timed);
 	}
 
 	/** The video's captions translated by YouTube into {@code lang}, null when that cannot be had. */

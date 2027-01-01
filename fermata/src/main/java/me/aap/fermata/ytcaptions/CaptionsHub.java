@@ -15,6 +15,7 @@ import me.aap.fermata.action.Action;
 import me.aap.fermata.addon.music.MusicPlayer;
 import me.aap.fermata.addon.music.MusicQueue;
 import me.aap.fermata.addon.music.MusicTrackItem;
+import me.aap.fermata.discover.SongName;
 import me.aap.fermata.media.engine.MediaEngine;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
@@ -26,9 +27,10 @@ import me.aap.fermata.ytdl.YtDownloads;
 import me.aap.utils.log.Log;
 
 /**
- * The captions of whatever YouTube video plays, and where in them the playback is: the one place the
- * lyrics (Music tab and their card) and the captions over fullscreen video both get them from, so a
- * video's captions are fetched once however many of them show.
+ * The lines of whatever plays, and where in them the playback is. There are two: {@link #get} has the captions
+ * of the YouTube video, for over fullscreen video; {@link #lyrics} has the lyrics (Music tab, their card, Home),
+ * which come from those captions or from LRCLIB, see {@link LyricsSource}. What YouTube answered is kept in one place for
+ * both, so a video's captions are fetched once however many of them show.
  * <p>
  * It only works while something is using it ({@link #acquire}): then, four times a second, it
  * notices a new video (and loads its captions) and asks the player for its position. Everything runs
@@ -47,7 +49,8 @@ public final class CaptionsHub {
 	 * there the moment it starts: well clear of this song's own start and of a quick run of skips.
 	 */
 	private static final long NEXT_PREFETCH_DELAY_MS = 8000;
-	private static final CaptionsHub instance = new CaptionsHub();
+	private static final CaptionsHub captions = new CaptionsHub(false);
+	private static final CaptionsHub lyrics = new CaptionsHub(true);
 
 	public enum State {
 		/** Nothing that has captions plays. */
@@ -82,8 +85,11 @@ public final class CaptionsHub {
 	private final java.util.Set<String> prefetching = new java.util.HashSet<>();
 	private final Runnable nextPrefetch = this::prefetchNext;
 	private final java.util.Map<String, List<Runnable>> waiting = new java.util.HashMap<>();
+	/** Whether these are the lyrics, from wherever the user has them come from. */
+	private final boolean songs;
 	@Nullable
 	private MainActivityDelegate activity;
+	/** The video, or for the lyrics whatever song plays ({@link LyricsSource#keyOf}). */
 	@Nullable
 	private String videoId;
 	private String title = "";
@@ -91,6 +97,8 @@ public final class CaptionsHub {
 	private List<Cue> cues = java.util.Collections.emptyList();
 	@Nullable
 	private YtCaptions.Track track;
+	private boolean timed = true;
+	private float progress;
 	private int index = -1;
 	private long position;
 	private int generation;
@@ -100,11 +108,50 @@ public final class CaptionsHub {
 	private long seekGuardPos;
 	private boolean ticking;
 
-	private CaptionsHub() {
+	private CaptionsHub(boolean songs) {
+		this.songs = songs;
 	}
 
+	/** The captions of the playing YouTube video. */
 	public static CaptionsHub get() {
-		return instance;
+		return captions;
+	}
+
+	/** The lyrics of the playing song. */
+	public static CaptionsHub lyrics() {
+		return lyrics;
+	}
+
+	/** What the Lyrics / Captions button is about now: captions over fullscreen video, lyrics anywhere else. */
+	public static CaptionsHub of(MainActivityDelegate a) {
+		return a.isVideoMode() ? captions : lyrics;
+	}
+
+	/** The captions YouTube has for a video, asked for once. Blocking. */
+	static YtCaptions.Result youtube(String id, String lang, boolean auto) throws java.io.IOException {
+		YtCaptions.Result r = captions.cache.get(id);
+		if (r != null) return r;
+		r = YtCaptions.load(id, lang, auto);
+		captions.cache.put(id, r);
+		return r;
+	}
+
+	@Nullable
+	private String keyOf(@Nullable PlayableItem i) {
+		return songs ? LyricsSource.keyOf(i) : YtDownloads.videoIdOf(i);
+	}
+
+	/** Blocking. */
+	private YtCaptions.Result fetch(String id, @Nullable SongName name, String lang, boolean auto) throws java.io.IOException {
+		return songs ? LyricsSource.load(id, name, LyricsSource.of(id), lang, auto) : youtube(id, lang, auto);
+	}
+
+	/** What the playing song is called, for the lyrics that are looked up by name. Main thread. */
+	@Nullable
+	private SongName nameOf(@Nullable PlayableItem i) {
+		SongName n = songs ? SongName.of(i) : null;
+		MediaEngine eng = ((n == null) || (activity == null)) ? null : activity.getMediaSessionCallback().getEngine();
+		return ((eng == null) || (i != Action.getFavoritableItem(activity))) ? n : n.orLength(eng.getDuration().peek());
 	}
 
 	/** Starts (or keeps) the hub running for {@code l}, until {@link #release}. */
@@ -157,6 +204,16 @@ public final class CaptionsHub {
 		return track;
 	}
 
+	/** Whether the lines follow the song; if not, there is no playing line and nothing to seek to, only {@link #getProgress}. */
+	public boolean isTimed() {
+		return timed;
+	}
+
+	/** How far the song is, 0 to 1: where lines without times are about to be. */
+	public float getProgress() {
+		return progress;
+	}
+
 	public List<Cue> getCues() {
 		return cues;
 	}
@@ -181,7 +238,7 @@ public final class CaptionsHub {
 	/** Seeks the playing video to the start of line {@code i}. */
 	public void seekTo(int i) {
 		MainActivityDelegate a = activity;
-		if ((a == null) || (i < 0) || (i >= cues.size())) return;
+		if ((a == null) || !timed || (i < 0) || (i >= cues.size())) return;
 		MediaEngine eng = a.getMediaSessionCallback().getEngine();
 		if (eng == null) return;
 		long t = Math.max(0, cues.get(i).start);
@@ -198,7 +255,7 @@ public final class CaptionsHub {
 	 * (the lines are on their way). See {@link #isDimmed} for what the buttons show meanwhile.
 	 */
 	public boolean isUnavailable(MainActivityDelegate a) {
-		String id = YtDownloads.videoIdOf(Action.getFavoritableItem(a));
+		String id = keyOf(Action.getFavoritableItem(a));
 		if (id == null) return true;
 		YtCaptions.Result r = cache.get(id);
 		return (r != null) && r.isEmpty();
@@ -211,7 +268,7 @@ public final class CaptionsHub {
 	 * when to look again.
 	 */
 	public boolean isDimmed(MainActivityDelegate a) {
-		String id = YtDownloads.videoIdOf(Action.getFavoritableItem(a));
+		String id = keyOf(Action.getFavoritableItem(a));
 		if (id == null) return true;
 		YtCaptions.Result r = cache.get(id);
 		if (r != null) return r.isEmpty();
@@ -221,7 +278,7 @@ public final class CaptionsHub {
 
 	/** Runs {@code r} on the main thread once the playing video's captions are known (at once if they are). */
 	public void whenKnown(MainActivityDelegate a, Runnable r) {
-		String id = YtDownloads.videoIdOf(Action.getFavoritableItem(a));
+		String id = keyOf(Action.getFavoritableItem(a));
 		if ((id == null) || (cache.get(id) != null)) {
 			handler.post(r);
 			return;
@@ -240,17 +297,18 @@ public final class CaptionsHub {
 		if (!ticking || (a == null) || (videoId == null)) return;
 		MusicTrackItem cur = MusicPlayer.getCurrentTrack(a.getMediaSessionCallback());
 		MusicQueue q = MusicPlayer.getQueue(a);
-		if ((cur == null) || (q == null) || !videoId.equals(YtDownloads.videoIdOf(cur))) return;
+		if ((cur == null) || (q == null) || !videoId.equals(keyOf(cur))) return;
 		List<MusicTrackItem> order = q.getPlayOrder();
 		int i = order.indexOf(cur);
 		if ((i < 0) || (i + 1 >= order.size())) return;
-		String nid = YtDownloads.videoIdOf(order.get(i + 1));
+		MusicTrackItem next = order.get(i + 1);
+		String nid = keyOf(next);
 		if ((nid == null) || nid.equals(videoId) || (cache.get(nid) != null)) return;
-		prefetch(a, nid, false);
+		prefetch(a, nid, nameOf(next), false);
 	}
 
 	private void prefetch(MainActivityDelegate a, String id) {
-		prefetch(a, id, true);
+		prefetch(a, id, null, true);
 	}
 
 	/** {@code current}: for the playing video, dropped if it is skipped before the fetch goes out. */
@@ -270,7 +328,7 @@ public final class CaptionsHub {
 		return false;
 	}
 
-	private void prefetch(MainActivityDelegate a, String id, boolean current) {
+	private void prefetch(MainActivityDelegate a, String id, @Nullable SongName next, boolean current) {
 		if (recentlyFailed(id)) {
 			knew(id);
 			return;
@@ -285,18 +343,21 @@ public final class CaptionsHub {
 		boolean auto = p.getBooleanPref(MainActivityPrefs.CAPTIONS_AUTO);
 		handler.postDelayed(() -> {
 			// Skipped on in the meantime: not worth asking YouTube for any more.
-			if (current && !id.equals(YtDownloads.videoIdOf(Action.getFavoritableItem(a))) &&
-					!waiting.containsKey(id)) {
+			PlayableItem playing = Action.getFavoritableItem(a);
+			boolean still = id.equals(keyOf(playing));
+			if (current && !still && !waiting.containsKey(id)) {
 				prefetching.remove(id);
 				knew(id);
 				return;
 			}
+			// By now its title is known, too.
+			SongName name = (current && still) ? nameOf(playing) : next;
 			executor.execute(() -> {
 				YtCaptions.Result res = null;
 				try {
 					// The next song's are not needed for a while: they wait until the playing one has started cleanly.
 					if (!current) me.aap.fermata.util.PlaybackCalm.awaitSteady(15000);
-					res = YtCaptions.load(id, lang, auto);
+					res = fetch(id, name, lang, auto);
 				} catch (Exception ex) {
 					Log.e(ex, "Failed to load the captions of ", id);
 				}
@@ -318,7 +379,47 @@ public final class CaptionsHub {
 		for (Listener l : new ArrayList<>(listeners)) l.onCaptionsState(this);
 	}
 
+	/** Another source for the lyrics of what plays; kept for this song if it has some there. {@code done} is told, on the main thread. */
+	public void use(MainActivityDelegate a, LyricsSource src, java.util.function.Consumer<Boolean> done) {
+		PlayableItem pi = Action.getFavoritableItem(a);
+		String id = keyOf(pi);
+		if (id == null) return;
+		SongName name = nameOf(pi);
+		String lang = a.getPrefs().getStringPref(MainActivityPrefs.CAPTIONS_LANG);
+		boolean auto = a.getPrefs().getBooleanPref(MainActivityPrefs.CAPTIONS_AUTO);
+		executor.execute(() -> {
+			YtCaptions.Result res = null;
+			try {
+				res = LyricsSource.load(id, name, src, lang, auto);
+			} catch (Exception ex) {
+				DiagnosticLog.w(LogCat.CAPTIONS, "other lyrics failed", "id=" + id, "source=" + src, ex);
+			}
+			YtCaptions.Result r = res;
+			handler.post(() -> {
+				boolean found = (r != null) && !r.isEmpty();
+				if (found) {
+					LyricsSource.choose(id, src);
+					failedAt.remove(id);
+					cache.put(id, r);
+					if (id.equals(videoId)) {
+						generation++;
+						polling = false;
+						index = -1;
+						apply(r);
+					}
+				}
+				done.accept(found);
+			});
+		});
+	}
+
 	/** Forgets what was fetched and loads again, e.g. after the language was changed. */
+	public static void reload() {
+		captions.invalidate();
+		lyrics.invalidate();
+	}
+
+	/** As {@link #reload}, for a try again or another source: the lyrics alone ask YouTube again only for what it failed to give. */
 	public void invalidate() {
 		cache.evictAll();
 		failedAt.clear();
@@ -345,7 +446,7 @@ public final class CaptionsHub {
 
 	private void step(MainActivityDelegate a) {
 		PlayableItem pi = Action.getFavoritableItem(a);
-		String id = YtDownloads.videoIdOf(pi);
+		String id = keyOf(pi);
 		if (!java.util.Objects.equals(id, videoId)) {
 			videoId = id;
 			title = (pi == null) ? "" : String.valueOf(pi.getName());
@@ -360,17 +461,19 @@ public final class CaptionsHub {
 		if (eng == null) return;
 		polling = true;
 		int gen = generation;
+		Long length = (timed || (pi == null)) ? null : pi.getDuration().peek();
 		eng.getPosition().main().onCompletion((pos, err) -> {
 			polling = false;
 			if ((err != null) || (pos == null) || (gen != generation)) return;
 			if ((android.os.SystemClock.uptimeMillis() < seekGuardUntil) && (pos < seekGuardPos - 400)) return;
+			progress = ((length == null) || (length <= 0)) ? 0 : Math.max(0f, Math.min(1f, (float) pos / length));
 			update(pos);
 		});
 	}
 
 	private void update(long pos) {
 		position = pos;
-		index = indexAt(cues, pos);
+		index = timed ? indexAt(cues, pos) : -1;
 		for (Listener l : new ArrayList<>(listeners)) l.onCaptionsTick(this);
 	}
 
@@ -404,6 +507,8 @@ public final class CaptionsHub {
 		polling = false;
 		index = -1;
 		position = 0;
+		progress = 0;
+		timed = true;
 		track = null;
 		cues = java.util.Collections.emptyList();
 		String id = videoId;
@@ -437,27 +542,29 @@ public final class CaptionsHub {
 		String lang = p.getStringPref(MainActivityPrefs.CAPTIONS_LANG);
 		boolean auto = p.getBooleanPref(MainActivityPrefs.CAPTIONS_AUTO);
 		handler.postDelayed(() -> {
+			PlayableItem playing = (activity == null) ? null : Action.getFavoritableItem(activity);
+			SongName name = id.equals(keyOf(playing)) ? nameOf(playing) : null;
 			if (gen != generation) {
 				// A newer load of the same video is waiting on this one: fetch it after all, or that
 				// load would end as FAILED with nothing ever asked.
 				if (waiting.containsKey(id)) {
-					executor.execute(() -> loadNow(gen, id, lang, auto));
+					executor.execute(() -> loadNow(gen, id, name, lang, auto));
 					return;
 				}
 				prefetching.remove(id);
 				knew(id);
 				return;
 			}
-			executor.execute(() -> loadNow(gen, id, lang, auto));
+			executor.execute(() -> loadNow(gen, id, name, lang, auto));
 		}, FETCH_DELAY_MS);
 	}
 
-	private void loadNow(int gen, String id, String lang, boolean auto) {
+	private void loadNow(int gen, String id, @Nullable SongName name, String lang, boolean auto) {
 		try {
 			// Shown with the song, so only a short wait, but past its start: the stream goes first, and asking the page for its
 			// captions runs a script in the very page that is starting the song.
 			me.aap.fermata.util.PlaybackCalm.awaitSteady(3500);
-			YtCaptions.Result r = YtCaptions.load(id, lang, auto);
+			YtCaptions.Result r = fetch(id, name, lang, auto);
 			handler.post(() -> {
 				prefetching.remove(id);
 				cache.put(id, r);
@@ -480,6 +587,7 @@ public final class CaptionsHub {
 
 	private void apply(YtCaptions.Result r) {
 		track = r.track;
+		timed = r.timed;
 		cues = r.cues;
 		setState(r.isEmpty() ? State.NONE : State.READY);
 	}

@@ -839,6 +839,12 @@ public final class AllInOneMenu {
 		} else if (action == Action.OFFLINE_TOGGLE) {
 			title = ctx.getString(R.string.action_offline_toggle);
 			hint = ctx.getString(me.aap.fermata.util.NetworkState.isForcedOffline() ? R.string.state_on : R.string.state_off);
+		} else if (action == Action.PRIVATE_LISTENING) {
+			title = ctx.getString(R.string.private_listening);
+			hint = ctx.getString(me.aap.fermata.discover.PrivateListening.isSwitchedOn() ? R.string.state_on : R.string.state_off);
+		} else if (action == Action.LASTFM_TOGGLE) {
+			title = ctx.getString(R.string.action_lastfm_toggle);
+			hint = ctx.getString(me.aap.fermata.lastfm.LastFm.isScrobbling() ? R.string.state_on : R.string.state_off);
 		} else if (action == Action.COVER_HIDE) {
 			title = ctx.getString(R.string.action_cover_hide);
 			hint = ctx.getString(CoverHide.isOn() ? R.string.state_on : R.string.state_off);
@@ -869,7 +875,7 @@ public final class AllInOneMenu {
 			boolean on = activity.getPrefs().getBooleanPref(activity.isVideoMode() ?
 					MainActivityPrefs.CAPTIONS_ON : MainActivityPrefs.LYRICS_ON);
 			// Dimmed until the captions are known to be there; looked at again when they are.
-			unavailable = !preview && me.aap.fermata.ytcaptions.CaptionsHub.get().isDimmed(activity);
+			unavailable = !preview && me.aap.fermata.ytcaptions.CaptionsHub.of(activity).isDimmed(activity);
 			hint = ctx.getString(unavailable ? R.string.state_unavailable :
 					on ? R.string.state_on : R.string.state_off);
 			// Off looks like unavailable: the same icon, dimmed.
@@ -962,8 +968,8 @@ public final class AllInOneMenu {
 		if (lyricsTile && unavailable) {
 			boolean fOn = activity.getPrefs().getBooleanPref(activity.isVideoMode() ?
 					MainActivityPrefs.CAPTIONS_ON : MainActivityPrefs.LYRICS_ON);
-			me.aap.fermata.ytcaptions.CaptionsHub.get().whenKnown(activity, () -> {
-				var hub = me.aap.fermata.ytcaptions.CaptionsHub.get();
+			me.aap.fermata.ytcaptions.CaptionsHub.of(activity).whenKnown(activity, () -> {
+				var hub = me.aap.fermata.ytcaptions.CaptionsHub.of(activity);
 				boolean dim = hub.isDimmed(activity);
 				t.setAlpha((dim || !fOn) ? 0.45f : 1f);
 				sub.setText(ctx.getString(dim ? R.string.state_unavailable :

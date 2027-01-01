@@ -190,6 +190,7 @@ public final class SettingsLook {
 		put(R.string.power_set_reset_history, R.drawable.delete);
 		put(R.string.clear_browsing_data, R.drawable.delete);
 		put(R.string.private_mode_clear_now, R.drawable.delete);
+		put(R.string.private_listening, R.drawable.private_listening);
 		put(R.string.private_mode, R.drawable.private_mode);
 		put(R.string.private_mode_always, R.drawable.set_lock);
 		put(R.string.private_mode_block_trackers, R.drawable.set_block);
@@ -328,6 +329,14 @@ public final class SettingsLook {
 		put(R.string.spotify_client_id, R.drawable.set_key);
 		put(R.string.spotify_login, R.drawable.account);
 		put(R.string.spotify_logout, R.drawable.set_logout);
+		put(R.string.lastfm, R.drawable.scrobble);
+		put(R.string.lastfm_scrobble, R.drawable.scrobble);
+		put(R.string.lastfm_videos, R.drawable.video);
+		put(R.string.lastfm_setup, R.drawable.set_info);
+		put(R.string.lastfm_key, R.drawable.set_key);
+		put(R.string.lastfm_secret, R.drawable.set_lock);
+		put(R.string.lastfm_login, R.drawable.account);
+		put(R.string.lastfm_logout, R.drawable.set_logout);
 		put(R.string.share, R.drawable.share);
 		put(R.string.share_receive, R.drawable.download);
 		put(R.string.share_device_name, R.drawable.phone);
@@ -374,6 +383,7 @@ public final class SettingsLook {
 		put(R.string.caption_position, R.drawable.set_vertical_align_bottom);
 		put(R.string.caption_margin, R.drawable.set_space_bar);
 		put(R.string.lyrics_show, R.drawable.lyrics);
+		put(R.string.lyrics_source, R.drawable.set_queue);
 		put(R.string.lyrics_size, R.drawable.set_format_size);
 		put(R.string.lyrics_align, R.drawable.set_format_align_center);
 		put(R.string.lyrics_highlight, R.drawable.set_colorize);

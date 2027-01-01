@@ -39,7 +39,7 @@ public final class Http {
 	}
 
 	/** POST of an {@code application/x-www-form-urlencoded} body (already encoded). */
-	static Response postForm(String url, String formBody, @Nullable Map<String, String> headers)
+	public static Response postForm(String url, String formBody, @Nullable Map<String, String> headers)
 			throws IOException {
 		return request(url, formBody, "application/x-www-form-urlencoded", headers);
 	}

@@ -81,7 +81,7 @@ public final class LyricsCard implements CaptionsHub.Listener {
 		var f = a.getActiveFragment();
 		if ((f != null) && (f.getFragmentId() == R.id.music_addon)) {
 			boolean on = !a.getPrefs().getBooleanPref(MainActivityPrefs.LYRICS_ON);
-			if (on && CaptionsHub.get().isUnavailable(a)) {
+			if (on && CaptionsHub.lyrics().isUnavailable(a)) {
 				TopToast.show(R.drawable.lyrics, R.string.lyrics_unavailable);
 				return;
 			}
@@ -89,7 +89,7 @@ public final class LyricsCard implements CaptionsHub.Listener {
 			TopToast.show(R.drawable.lyrics, on ? R.string.lyrics_on : R.string.lyrics_off);
 			return;
 		}
-		if (CaptionsHub.get().isUnavailable(a)) {
+		if (CaptionsHub.lyrics().isUnavailable(a)) {
 			TopToast.show(R.drawable.lyrics, R.string.lyrics_unavailable);
 			return;
 		}
@@ -180,10 +180,10 @@ public final class LyricsCard implements CaptionsHub.Listener {
 		root.addView(subtitle, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
 
 		LyricsView lyrics = new LyricsView(ctx, a, secondary, primary, false);
-		lyrics.setLineListener(i -> CaptionsHub.get().seekTo(i));
+		lyrics.setLineListener(i -> CaptionsHub.lyrics().seekTo(i));
 		// A failed load is tried again with a tap.
 		lyrics.setOnClickListener(v -> {
-			if (CaptionsHub.get().getState() == CaptionsHub.State.FAILED) CaptionsHub.get().invalidate();
+			if (CaptionsHub.lyrics().getState() == CaptionsHub.State.FAILED) CaptionsHub.lyrics().invalidate();
 		});
 		root.addView(lyrics, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f));
 
@@ -220,8 +220,8 @@ public final class LyricsCard implements CaptionsHub.Listener {
 				.setInterpolator(new DecelerateInterpolator(1.6f)).start();
 		overlay.animate().alpha(1f).setDuration(220).start();
 
-		CaptionsHub.get().acquire(a, this);
-		onCaptionsState(CaptionsHub.get());
+		CaptionsHub.lyrics().acquire(a, this);
+		onCaptionsState(CaptionsHub.lyrics());
 	}
 
 	private String coverLabel() {
@@ -236,7 +236,9 @@ public final class LyricsCard implements CaptionsHub.Listener {
 		YtCaptions.Track t = hub.getTrack();
 		if ((t != null) && (hub.getState() == CaptionsHub.State.READY)) {
 			if (sb.length() > 0) sb.append(" · ");
+			if (!t.isLrcLib()) sb.append("YouTube · ");
 			sb.append(t.name);
+			if (!hub.isTimed()) sb.append(" · ").append(ctx.getString(R.string.lyrics_untimed));
 			if (t.generated) sb.append(" (").append(ctx.getString(R.string.captions_auto_generated)).append(')');
 		}
 		subtitle.setText(sb);
@@ -245,7 +247,7 @@ public final class LyricsCard implements CaptionsHub.Listener {
 	private void dismiss() {
 		if (dismissing) return;
 		dismissing = true;
-		CaptionsHub.get().release(this);
+		CaptionsHub.lyrics().release(this);
 		overlay.animate().alpha(0f).setDuration(180).start();
 		card.animate().translationY(dp(120)).alpha(0f).setDuration(200)
 				.setInterpolator(new AccelerateInterpolator(1.4f)).withEndAction(() -> {

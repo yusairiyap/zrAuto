@@ -80,6 +80,12 @@ public class SettingsSearchTest extends ScreenTest {
 		leads("steering wheel", R.string.key_bindings, 2);
 		leads("font size", R.string.text_icon_size, 4);
 		leads("incognito", R.string.private_mode, 2);
+		leads("private", R.string.private_listening, 4);
+		leads("private listening", R.string.private_listening, 1);
+		leads("recommendations", R.string.private_listening, 3);
+		leads("scrobble", R.string.lastfm, 3);
+		leads("last.fm", R.string.lastfm, 2);
+		leads("lrclib", R.string.lyrics, 4);
 		leads("wallpaper", R.string.home_pref_bg_source, 4);
 		leads("frosted", R.string.glass_settings, 1);
 		leads("microphone", R.string.voice_control, 2);

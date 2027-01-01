@@ -22,7 +22,7 @@ The car, the tablet and the phone each keep their own layout, so a tidy dashboar
 
 **Works from the steering wheel.** With car mode on, Previous and Next move an outline around the screen. Hold Next to open something, hold Previous to go back.
 
-**Sings along.** Lyrics follow the song over the cover. Tap a line to jump to it.
+**Sings along.** Lyrics follow the song over the cover, from YouTube's captions or the open [LRCLIB](https://lrclib.net) library. Tap a line to jump to it.
 
 **Sets a mood.** Rain, a fireplace, a train ride and other sounds can play quietly under your music.
 

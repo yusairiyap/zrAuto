@@ -5,6 +5,9 @@
         path="folders.xml" />
     <exclude
         domain="sharedpref"
+        path="lastfm_auth.xml" />
+    <exclude
+        domain="sharedpref"
         path="uri_to_path.xml" />
     <exclude
         domain="sharedpref"
