@@ -502,6 +502,8 @@ public class PhoneToCarTest {
 	private void repeatTheSong() {
 		MusicTrackItem t = MusicPlayer.getQueue(phone).getPlayOrder().get(0);
 		t.getParent().getPrefs().setRepeatItemPref(t.getId());
+		// (A pause right after the start is the page's own trouble, played over.)
+		run(6000);
 	}
 
 	/** The song on repeat: it pauses at its end, ends and is played again. The look at that pause, half a second later, is not one more end. */

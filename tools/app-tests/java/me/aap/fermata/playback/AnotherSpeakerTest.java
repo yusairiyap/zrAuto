@@ -20,10 +20,10 @@ import me.aap.fermata.util.DiagnosticLog;
 public class AnotherSpeakerTest extends QueueTest {
 	private static final int SONG = 30_000;
 
-	private void play(boolean gapless) {
-		r.song(1, 44100, 2, SONG, 0, 0);
+	private void play(int rate, int ms) {
+		r.song(1, rate, 1, ms, 0, 0);
 		r.song(2, 44100, 2, 10_000, 0, 0);
-		r.gapless(gapless);
+		r.gapless(false);
 		files = r.folder();
 		t = r.queue(files);
 		r.cb.playItem(t.get(0), 0);
@@ -35,16 +35,18 @@ public class AnotherSpeakerTest extends QueueTest {
 		for (Speaker s : new ArrayList<>(Speaker.all)) s.switchOutput();
 	}
 
-	/** A file is read a megabyte (six seconds of this one) at a time. By a clock that is behind, each one was asked for too late. */
+	/** A file is read a megabyte (65 seconds of this one) at a time. By a clock that is behind, the next one was asked for too late. */
 	@Test
 	public void noPausesInTheSong() {
-		play(false);
+		play(8000, 80_000);
+		r.cb.onSeekTo(50_000);
+		r.run(2000);
 		for (int i = 0; i < 4; i++) {
 			switchOutput();
 			r.run(500);
 		}
 		long from = SystemClock.uptimeMillis();
-		r.run(18_000);
+		r.run(20_000);
 		assertTrue("silent for " + r.longestSilence(from, 0.1f) + " ms: " + r.loudness(from), r.longestSilence(from, 0.1f) < 200);
 		assertFalse(DiagnosticLog.dump(), DiagnosticLog.dump().contains("no progress"));
 	}
@@ -52,7 +54,7 @@ public class AnotherSpeakerTest extends QueueTest {
 	/** The speaker goes: paused. Play goes on from there, skips nothing and is not silent at the end. */
 	@Test
 	public void goesOnWhereItWas() {
-		play(false);
+		play(44100, SONG);
 		long at = r.position();
 		FermataApplication.get().sendBroadcast(new Intent(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
 		switchOutput();
