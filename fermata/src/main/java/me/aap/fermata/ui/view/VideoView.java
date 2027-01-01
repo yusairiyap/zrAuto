@@ -40,6 +40,7 @@ import android.util.AttributeSet;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.PointerIcon;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
@@ -994,6 +995,12 @@ public class VideoView extends FrameLayout
 		}
 
 		return super.onKeyUp(keyCode, event);
+	}
+
+	/** Always the arrow: YouTube's page has its player hide it in fullscreen, where it is this app's controls that are used. */
+	@Override
+	public PointerIcon onResolvePointerIcon(MotionEvent e, int pointerIndex) {
+		return PointerIcon.getSystemIcon(getContext(), PointerIcon.TYPE_ARROW);
 	}
 
 	/** A video has nothing to hold: the player's own menu, while there is one. */

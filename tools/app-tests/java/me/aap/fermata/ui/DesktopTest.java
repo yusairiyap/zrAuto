@@ -12,6 +12,7 @@ import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.PointerIcon;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.WebView;
@@ -34,6 +35,7 @@ import me.aap.fermata.media.lib.MediaLib.BrowsableItem;
 import me.aap.fermata.media.lib.MediaLib.Folders;
 import me.aap.fermata.media.lib.MediaLib.Playlist;
 import me.aap.fermata.ui.activity.MainActivityPrefs;
+import me.aap.fermata.ui.view.BodyLayout;
 import me.aap.fermata.ui.view.MediaItemView;
 import me.aap.fermata.ui.view.MenuStyle;
 import me.aap.fermata.ui.welcome.WelcomeWizard;
@@ -268,6 +270,38 @@ public class DesktopTest extends Pictures {
 		click(r.left + 6, r.top + 6, MotionEvent.BUTTON_SECONDARY);
 		run(800);
 		assertTrue(ReflectionHelpers.<Boolean>getField(card, "editing"));
+	}
+
+	private void hover(float x, float y) {
+		send(MotionEvent.ACTION_HOVER_MOVE, SystemClock.uptimeMillis(), x, y, MotionEvent.BUTTON_PRIMARY);
+		run(250);
+	}
+
+	@Test
+	public void movingTheMouseOverAVideoShowsTheControls() {
+		a.getBody().setMode(BodyLayout.Mode.VIDEO);
+		run(12_000);
+		assertTrue(a.isVideoMode());
+		View panel = a.getControlPanel();
+		assertFalse("not hidden by itself", panel.isShown());
+		// A mouse that lies still is reported as well, and a hand is never quite still.
+		for (int i = 0; i < 5; i++) hover(600 + i % 2, 400);
+		assertFalse("shown for nothing", panel.isShown());
+		hover(640, 420);
+		assertTrue("not shown", panel.isShown());
+		// For as long as it moves, which is longer than they stay by themselves.
+		for (int i = 0; i < 40; i++) hover(640 + i * 10, 420);
+		assertTrue("gone under the mouse", panel.isShown());
+		run(12_000);
+		assertFalse("not hidden again", panel.isShown());
+
+		// YouTube's page hides the pointer over its player.
+		View page = new View(a.getContext());
+		page.setPointerIcon(PointerIcon.getSystemIcon(a.getContext(), PointerIcon.TYPE_NULL));
+		((ViewGroup) a.getActiveVideoView().getChildAt(0)).addView(page, new ViewGroup.LayoutParams(1400, 900));
+		run(300);
+		MotionEvent e = MotionEvent.obtain(1, 1, MotionEvent.ACTION_HOVER_MOVE, 600, 400, 0);
+		assertEquals(PointerIcon.getSystemIcon(a.getContext(), PointerIcon.TYPE_ARROW), a.getActiveVideoView().onResolvePointerIcon(e, 0));
 	}
 
 	@Test
