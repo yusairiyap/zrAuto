@@ -13,9 +13,11 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
+import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.support.v4.media.session.PlaybackStateCompat;
+import android.webkit.ValueCallback;
 
 import org.junit.After;
 import org.junit.Before;
@@ -91,6 +93,9 @@ public class PhoneToCarTest {
 		final YoutubeAddon addon = new YoutubeAddon();
 		int played;
 		int paused;
+		int replayed;
+		/** What the page says when it is looked into after a pause. */
+		String looksLike;
 		PageState state = PageState.parse("1|0|0|62000|" + ONE);
 
 		Page(Context ctx) {
@@ -134,6 +139,23 @@ public class PhoneToCarTest {
 
 		@Override
 		public void loadUrl(String url) {
+		}
+
+		@Override
+		void replay() {
+			replayed++;
+		}
+
+		@Override
+		public boolean postDelayed(Runnable r, long ms) {
+			// (A view that is not on a screen keeps them until it is.)
+			return (looksLike == null) ? super.postDelayed(r, ms) : new Handler(Looper.getMainLooper()).postDelayed(r, ms);
+		}
+
+		@Override
+		public void evaluateJavascript(String js, ValueCallback<String> done) {
+			if (looksLike != null) done.onReceiveValue('"' + looksLike + '"');
+			else super.evaluateJavascript(js, done);
 		}
 	}
 
@@ -475,6 +497,41 @@ public class PhoneToCarTest {
 		assertTrue(page.paused > p);
 		assertTrue(MusicPlayer.isYoutubeAudioMode());
 		assertEquals("sent to another tab", R.id.home_fragment, phone.getActiveFragmentId());
+	}
+
+	private void repeatTheSong() {
+		MusicTrackItem t = MusicPlayer.getQueue(phone).getPlayOrder().get(0);
+		t.getParent().getPrefs().setRepeatItemPref(t.getId());
+		// A pause right after the start is the page's own trouble, played over: told by the real time.
+		run(6000);
+		ReflectionHelpers.setField(eng, "lastActivePlayTime", 0L);
+	}
+
+	/** The song on repeat: it pauses at its end, ends and is played again. The look at that pause, half a second later, is not one more end. */
+	@Test
+	public void onRepeatItBeginsOnce() {
+		repeatTheSong();
+		page.looksLike = "1|0|0|0|0.1|205|1|1|0";
+		eng.paused();
+		eng.ended();
+		run(50);
+		assertEquals(1, page.replayed);
+		pagePlays();
+		eng.contentPlaying();
+		assertSame(eng, cb.getEngine());
+		run(3000);
+		assertEquals("begun again", 1, page.replayed);
+		assertTrue(cb.isPlaying());
+	}
+
+	/** One that stopped with no end told is taken for over, as before. */
+	@Test
+	public void aStopAtTheEndIsAnEnd() {
+		repeatTheSong();
+		page.looksLike = "2|0|0|1|0.0|205|1|1|0";
+		eng.paused();
+		run(1000);
+		assertEquals(1, page.replayed);
 	}
 
 	/** Without a car the video is the page's own, as ever. */

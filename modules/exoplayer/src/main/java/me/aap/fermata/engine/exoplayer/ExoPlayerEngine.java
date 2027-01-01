@@ -113,19 +113,25 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		}
 	}
 
+	private static final long LEAST_US = 20_000_000;
+
 	/**
-	 * Reads on in time while songs are joined. What {@link JoinAudioProcessor} leaves out at a song's start and holds back of its end
+	 * Reads on in time. A file is read a megabyte at a time (a minute of a song), and ExoPlayer reads on only with less than a second
+	 * of it left by its own clock. That clock can be behind the sound: by seconds after the sound went to another speaker, and the song
+	 * then went silent for some seconds after each megabyte; and while songs are joined. What {@link JoinAudioProcessor} leaves out at a song's start and holds back of its end
 	 * keeps the player's clock behind the sound: it takes that much for loaded and still to be played. In a file ExoPlayer reads on
 	 * only with less than a second left, so once that much was left out it never did, and the song froze, with no error, where what
 	 * it had read by then ended.
 	 */
 	private static final class JoinLoadControl extends androidx.media3.exoplayer.DefaultLoadControl {
-		/** The least that has to be loaded, by the player's clock; 0: as ExoPlayer has it. */
-		volatile long leastUs;
+		private static final int MOST_BYTES = 48 << 20;
+		/** The least that has to be loaded, by the player's clock. */
+		volatile long leastUs = LEAST_US;
 
 		@Override
 		public boolean shouldContinueLoading(@NonNull Parameters p) {
-			return super.shouldContinueLoading(p) || (p.bufferedDurationUs < leastUs);
+			return super.shouldContinueLoading(p) ||
+					((p.bufferedDurationUs < leastUs) && (getAllocator(p.playerId).getTotalBytesAllocated() < MOST_BYTES));
 		}
 	}
 
@@ -255,10 +261,11 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		}
 		this.source = source;
 		ahead = null; // setMediaItem() below clears the player's list.
+		outputChanged = false;
 		headMs = 0;
 		boolean gapless = !source.isVideo() && !source.isStream() && source.getLib().getPrefs().getGaplessPref();
-		// Up to 3 s of silence and the crossfade, with room to spare: it is sound only.
-		loadControl.leastUs = gapless ? (20 + source.getLib().getPrefs().getCrossfadePref()) * 1_000_000L : 0;
+		// The crossfade holds as much back.
+		loadControl.leastUs = LEAST_US + (gapless ? source.getLib().getPrefs().getCrossfadePref() * 1_000_000L : 0);
 		joinProc.start(gapless,
 				source.getLib().getPrefs().getNormalizePref(), gainOf(source));
 		// A Music tab track never shows subtitles (its tab does not, and its picture is off): generating
@@ -388,6 +395,18 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		joinedNext();
 		watchForStall();
 		listener.onEngineMovedOn(this, from);
+	}
+
+	// The sound goes to another output since the last seek.
+	private boolean outputChanged;
+
+	/**
+	 * With the speaker that went away goes what was written for it and not heard yet (up to a few seconds), and the player's clock is
+	 * behind the sound by that from then on, until the next seek. Play seeks to where it was paused, see {@link #setPosition}.
+	 */
+	@Override
+	public void soundOutputChanged() {
+		outputChanged = true;
 	}
 
 	@Override
@@ -631,6 +650,9 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 	public void setPosition(long position) {
 		if (source == null) return;
 		var pos = source.getOffset() + position;
+		// Nothing is done for a seek to the very position it is at, and the clock has to start over (see soundOutputChanged()).
+		if (outputChanged && !source.isNetResource() && (pos == player.getCurrentPosition())) pos += 5;
+		outputChanged = false;
 		headMs = 0;
 		joinProc.seeked(gainOf(source));
 		stageProc.setFx(isYoutube(source));

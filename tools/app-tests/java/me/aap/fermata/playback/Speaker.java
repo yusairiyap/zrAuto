@@ -10,6 +10,7 @@ import org.robolectric.shadows.ShadowAudioTrack;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -57,6 +58,13 @@ public class Speaker extends ShadowAudioTrack {
 		playedFrames = Math.min(written(), playedFrames + (now - since) * track.getSampleRate() / 1000);
 		since = now;
 		return playedFrames;
+	}
+
+	/** The sound goes to another output: what was not heard yet is gone, and the clock never learns of it. */
+	synchronized void switchOutput() {
+		byte[] d = Arrays.copyOf(data.toByteArray(), (int) position() * frame());
+		data.reset();
+		data.write(d, 0, d.length);
 	}
 
 	/** All it was given since it was last emptied (or up to then). */

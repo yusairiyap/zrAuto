@@ -294,6 +294,8 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 					Log.i("Received ACTION_AUDIO_BECOMING_NOISY event");
 					DiagnosticLog.log(LogCat.FOCUS, "audio output changed, pausing", "playing=" + isPlaying());
 					onPause();
+					MediaEngine eng = getEngine();
+					if (eng != null) eng.soundOutputChanged();
 				}
 			}
 		};
