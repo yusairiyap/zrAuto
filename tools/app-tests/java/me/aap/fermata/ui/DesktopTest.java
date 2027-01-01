@@ -48,6 +48,7 @@ public class DesktopTest extends Pictures {
 	private static final float WIN_X = 420, WIN_Y = 260;
 	private float winX;
 	private float winY;
+	private String closedBy;
 
 	@Override
 	@Before
@@ -150,7 +151,15 @@ public class DesktopTest extends Pictures {
 	private String[] menu() {
 		String[] picked = new String[1];
 		OverlayMenu m = a.getContextMenu();
+		closedBy = null;
 		m.show(b -> {
+			b.setCloseHandlerHandler(x -> {
+				StringBuilder s = new StringBuilder();
+				for (StackTraceElement e : new Throwable().getStackTrace()) {
+					if (s.length() < 1500) s.append(e.getClassName().replaceAll(".*\\.", "")).append('.').append(e.getMethodName()).append(':').append(e.getLineNumber()).append(' ');
+				}
+				closedBy = s.toString();
+			});
 			for (int i = 0; i < 2; i++) {
 				String t = "Entry " + i;
 				b.addItem(View.generateViewId(), t).setHandler(x -> {
@@ -177,7 +186,7 @@ public class DesktopTest extends Pictures {
 		info += " then " + ((View) i).isPressed() + " " + a.getActiveMenu();
 		send(MotionEvent.ACTION_UP, down, ir.centerX(), ir.centerY(), buttons);
 		run(500);
-		assertEquals(info, "Entry 1", picked[0]);
+		assertEquals(info + " closed by " + closedBy, "Entry 1", picked[0]);
 		assertNull(a.getActiveMenu());
 
 		// Beside it: it closes, and what is there is not clicked.

@@ -27,7 +27,7 @@ jobs:
           tools/gw app-tests ${{ matrix.filter }} || r=$?
           echo "::warning::DONE exit=$r $(grep -aoE '[0-9]+ tests completed[^~]*' build/gw.log | tail -1)"
           if [ $r != 0 ]; then
-            grep -aE "^[A-Za-z].* > .* FAILED" -A8 build/gw.log | cut -c1-400 | paste -sd'~' | sed 's/~--~/\n/g' | head -30 | while read -r l; do echo "::error::$l"; done
+            grep -aE "^[A-Za-z].* > .* FAILED" -A8 build/gw.log | cut -c1-1900 | paste -sd'~' | sed 's/~--~/\n/g' | head -30 | while read -r l; do echo "::error::$l"; done
             grep -aE "error:|warning: \[|FAILURE|What went wrong" -A3 build/gw.log | cut -c1-300 | head -40 | while read -r l; do echo "::error::$l"; done
           fi
           echo "::warning::LAST $(grep -aoE '[DIWE]/LASTFM.*' build/gw.log | sort | uniq -c | cut -c1-120 | paste -sd'~')"
