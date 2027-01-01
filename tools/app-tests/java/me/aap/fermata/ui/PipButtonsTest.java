@@ -128,6 +128,7 @@ public class PipButtonsTest extends ScreenTest {
 				default:
 			}
 			if (FutureSupplier.class.isAssignableFrom(m.getReturnType())) return Completed.completed(0L);
+			if (List.class.isAssignableFrom(m.getReturnType())) return List.of();
 			Class<?> r = m.getReturnType();
 			return (r == boolean.class) ? (Object) false : (r == int.class) ? (Object) 0 : (r == float.class) ? (Object) 0f :
 					(r == long.class) ? (Object) 0L : null;
