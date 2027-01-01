@@ -171,8 +171,50 @@ public class DesktopTest extends Pictures {
 		String[] picked = menu();
 		OverlayMenuItem i = a.getActiveMenu().getItems().get(1);
 		assertEquals(0f, ((View) a.getActiveMenu()).getTranslationX() + ((View) a.getActiveMenu()).getTranslationY(), 0f);
-		click((View) i, buttons);
-		assertEquals("Entry 1", picked[0]);
+		View mv = (View) a.getActiveMenu();
+		StringBuilder s = new StringBuilder("PROBE ");
+		Rect ir = new Rect();
+		((View) i).getGlobalVisibleRect(ir);
+		s.append(ir).append(' ');
+		ViewGroup pg = (ViewGroup) mv.getParent();
+		for (int k = 0; k < pg.getChildCount(); k++) {
+			View c = pg.getChildAt(k);
+			if (c.getVisibility() != View.VISIBLE) continue;
+			s.append(c.getClass().getSimpleName()).append(c == mv ? "*" : "").append(" z").append(c.getZ()).append(' ').append(c.getLeft()).append(',').append(c.getTop()).append('-')
+					.append(c.getRight()).append(',').append(c.getBottom()).append(c.getMatrix().isIdentity()).append(' ').append(ReflectionHelpers.<Boolean>callInstanceMethod(c, "hasIdentityMatrix")).append("; ");
+		}
+		for (int variant = 0; variant < 5; variant++) {
+			if (a.getActiveMenu() == null) {
+				picked = menu();
+				i = a.getActiveMenu().getItems().get(1);
+				((View) i).getGlobalVisibleRect(ir);
+				s.append("reopened ").append(ir).append(' ');
+			}
+			((View) i).setOnTouchListener((v, e) -> {
+				s.append("<item ").append(e.getActionMasked()).append(' ').append(e.getX()).append(',').append(e.getY()).append('>');
+				return false;
+			});
+			mv.setOnTouchListener((v, e) -> {
+				s.append("<menu ").append(e.getActionMasked()).append('>');
+				return false;
+			});
+			long now = SystemClock.uptimeMillis();
+			s.append(" V").append(variant).append(':');
+			if (variant < 3) {
+				for (int act : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+					MotionEvent e = MotionEvent.obtain(now, SystemClock.uptimeMillis(), act, ir.centerX(), ir.centerY(), 0);
+					if (variant > 0) e.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+					s.append((variant == 2) ? root().dispatchTouchEvent(e) : a.getAppActivity().getWindow().superDispatchTouchEvent(e));
+					run(40);
+				}
+				run(500);
+			} else {
+				click((View) i, (variant == 3) ? 0 : MotionEvent.BUTTON_PRIMARY);
+			}
+			s.append(a.getActiveMenu() != null).append(picked[0]);
+		}
+		picked[0] = null;
+		assertEquals(s.toString(), "Entry 1", picked[0]);
 		assertNull(a.getActiveMenu());
 
 		// Beside it: it closes, and what is there is not clicked.
@@ -213,10 +255,12 @@ public class DesktopTest extends Pictures {
 		// Over the tab, under the menus.
 		((ViewGroup) a.findViewById(R.id.main_activity)).addView(page, new ViewGroup.LayoutParams(1400, 900));
 		run(300);
-		page.layout(0, 0, 1400, 900);
+		// Robolectric's web view has no size.
+		ReflectionHelpers.setField(View.class, page, "mRight", 1400);
+		ReflectionHelpers.setField(View.class, page, "mBottom", 900);
 		Rect r = new Rect(0, 0, 1400, 900);
 		click(r.centerX(), r.centerY(), MotionEvent.BUTTON_PRIMARY);
-		assertEquals(page.getWidth() + " " + page.isShown() + " " + page.getParent(), 1, clicks[0]);
+		assertEquals(1, clicks[0]);
 		entryCanBePicked(MotionEvent.BUTTON_PRIMARY);
 		assertEquals(1, clicks[0]);
 		// The page's own menu for it.
