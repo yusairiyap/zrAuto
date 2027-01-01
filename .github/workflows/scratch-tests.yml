@@ -15,12 +15,12 @@ jobs:
             filter: --tests "*WatchOnTest" --tests "*AllEffectsStayTest" --tests "*EffectsStayTest" --tests "*EffectsPanelTest" --tests "*PhoneToCarTest" --tests "*SyncCardsTest" --tests "*HomeDrawsTest" --tests "*AlternativesTest" --tests "*SpotifyMissingTest" --tests "*SpotifyOriginalsTest"
           - part: rest
             filter: --tests "*BackupTest" --tests "*BackupCardTest" --tests "*MenusTest" --tests "*BackAndCardsTest" --tests "*YoutubeMusicTest" --tests "*YoutubeChannelTest"
-          - part: car1
-            filter: --tests "*PhoneToCarTest"
-          - part: car2
-            filter: --tests "*PhoneToCarTest" --tests "*WatchOnTest" --tests "*NoConnectionTest"
-          - part: more2
-            filter: --tests "*TwoScreensTest" --tests "*YoutubeAndOfflineTest" --tests "*NoConnectionTest"
+          - part: speaker
+            filter: --tests "*AnotherSpeakerTest" --tests "*PhoneToCarTest"
+          - part: oldcode
+            filter: --tests "*AnotherSpeakerTest" --tests "*PhoneToCarTest"
+          - part: play
+            filter: --tests "*NearTheEndTest" --tests "*PreviousTest" --tests "*QueueEndTest" --tests "*CrossfadeTest" --tests "*OtherAppsSoundTest"
           - part: fit
             filter: --tests "*FitTest"
           - part: start
@@ -29,6 +29,9 @@ jobs:
             filter: --tests "*PlaylistDragTest" --tests "*PlaylistOrderTest" --tests "*NowPlayingWordsTest" --tests "*TwoScreensTest" --tests "*YoutubeAndOfflineTest" --tests "*NoConnectionTest" --tests "*SettingsSearchTest" --tests "*DiscoverTest"
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - if: matrix.part == 'oldcode'
+        run: git fetch -q origin claude/great-goodall-b28622 && git checkout -q a5fa8fff80e2fd3af222bf9ec1ab8ef074030def -- fermata modules
       - uses: actions/setup-java@v4
         with: { java-version: '17', distribution: temurin }
       - uses: gradle/actions/setup-gradle@v4

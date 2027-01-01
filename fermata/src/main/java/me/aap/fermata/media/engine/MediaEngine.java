@@ -153,6 +153,10 @@ public interface MediaEngine extends Closeable {
 		pause();
 	}
 
+	/** The speaker or headphones that were played on went away, and it is paused for that. */
+	default void soundOutputChanged() {
+	}
+
 	/**
 	 * For an engine whose audio effects aren't the platform's (see {@link #supportsAudioEffects()})
 	 * but its own -- the web-hosted YouTube player's in-page equalizer: shows its effects screen and

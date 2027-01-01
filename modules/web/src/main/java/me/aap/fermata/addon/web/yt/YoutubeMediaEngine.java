@@ -954,6 +954,7 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 			DiagnosticLog.log(LogCat.YT, "end ignored: the page is not the player", "id=" + currentVideoId, "how=" + how);
 			return;
 		}
+		endsSeen++;
 		// Repeat One loops whatever video is currently playing, regardless of whether it's part of a
 		// Favorites/Playlist queue (see YoutubeAddon#isRepeatOneEnabled()) -- handled here directly,
 		// short-circuiting before current becomes end/cb.onEngineEnded() runs, so it works the exact
@@ -1335,12 +1336,16 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 		long now = SystemClock.elapsedRealtime();
 		if (now - lastPauseProbeAt < 3000) return;
 		lastPauseProbeAt = now;
-		probePageAfter(currentVideoId, 500, 0);
+		probePageAfter(currentVideoId, endsSeen, 500, 0);
 	}
 
-	private void probePageAfter(final String id, long delayMs, final int attempt) {
+	// How many ends of a song were told. One told since the pause is this pause's: the song may be playing again by now (on repeat),
+	// was taken for over once more at its first half second, and began twice.
+	private int endsSeen;
+
+	private void probePageAfter(final String id, final int ends, long delayMs, final int attempt) {
 		web.postDelayed(() -> {
-			if ((cb.getEngine() != this) || !Objects.equals(id, currentVideoId)) return;
+			if ((cb.getEngine() != this) || !Objects.equals(id, currentVideoId) || (ends != endsSeen)) return;
 			String js = "(function() { try {\n" +
 					"  var v = document.querySelector('video'), p = document.querySelector('#movie_player') || document.querySelector('.html5-video-player');\n" +
 					"  var c = function(n) { return !!(p && p.classList && p.classList.contains(n)); };\n" +
@@ -1353,6 +1358,7 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 					"    document.hidden ? 1 : 0].join('|');\n" +
 					"} catch (x) { return 'error ' + x; } })()";
 			web.evaluateJavascript(js, r -> {
+				if (ends != endsSeen) return;
 				String s = (r == null) ? "" : r.replace("\"", "");
 				String[] a = s.split("\\|");
 				boolean end = false, justEnded = false;
@@ -1380,7 +1386,7 @@ class YoutubeMediaEngine implements MediaEngine, OverlayMenu.SelectionHandler {
 						"front=" + isPageInFront(), "music=" + MusicPlayer.isYoutubeAudioMode());
 				if (end) stuckAtEnd("page pause probe");
 				// The replay screen can come a moment after the pause: one more look when the song had just ended.
-				else if (justEnded && (attempt == 0)) probePageAfter(id, 1500, 1);
+				else if (justEnded && (attempt == 0)) probePageAfter(id, ends, 1500, 1);
 			});
 		}, delayMs);
 	}
