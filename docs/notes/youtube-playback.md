@@ -41,6 +41,14 @@ Moved verbatim out of CLAUDE.md so it is only read when a task touches this area
   = fifth optional chip of `updateEffectsChip`) and takes no touches: a tap on the cover opens `LyricsCard` (modal,
   in the look of the timer/playlist picker; tap a line to seek). `Action.LYRICS`: Music tab = show/hide over the
   cover, elsewhere = the card.
+- **Where lyrics come from** (`ytcaptions/LyricsSource`, pref `LYRICS_SOURCE`, Settings > Lyrics; another one for the playing song in the lyrics' language
+  menu, kept in the prefs file `lyrics_source` only when that source has the song): YouTube's captions, or LRCLIB (`ytcaptions/LrcLib`, lrclib.net, open, no key), or
+  the best of both: captions somebody wrote, then LRCLIB, then the auto-generated ones. There are two `CaptionsHub`s: `get()` is the video's captions and always YouTube's (over
+  fullscreen video, the captions panel), `lyrics()` is what the Music tab, `LyricsCard` and Home show; `of(activity)` is the one the Lyrics / Captions button means now. What YouTube answered is
+  kept once for both. LRCLIB is asked by name, so files on the phone have lyrics too: `discover/SongName` reads the artist and the song out of a video's title and channel (a known Spotify
+  original goes first). An entry has to have the same title, and the same artist or the same length; nothing rather than a guess. Timed lines are used as such only when the
+  lengths are at most 3 s apart; otherwise (and for lyrics nobody has timed) `Result.timed` is false: no playing line, no seeking, the lines drift with the song until they are
+  dragged. **lrclib.net could not be reached from the cloud session**: CAPTIONS `lrclib:` lines say what it answered.
 - **One action for lyrics and captions**: `Action.LYRICS` ("Lyrics / Captions") is the only one (`CAPTIONS` is gone);
   `LyricsCard#action` decides: fullscreen video = captions on/off, Music tab = lyrics over the cover on/off, anywhere
   else = the card. `ActionFabMediator.labelFor/iconFor` and the All in One tile follow `isVideoMode()`. A vertical drag

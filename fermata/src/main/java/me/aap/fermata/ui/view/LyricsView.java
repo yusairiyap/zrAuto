@@ -33,7 +33,7 @@ import me.aap.fermata.ytcaptions.YtCaptions.Cue;
 import me.aap.utils.pref.PreferenceStore;
 
 /**
- * The captions of the playing YouTube video as lyrics: the line being sung is big and bright, the
+ * The lyrics of the playing song (see LyricsSource for where they are from): the line being sung is big and bright, the
  * one before it dim and fading away upwards, the next ones dimmer the further they are, gone after
  * the third. When the line changes the lines glide up (the highlight moves with them) rather than
  * jump. Drawn in one pass instead of as list rows so that the fade, the glide and the highlight are
@@ -85,6 +85,9 @@ public final class LyricsView extends View implements CaptionsHub.Listener, Pref
 	private boolean listening;
 	// Scrubbing.
 	private boolean browsing;
+	/** Lines without the song's times: none is the playing one, they move slowly along with the song until they are moved by hand. */
+	private boolean untimed;
+	private boolean moved;
 	private float browseStartCenter;
 	private float downX;
 	private float downY;
@@ -211,13 +214,13 @@ public final class LyricsView extends View implements CaptionsHub.Listener, Pref
 			// What it missed while it was away.
 			applyStyle();
 			if (!previewMode) {
-				CaptionsHub.get().acquire(activity, this);
+				CaptionsHub.lyrics().acquire(activity, this);
 				sync(false);
 			}
 		} else if (!visible && listening) {
 			listening = false;
 			activity.getPrefs().removeBroadcastListener(this);
-			if (!previewMode) CaptionsHub.get().release(this);
+			if (!previewMode) CaptionsHub.lyrics().release(this);
 			if (glide != null) glide.cancel();
 			if (settle != null) settle.cancel();
 			browsing = false;
@@ -233,11 +236,12 @@ public final class LyricsView extends View implements CaptionsHub.Listener, Pref
 	@Override
 	public void onCaptionsTick(CaptionsHub hub) {
 		if (browsing || (hub.getState() != CaptionsHub.State.READY)) return;
-		moveTo(hub.getIndex(), true);
+		if (untimed) drift(hub);
+		else moveTo(hub.getIndex(), true);
 	}
 
 	private void sync(boolean animate) {
-		CaptionsHub hub = CaptionsHub.get();
+		CaptionsHub hub = CaptionsHub.lyrics();
 		CaptionsHub.State s = hub.getState();
 		if (s == CaptionsHub.State.READY) {
 			List<Cue> list = hub.getCues();
@@ -247,9 +251,15 @@ public final class LyricsView extends View implements CaptionsHub.Listener, Pref
 				laidOutWidth = -1;
 				if (glide != null) glide.cancel();
 				pos = index = -1;
+				moved = false;
 			}
 			setStatus(null, false);
-			if (!browsing) moveTo(hub.getIndex(), animate);
+			if (untimed == hub.isTimed()) {
+				untimed = !hub.isTimed();
+				pos = index = -1;
+			}
+			if (untimed) drift(hub);
+			else if (!browsing) moveTo(hub.getIndex(), animate);
 		} else {
 			cues.clear();
 			laidOutWidth = -1;
@@ -264,6 +274,15 @@ public final class LyricsView extends View implements CaptionsHub.Listener, Pref
 				default -> setStatus(getContext().getString(R.string.lyrics_not_available), false);
 			}
 		}
+		invalidate();
+	}
+
+	/** Lines without times: as far down as the song is. */
+	private void drift(CaptionsHub hub) {
+		if (browsing || moved) return;
+		float p = hub.getProgress() * Math.max(0, cues.size() - 1);
+		if (p == pos) return;
+		pos = p;
 		invalidate();
 	}
 
@@ -361,6 +380,8 @@ public final class LyricsView extends View implements CaptionsHub.Listener, Pref
 	public void endBrowse(float vy) {
 		if (!browsing) return;
 		float travel = centerAt(pos) - vy * 0.12f;
+		// They stay where they were left: nothing tells where the song is in them.
+		if (untimed) moved = true;
 		int target = Math.round(posForCenter(travel));
 		target = Math.max(0, Math.min(cues.size() - 1, target));
 		int to = target;
@@ -385,9 +406,9 @@ public final class LyricsView extends View implements CaptionsHub.Listener, Pref
 			public void onAnimationEnd(android.animation.Animator animation) {
 				if (cancelled) return;
 				pos = to;
-				index = to;
+				index = untimed ? -1 : to;
 				browsing = false;
-				if (!previewMode) CaptionsHub.get().seekTo(to);
+				if (!previewMode && !untimed) CaptionsHub.lyrics().seekTo(to);
 				invalidate();
 			}
 		});
@@ -486,14 +507,14 @@ public final class LyricsView extends View implements CaptionsHub.Listener, Pref
 		float anchor = h * 0.42f;
 		float scroll = centerAt(pos);
 		int n = layouts.length;
-		int from = Math.max(0, (int) Math.floor(pos) - 2);
-		int to = Math.min(n - 1, (int) Math.ceil(pos) + 4);
+		int from = Math.max(0, (int) Math.floor(pos) - (untimed ? 12 : 2));
+		int to = Math.min(n - 1, (int) Math.ceil(pos) + (untimed ? 16 : 4));
 		float fade = Math.min(h * 0.22f, 80 * density);
 		for (int i = from; i <= to; i++) {
 			float d = i - pos;
-			float a = alphaFor(d);
+			float a = untimed ? 0.9f : alphaFor(d);
 			if (a <= 0.01f) continue;
-			float act = Math.max(0f, 1f - Math.abs(d));
+			float act = untimed ? 0f : Math.max(0f, 1f - Math.abs(d));
 			float s = 1f + ACTIVE_ZOOM * act;
 			float y = centers[i] - scroll + anchor;
 			// Softly out at the view's own top and bottom edges rather than cut.
@@ -521,7 +542,7 @@ public final class LyricsView extends View implements CaptionsHub.Listener, Pref
 			c.restore();
 		}
 		paint.clearShadowLayer();
-		if (browsing) drawBrowseTime(c, w, h);
+		if (browsing && !untimed) drawBrowseTime(c, w, h);
 	}
 
 	/** While scrubbing: the time of the line at the highlight, in a pill at the bottom. */

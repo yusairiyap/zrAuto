@@ -49,6 +49,7 @@
     <item name="fab_app_settings" type="id" />
     <item name="captions_fragment" type="id" />
     <item name="lyrics_fragment" type="id" />
+    <item name="lyrics_menu_source" type="id" />
     <item name="fab_change_action" type="id" />
     <item name="fab_remove_button" type="id" />
     <item name="info_overlay_fragment" type="id" />

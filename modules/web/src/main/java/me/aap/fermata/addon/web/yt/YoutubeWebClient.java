@@ -1,9 +1,11 @@
 package me.aap.fermata.addon.web.yt;
 
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import me.aap.fermata.addon.web.FermataWebClient;
 import me.aap.fermata.addon.web.WebBrowserFragment;
@@ -32,5 +34,12 @@ public class YoutubeWebClient extends FermataWebClient {
 		}
 
 		return false;
+	}
+
+	@Nullable
+	@Override
+	public WebResourceResponse shouldInterceptRequest(@NonNull WebView view, @NonNull WebResourceRequest request) {
+		WebResourceResponse r = WatchReports.answer(request);
+		return (r != null) ? r : super.shouldInterceptRequest(view, request);
 	}
 }

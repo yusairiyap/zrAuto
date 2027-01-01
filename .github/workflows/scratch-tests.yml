@@ -2,44 +2,35 @@ name: Scratch tests
 on:
   push:
     branches: [scratch/alternatives-tests]
-permissions:
-  contents: write
 jobs:
   tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          - part: speaker
-            filter: --tests "*AnotherSpeakerTest"
-          - part: phonecar
-            filter: --tests "*PhoneToCarTest"
-          - part: phonecar2
-            filter: --tests "*PhoneToCarTest" --tests "*AnotherSpeakerTest"
+          - part: new
+            filter: --tests "*.discover.*" --tests "*.lastfm.*" --tests "*.ytcaptions.*" --tests "*.backup.*" --tests "*SettingsSearchTest"
+          - part: ui
+            filter: --tests "*.ui.*"
+          - part: playback
+            filter: --tests "*.playback.*" --tests "*.media.*" --tests "*.engine.*"
+          - part: rest
+            filter: --tests "*.addon.*" --tests "*.provider.*" --tests "*.share.*" --tests "*.spotify.*" --tests "*.ytdl.*"
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      - if: matrix.part == 'oldcode'
-        run: git fetch -q origin claude/great-goodall-b28622 && git checkout -q origin/claude/great-goodall-b28622 -- fermata modules
       - uses: actions/setup-java@v4
         with: { java-version: '17', distribution: temurin }
       - uses: gradle/actions/setup-gradle@v4
       - name: Tests
         run: |
           chmod +x gradlew tools/gw tools/setup.sh
-          export SHOTS=$PWD/build/pictures; mkdir -p "$SHOTS"
           r=0
-          ( sleep 170; for k in 1 2; do for p in $(pgrep -f 'Gradle Test Executor'); do jstack $p | awk '/"SDK 34 Main Thread"/{f=1} f&&/^$/{f=0} f' > /tmp/js; (head -14 /tmp/js; echo ---; grep -E "me.aap" /tmp/js | head -16) | tr '\n' '~' > /tmp/one; echo "::warning::PICKER $(cut -c1-3500 /tmp/one)"; done; sleep 20; done; pkill -9 -f 'Gradle Test Executor' ) &
           tools/gw app-tests ${{ matrix.filter }} || r=$?
-          grep -rhoE "PICKER.*" build/gw.log | sort -u | head -8 | while read -r l; do echo "::warning::$l"; done
-          echo "::warning::FAILS $(grep -aE '^[A-Za-z]+Test > .* FAILED' -A1 build/gw.log | cut -c1-260 | tr '\n' '~')"
-          if [ $r != 0 ]; then grep -aE "^[A-Za-z].* > .* FAILED|error:|tests completed" -A12 build/gw.log | head -60 | while read -r l; do echo "::error::$l"; done; fi
-          if [ "${{ matrix.part }}" = cards ]; then
-            git fetch origin
-            git checkout --orphan scratch/alternatives-pictures; git rm -rqf --cached .
-            git -c user.name=ci -c user.email=ci@localhost add -f build/gw.log build/pictures
-            git -c user.name=ci -c user.email=ci@localhost commit -qm "Pictures of a test run"
-            git push -f origin scratch/alternatives-pictures
+          echo "::warning::DONE exit=$r $(grep -aoE '[0-9]+ tests completed[^~]*' build/gw.log | tail -1)"
+          if [ $r != 0 ]; then
+            grep -aE "^[A-Za-z].* > .* FAILED" -A8 build/gw.log | cut -c1-400 | paste -sd'~' | sed 's/~--~/\n/g' | head -30 | while read -r l; do echo "::error::$l"; done
+            grep -aE "error:|warning: \[|FAILURE|What went wrong" -A3 build/gw.log | cut -c1-300 | head -40 | while read -r l; do echo "::error::$l"; done
           fi
           exit $r

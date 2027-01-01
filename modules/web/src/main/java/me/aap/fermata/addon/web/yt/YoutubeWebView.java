@@ -207,6 +207,7 @@ public class YoutubeWebView extends FermataWebView {
 		super.init(addon, webClient, chromeClient);
 		// Before any page loads, a restored one included.
 		ensureEarlyFade();
+		WatchReports.watchServiceWorker();
 	}
 
 	@Override

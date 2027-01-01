@@ -123,8 +123,11 @@ abstract class Pictures extends ScreenTest {
 			listCover(get(i.getIconUri()).toString(), art);
 		}
 		((VideoTitleCache) AddonManager.get().getAddon(VideoTitleCache.YOUTUBE_ADDON_CLASS)).cacheVideoInfo(info);
-		captions.put(SONGS[0][2], DemoLyrics.of(4000, LYRICS));
-		captions.put(SONGS[5][2], DemoLyrics.of(4000, SEA_LYRICS));
+		LruCache<String, Object> lyrics = ReflectionHelpers.getField(CaptionsHub.lyrics(), "cache");
+		for (LruCache<String, Object> c : List.of(captions, lyrics)) {
+			c.put(SONGS[0][2], DemoLyrics.of(4000, LYRICS));
+			c.put(SONGS[5][2], DemoLyrics.of(4000, SEA_LYRICS));
+		}
 		String[] names = {"Road trip", "Rainy evening", "Sunday slow", "Gym", "Long way home"};
 		for (int i = 0; i < names.length; i++) {
 			Playlist pl = get(a.getLib().getPlaylists().addItem(names[i]));

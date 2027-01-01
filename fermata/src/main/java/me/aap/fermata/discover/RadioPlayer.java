@@ -610,7 +610,7 @@ public final class RadioPlayer extends SongStore {
 
 	/** Nothing of what is played is kept then. */
 	private static boolean isPrivate() {
-		return me.aap.fermata.ui.activity.MainActivityPrefs.get().isPrivateModeEnabled();
+		return PrivateListening.isActive();
 	}
 
 	private void remember(Song s) {

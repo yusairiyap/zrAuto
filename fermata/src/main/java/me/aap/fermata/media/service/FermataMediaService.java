@@ -58,6 +58,7 @@ import me.aap.fermata.addon.AddonManager;
 import me.aap.fermata.addon.FermataAddon;
 import me.aap.fermata.addon.FermataMediaServiceAddon;
 import me.aap.fermata.discover.Discover;
+import me.aap.fermata.lastfm.Scrobbler;
 import me.aap.fermata.media.lib.DefaultMediaLib;
 import me.aap.fermata.media.lib.MediaLib;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
@@ -100,6 +101,7 @@ public class FermataMediaService extends MediaBrowserServiceCompat {
 	private MediaSessionCompat session;
 	MediaSessionCallback callback;
 	private Discover discover;
+	private Scrobbler scrobbler;
 	/** Android Auto's own media screen. */
 	CarBrowser carBrowser;
 
@@ -137,6 +139,7 @@ public class FermataMediaService extends MediaBrowserServiceCompat {
 		callback.onPrepare();
 		session.setCallback(callback);
 		discover = new Discover(callback);
+		scrobbler = new Scrobbler(callback);
 		carBrowser = new CarBrowser(this, lib, callback);
 
 		Intent mediaButtonIntent =
@@ -167,6 +170,7 @@ public class FermataMediaService extends MediaBrowserServiceCompat {
 		intentReceiver = null;
 		carBrowser.close();
 		discover.close();
+		scrobbler.close();
 		callback.close();
 		session.release();
 		Log.d("FermataMediaService destroyed");

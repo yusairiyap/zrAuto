@@ -48,7 +48,7 @@ public abstract class ActionFabMediator implements FloatingButton.Mediator,
 			Action.POWER_USAGE, Action.POWER_SAVER, Action.AMBIENCE, Action.AMBIENCE_TOGGLE,
 			Action.SETTINGS, Action.SHARE_VIDEO, Action.COVER_HIDE, Action.SLEEP, Action.SLEEP_TOGGLE,
 			Action.CAPTIONS_SETTINGS, Action.SNAPSHOT, Action.OFFLINE_TOGGLE, Action.GO_TO_CHANNEL,
-			Action.START_RADIO);
+			Action.START_RADIO, Action.PRIVATE_LISTENING, Action.LASTFM_TOGGLE);
 
 	private final Pref<IntSupplier> actionPref;
 	@Nullable
@@ -84,7 +84,7 @@ public abstract class ActionFabMediator implements FloatingButton.Mediator,
 		if (me.aap.fermata.addon.ambience.AmbienceAddon.isEnabled()) {
 			me.aap.fermata.addon.ambience.AmbienceEngine.get().removeListener(ambienceListener);
 		}
-		me.aap.fermata.ytcaptions.CaptionsHub.get().release(captionsListener);
+		releaseCaptions(null);
 		if (fab == fb) fab = null;
 	}
 
@@ -115,6 +115,7 @@ public abstract class ActionFabMediator implements FloatingButton.Mediator,
 				public void onPlayableChanged(me.aap.fermata.media.lib.MediaLib.PlayableItem oldItem,
 																			me.aap.fermata.media.lib.MediaLib.PlayableItem newItem) {
 					me.aap.fermata.ytcaptions.CaptionsHub.get().poke();
+					me.aap.fermata.ytcaptions.CaptionsHub.lyrics().poke();
 					FloatingButton fb = fab;
 					if (fb != null) updateIcon(fb);
 				}
@@ -128,7 +129,9 @@ public abstract class ActionFabMediator implements FloatingButton.Mediator,
 	private final me.aap.utils.pref.PreferenceStore.Listener switchListener = (store, prefs) -> {
 		FloatingButton fb = fab;
 		if ((fb != null) && (prefs.contains(MainActivityPrefs.LYRICS_ON) ||
-				prefs.contains(MainActivityPrefs.CAPTIONS_ON) || prefs.contains(MainActivityPrefs.COVER_HIDDEN))) {
+				prefs.contains(MainActivityPrefs.CAPTIONS_ON) || prefs.contains(MainActivityPrefs.COVER_HIDDEN) ||
+				prefs.contains(me.aap.fermata.discover.PrivateListening.ON) || prefs.contains(me.aap.fermata.lastfm.LastFmPrefs.SCROBBLE) ||
+				prefs.contains(me.aap.fermata.lastfm.LastFmPrefs.LOGGED_IN))) {
 			updateIcon(fb);
 		}
 	};
@@ -142,6 +145,14 @@ public abstract class ActionFabMediator implements FloatingButton.Mediator,
 				}
 			};
 
+	/** The button follows the captions over fullscreen video and the lyrics elsewhere, never both. */
+	private void releaseCaptions(@Nullable me.aap.fermata.ytcaptions.CaptionsHub but) {
+		var c = me.aap.fermata.ytcaptions.CaptionsHub.get();
+		var l = me.aap.fermata.ytcaptions.CaptionsHub.lyrics();
+		if (c != but) c.release(captionsListener);
+		if (l != but) l.release(captionsListener);
+	}
+
 	/** The switch the lyrics / captions action flips: captions over fullscreen video, else the lyrics. */
 	public static boolean lyricsSwitchOn(MainActivityDelegate a) {
 		return a.getPrefs().getBooleanPref(a.isVideoMode() ? MainActivityPrefs.CAPTIONS_ON :
@@ -152,8 +163,13 @@ public abstract class ActionFabMediator implements FloatingButton.Mediator,
 		MainActivityDelegate a = MainActivityDelegate.get(fb.getContext());
 		Action action = Action.get(a.getPrefs().getIntPref(MainActivityPrefs.fab(a, actionPref)));
 		// Only a lyrics / captions button keeps the captions hub running.
-		if (action == Action.LYRICS) me.aap.fermata.ytcaptions.CaptionsHub.get().acquire(a, captionsListener);
-		else me.aap.fermata.ytcaptions.CaptionsHub.get().release(captionsListener);
+		if (action == Action.LYRICS) {
+			me.aap.fermata.ytcaptions.CaptionsHub hub = me.aap.fermata.ytcaptions.CaptionsHub.of(a);
+			releaseCaptions(hub);
+			hub.acquire(a, captionsListener);
+		} else {
+			releaseCaptions(null);
+		}
 		if (action == Action.QUALITY) {
 			// The quality in use as its icon ("720p", "Auto"), like the All in One tile's; asked
 			// afresh now and then, the icon redrawn when it changes.
@@ -168,7 +184,7 @@ public abstract class ActionFabMediator implements FloatingButton.Mediator,
 		fb.setImageResource(iconFor(a, action));
 		// Lyrics / captions: dimmed while they are off, and while what plays has none (or not known yet).
 		boolean dimmed = (action == Action.LYRICS) && (!lyricsSwitchOn(a) ||
-				me.aap.fermata.ytcaptions.CaptionsHub.get().isDimmed(a));
+				me.aap.fermata.ytcaptions.CaptionsHub.of(a).isDimmed(a));
 		// The captions settings button is dimmed while captions are off, like the captions button.
 		if (action == Action.CAPTIONS_SETTINGS) dimmed = !a.getPrefs().getBooleanPref(MainActivityPrefs.CAPTIONS_ON);
 		// The ambience on/off button is dimmed while nothing is playing.
@@ -181,6 +197,9 @@ public abstract class ActionFabMediator implements FloatingButton.Mediator,
 			dimmed = !me.aap.fermata.addon.sleep.SleepAddon.isEnabled() ||
 					!me.aap.fermata.addon.sleep.SleepTracker.get().isActive();
 		}
+		// So are the switches for private listening and for what goes to Last.fm while they are off.
+		if (action == Action.PRIVATE_LISTENING) dimmed = !me.aap.fermata.discover.PrivateListening.isSwitchedOn();
+		if (action == Action.LASTFM_TOGGLE) dimmed = !me.aap.fermata.lastfm.LastFm.isScrobbling();
 		fb.setImageAlpha(dimmed ? 100 : 255);
 	}
 
@@ -214,6 +233,8 @@ public abstract class ActionFabMediator implements FloatingButton.Mediator,
 		if (action == Action.SHARE_VIDEO) return R.drawable.share;
 		if (action == Action.GO_TO_CHANNEL) return R.drawable.account;
 		if (action == Action.START_RADIO) return R.drawable.radio;
+		if (action == Action.PRIVATE_LISTENING) return R.drawable.private_listening;
+		if (action == Action.LASTFM_TOGGLE) return R.drawable.scrobble;
 		if (action == Action.COVER_HIDE) return me.aap.fermata.ui.view.CoverHide.isOn() ?
 				R.drawable.cover_hidden : R.drawable.visibility;
 		if ((action == Action.AMBIENCE) || (action == Action.AMBIENCE_TOGGLE)) return R.drawable.ambience;
@@ -293,6 +314,7 @@ public abstract class ActionFabMediator implements FloatingButton.Mediator,
 						addAction(a, fb, sb, Action.FULLSCREEN_TOGGLE, 3);
 						addAction(a, fb, sb, Action.AUDIO_EFFECTS, 4);
 						addAction(a, fb, sb, Action.SLEEP_TIMER, 5);
+						if (me.aap.fermata.lastfm.LastFm.isLoggedIn()) addAction(a, fb, sb, Action.LASTFM_TOGGLE, 6);
 					});
 			category(a, fb, b, R.id.fab_cat_screen, R.drawable.dim_screen, R.string.fab_cat_screen,
 					sb -> {
@@ -302,9 +324,10 @@ public abstract class ActionFabMediator implements FloatingButton.Mediator,
 						addAction(a, fb, sb, Action.PRIVATE_MODE_TOGGLE, 1);
 						addSettings(a, sb, R.id.private_mode_settings, R.drawable.private_mode,
 								R.string.private_mode_settings, SettingsFragment.SHOW_PRIVATE_MODE_SETTINGS);
-						addAction(a, fb, sb, Action.COVER_HIDE, 2);
-						addAction(a, fb, sb, Action.SNAPSHOT, 3);
-						addAction(a, fb, sb, Action.OFFLINE_TOGGLE, 4);
+						addAction(a, fb, sb, Action.PRIVATE_LISTENING, 2);
+						addAction(a, fb, sb, Action.COVER_HIDE, 3);
+						addAction(a, fb, sb, Action.SNAPSHOT, 4);
+						addAction(a, fb, sb, Action.OFFLINE_TOGGLE, 5);
 					});
 			category(a, fb, b, R.id.fab_cat_library, R.drawable.favorite, R.string.fab_cat_library,
 					sb -> {
