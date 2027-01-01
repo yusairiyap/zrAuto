@@ -110,6 +110,11 @@ public class DesktopTest extends Pictures {
 				(buttons == 0) ? InputDevice.SOURCE_TOUCHSCREEN : InputDevice.SOURCE_MOUSE, 0);
 		// As the system does it: the window's own place is taken off, the raw one stays.
 		e.offsetLocation(-winX, -winY);
+		// A mouse's touch is given out by where the cursor is, which Robolectric leaves empty.
+		if (buttons != 0) {
+			ReflectionHelpers.callInstanceMethod(e, "setCursorPosition", ReflectionHelpers.ClassParameter.from(float.class, x),
+					ReflectionHelpers.ClassParameter.from(float.class, y));
+		}
 		assertEquals(x, e.getX(), 0.5f);
 		assertEquals(x + winX, e.getRawX(), 0.5f);
 		if ((action == MotionEvent.ACTION_DOWN) || (action == MotionEvent.ACTION_UP)) a.getAppActivity().getWindow().getCallback().dispatchTouchEvent(e);
@@ -213,10 +218,12 @@ public class DesktopTest extends Pictures {
 		// Over the tab, under the menus.
 		((ViewGroup) a.findViewById(R.id.main_activity)).addView(page, new ViewGroup.LayoutParams(1400, 900));
 		run(300);
-		page.layout(0, 0, 1400, 900);
+		// Robolectric's web view has no size.
+		ReflectionHelpers.setField(View.class, page, "mRight", 1400);
+		ReflectionHelpers.setField(View.class, page, "mBottom", 900);
 		Rect r = new Rect(0, 0, 1400, 900);
 		click(r.centerX(), r.centerY(), MotionEvent.BUTTON_PRIMARY);
-		assertEquals(page.getWidth() + " " + page.isShown() + " " + page.getParent(), 1, clicks[0]);
+		assertEquals(1, clicks[0]);
 		entryCanBePicked(MotionEvent.BUTTON_PRIMARY);
 		assertEquals(1, clicks[0]);
 		// The page's own menu for it.
