@@ -29,6 +29,7 @@ import android.os.Environment;
 import android.app.PictureInPictureParams;
 import android.util.Rational;
 import android.graphics.Rect;
+import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
@@ -279,6 +280,8 @@ public class MainActivity extends SplitCompatActivityBase
 			// Whatever the gesture before left.
 			menuTapSwallowed = false;
 			rightClick = false;
+			mouseOnPage = ev.isFromSource(InputDevice.SOURCE_MOUSE) &&
+					RightClick.isPage(getWindow().getDecorView(), ev.getX(), ev.getY());
 			if (focusRing != null) focusRing.hide();
 		}
 		// Places are compared in the window's own coordinates, which a view's getGlobalVisibleRect is in too: the raw ones are the
@@ -349,11 +352,20 @@ public class MainActivity extends SplitCompatActivityBase
 	/** A right click was dealt with, and the button is still down. */
 	private boolean rightClick;
 
-	/** The button itself is reported apart from the touch, which a web page listens to: not for a click dealt with already. */
+	/** The mouse button went down on a web page, and not on something over it. */
+	private boolean mouseOnPage;
+
+	/**
+	 * A mouse's button is reported a second time, apart from the touch, and that is what a web page clicks by. It goes to whatever
+	 * under the pointer wants it, through a menu, a card or a button drawn over the page: only for a click on the page itself.
+	 */
 	@Override
 	public boolean dispatchGenericMotionEvent(MotionEvent ev) {
 		int action = ev.getActionMasked();
-		if (rightClick && ((action == MotionEvent.ACTION_BUTTON_PRESS) || (action == MotionEvent.ACTION_BUTTON_RELEASE))) return true;
+		if (((action == MotionEvent.ACTION_BUTTON_PRESS) || (action == MotionEvent.ACTION_BUTTON_RELEASE)) &&
+				(rightClick || menuTapSwallowed || !mouseOnPage)) {
+			return true;
+		}
 		return super.dispatchGenericMotionEvent(ev);
 	}
 

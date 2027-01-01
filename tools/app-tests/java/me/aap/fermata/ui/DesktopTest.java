@@ -14,6 +14,7 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.webkit.WebView;
 import android.widget.EditText;
 import android.widget.TextView;
 
@@ -110,14 +111,17 @@ public class DesktopTest extends Pictures {
 		e.offsetLocation(-winX, -winY);
 		assertEquals(x, e.getX(), 0.5f);
 		assertEquals(x + winX, e.getRawX(), 0.5f);
-		a.getAppActivity().getWindow().getCallback().dispatchTouchEvent(e);
+		if ((action == MotionEvent.ACTION_DOWN) || (action == MotionEvent.ACTION_UP)) a.getAppActivity().getWindow().getCallback().dispatchTouchEvent(e);
+		else a.getAppActivity().getWindow().getCallback().dispatchGenericMotionEvent(e);
 		e.recycle();
 	}
 
 	private void click(float x, float y, int buttons) {
 		long down = SystemClock.uptimeMillis();
 		send(MotionEvent.ACTION_DOWN, down, x, y, buttons);
+		if (buttons != 0) send(MotionEvent.ACTION_BUTTON_PRESS, down, x, y, buttons);
 		run(40);
+		if (buttons != 0) send(MotionEvent.ACTION_BUTTON_RELEASE, down, x, y, buttons);
 		send(MotionEvent.ACTION_UP, down, x, y, buttons);
 		run(500);
 	}
@@ -163,8 +167,17 @@ public class DesktopTest extends Pictures {
 	private void entryCanBePicked(int buttons) {
 		String[] picked = menu();
 		OverlayMenuItem i = a.getActiveMenu().getItems().get(1);
-		click((View) i, buttons);
-		assertEquals("Entry 1", picked[0]);
+		Rect ir = new Rect(), mr = new Rect();
+		((View) i).getGlobalVisibleRect(ir);
+		((View) a.getActiveMenu()).getGlobalVisibleRect(mr);
+		long down = SystemClock.uptimeMillis();
+		send(MotionEvent.ACTION_DOWN, down, ir.centerX(), ir.centerY(), buttons);
+		String info = "item " + ir + " menu " + mr + " active " + a.getActiveMenu() + " pressed " + ((View) i).isPressed();
+		run(150);
+		info += " then " + ((View) i).isPressed() + " " + a.getActiveMenu();
+		send(MotionEvent.ACTION_UP, down, ir.centerX(), ir.centerY(), buttons);
+		run(500);
+		assertEquals(info, "Entry 1", picked[0]);
 		assertNull(a.getActiveMenu());
 
 		// Beside it: it closes, and what is there is not clicked.
@@ -189,6 +202,31 @@ public class DesktopTest extends Pictures {
 		winY = WIN_Y;
 		entryCanBePicked(0);
 		entryCanBePicked(MotionEvent.BUTTON_PRIMARY);
+	}
+
+	/** A page hears of the mouse's button apart from the touch, also through what is drawn over it. */
+	@Test
+	public void aClickOnAMenuDoesNotReachThePageUnderIt() {
+		int[] clicks = new int[1];
+		WebView page = new WebView(a.getContext()) {
+			@Override
+			public boolean onGenericMotionEvent(MotionEvent e) {
+				if (e.getActionMasked() == MotionEvent.ACTION_BUTTON_PRESS) clicks[0]++;
+				return true;
+			}
+		};
+		ViewGroup body = a.getBody();
+		body.addView(page, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+		run(300);
+		Rect r = new Rect();
+		assertTrue(page.getGlobalVisibleRect(r));
+		click(r.centerX(), r.centerY(), MotionEvent.BUTTON_PRIMARY);
+		assertEquals(1, clicks[0]);
+		entryCanBePicked(MotionEvent.BUTTON_PRIMARY);
+		assertEquals(1, clicks[0]);
+		// The page's own menu for it.
+		click(r.centerX(), r.centerY(), MotionEvent.BUTTON_SECONDARY);
+		assertEquals(2, clicks[0]);
 	}
 
 	@Test
@@ -273,11 +311,8 @@ public class DesktopTest extends Pictures {
 		// Opens the tab's own filter, with the cursor in it.
 		assertTrue(key(KeyEvent.KEYCODE_F, KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON));
 		run(500);
-		EditText filter = a.getToolBar().getFilter();
-		assertTrue(a.getCurrentFocus() + " on " + a.getActiveFragment() + ", filter " + filter + " " +
-				((filter == null) ? "" : filter.isFocused() + " " + filter.isFocusable() + " " + filter.isFocusableInTouchMode()),
-				a.getCurrentFocus() instanceof EditText);
-		EditText t = (EditText) a.getCurrentFocus();
+		assertTrue(String.valueOf(root().findFocus()), root().findFocus() instanceof EditText);
+		EditText t = (EditText) root().findFocus();
 		key(KeyEvent.KEYCODE_J, 0);
 		key(KeyEvent.KEYCODE_SPACE, 0);
 		key(KeyEvent.KEYCODE_F, 0);
