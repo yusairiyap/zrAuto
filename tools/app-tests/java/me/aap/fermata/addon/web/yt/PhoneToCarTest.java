@@ -499,11 +499,15 @@ public class PhoneToCarTest {
 		assertEquals("sent to another tab", R.id.home_fragment, phone.getActiveFragmentId());
 	}
 
+	private void repeatTheSong() {
+		MusicTrackItem t = MusicPlayer.getQueue(phone).getPlayOrder().get(0);
+		t.getParent().getPrefs().setRepeatItemPref(t.getId());
+	}
+
 	/** The song on repeat: it pauses at its end, ends and is played again. The look at that pause, half a second later, is not one more end. */
 	@Test
 	public void onRepeatItBeginsOnce() {
-		MusicTrackItem t = MusicPlayer.getQueue(phone).getPlayOrder().get(0);
-		t.getParent().getPrefs().setRepeatItemPref(t.getId());
+		repeatTheSong();
 		page.looksLike = "1|0|0|0|0.1|205|1|1|0";
 		eng.paused();
 		eng.ended();
@@ -518,10 +522,11 @@ public class PhoneToCarTest {
 	/** One that stopped with no end told is taken for over, as before. */
 	@Test
 	public void aStopAtTheEndIsAnEnd() {
+		repeatTheSong();
 		page.looksLike = "2|0|0|1|0.0|205|1|1|0";
 		eng.paused();
 		run(1000);
-		assertEquals(TWO, page.addon.getPendingVideoId());
+		assertEquals(1, page.replayed);
 	}
 
 	/** Without a car the video is the page's own, as ever. */
