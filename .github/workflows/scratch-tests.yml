@@ -15,18 +15,10 @@ jobs:
             filter: --tests "*AnotherSpeakerTest" --tests "*PhoneToCarTest"
           - part: oldcode
             filter: --tests "*AnotherSpeakerTest" --tests "*PhoneToCarTest"
-          - part: xnew1
-            filter: --tests "*CrossfadeTest" --tests "*PreviousTest" --tests "*NearTheEndTest"
-          - part: xnew2
-            filter: --tests "*CrossfadeTest" --tests "*PreviousTest" --tests "*NearTheEndTest"
-          - part: xnew3
-            filter: --tests "*CrossfadeTest" --tests "*PreviousTest" --tests "*NearTheEndTest"
-          - part: xold1
-            filter: --tests "*CrossfadeTest" --tests "*PreviousTest" --tests "*NearTheEndTest"
-          - part: xold2
-            filter: --tests "*CrossfadeTest" --tests "*PreviousTest" --tests "*NearTheEndTest"
-          - part: xold3
-            filter: --tests "*CrossfadeTest" --tests "*PreviousTest" --tests "*NearTheEndTest"
+          - part: speaker2
+            filter: --tests "*AnotherSpeakerTest" --tests "*PhoneToCarTest"
+          - part: speaker3
+            filter: --tests "*AnotherSpeakerTest" --tests "*PhoneToCarTest"
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
