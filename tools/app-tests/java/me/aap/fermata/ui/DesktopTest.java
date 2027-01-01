@@ -171,8 +171,24 @@ public class DesktopTest extends Pictures {
 		String[] picked = menu();
 		OverlayMenuItem i = a.getActiveMenu().getItems().get(1);
 		assertEquals(0f, ((View) a.getActiveMenu()).getTranslationX() + ((View) a.getActiveMenu()).getTranslationY(), 0f);
+		View mv = (View) a.getActiveMenu();
+		StringBuilder s = new StringBuilder("PROBE ");
+		Rect ir = new Rect();
+		((View) i).getGlobalVisibleRect(ir);
+		s.append(ir).append(' ');
+		ViewGroup pg = (ViewGroup) mv.getParent();
+		for (int k = 0; k < pg.getChildCount(); k++) {
+			View c = pg.getChildAt(k);
+			if (c.getVisibility() != View.VISIBLE) continue;
+			s.append(c.getClass().getSimpleName()).append(c == mv ? "*" : "").append(" z").append(c.getZ()).append(' ').append(c.getLeft()).append(',').append(c.getTop()).append('-')
+					.append(c.getRight()).append(',').append(c.getBottom()).append(c.getMatrix().isIdentity()).append(' ').append(ReflectionHelpers.<Boolean>callInstanceMethod(c, "hasIdentityMatrix")).append("; ");
+		}
+		MotionEvent pe = MotionEvent.obtain(1, 1, MotionEvent.ACTION_DOWN, ir.centerX() - mv.getLeft(), ir.centerY() - mv.getTop(), 0);
+		s.append("direct ").append(mv.dispatchTouchEvent(pe)).append(' ').append(a.getActiveMenu() != null);
+		pe.setAction(MotionEvent.ACTION_CANCEL);
+		mv.dispatchTouchEvent(pe);
 		click((View) i, buttons);
-		assertEquals("Entry 1", picked[0]);
+		assertEquals(s.toString(), "Entry 1", picked[0]);
 		assertNull(a.getActiveMenu());
 
 		// Beside it: it closes, and what is there is not clicked.
@@ -213,10 +229,12 @@ public class DesktopTest extends Pictures {
 		// Over the tab, under the menus.
 		((ViewGroup) a.findViewById(R.id.main_activity)).addView(page, new ViewGroup.LayoutParams(1400, 900));
 		run(300);
-		page.layout(0, 0, 1400, 900);
+		// Robolectric's web view has no size.
+		ReflectionHelpers.setField(View.class, page, "mRight", 1400);
+		ReflectionHelpers.setField(View.class, page, "mBottom", 900);
 		Rect r = new Rect(0, 0, 1400, 900);
 		click(r.centerX(), r.centerY(), MotionEvent.BUTTON_PRIMARY);
-		assertEquals(page.getWidth() + " " + page.isShown() + " " + page.getParent(), 1, clicks[0]);
+		assertEquals(1, clicks[0]);
 		entryCanBePicked(MotionEvent.BUTTON_PRIMARY);
 		assertEquals(1, clicks[0]);
 		// The page's own menu for it.
