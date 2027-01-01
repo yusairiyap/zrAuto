@@ -190,6 +190,7 @@ public class MainActivity extends SplitCompatActivityBase
 	protected void onDestroy() {
 		AddonManager.get().removeBroadcastListener(this);
 		all.remove(this);
+		if (pipButtons != null) pipButtons.onPictureInPictureChanged(false);
 		super.onDestroy();
 	}
 
@@ -368,6 +369,7 @@ public class MainActivity extends SplitCompatActivityBase
 			if ((surface != null) && surface.getGlobalVisibleRect(rect) && !rect.isEmpty()) {
 				pb.setSourceRectHint(rect);
 			}
+			PipButtons.add(this, a, pb);
 			enterPictureInPictureMode(pb.build());
 		} catch (Throwable ex) {
 			Log.w(ex, "Failed to enter picture-in-picture");
@@ -378,8 +380,14 @@ public class MainActivity extends SplitCompatActivityBase
 	public void onPictureInPictureModeChanged(boolean pip, @NonNull Configuration cfg) {
 		super.onPictureInPictureModeChanged(pip, cfg);
 		MainActivityDelegate a = getActivityDelegate().peek();
-		if (a != null) a.onPictureInPictureChanged(pip);
+		if (a == null) return;
+		a.onPictureInPictureChanged(pip);
+		if (pipButtons == null) pipButtons = new PipButtons(this, a);
+		pipButtons.onPictureInPictureChanged(pip);
 	}
+
+	@Nullable
+	private PipButtons pipButtons;
 
 	@Override
 	public boolean isCarActivity() {

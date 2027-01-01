@@ -47,6 +47,7 @@ import me.aap.fermata.media.service.MediaSessionCallback;
 import me.aap.fermata.spotify.YoutubeChannel;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.activity.MainActivityPrefs;
+import me.aap.fermata.ui.activity.PipButtons;
 import me.aap.fermata.ui.view.ControlPanelView;
 import me.aap.fermata.ytdl.YtDownloadMenu;
 import me.aap.fermata.ytdl.YtDownloads;
@@ -583,6 +584,7 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 					.setAspectRatio(new Rational(16, 9));
 			Rect hint = pipSourceRect(a);
 			if (hint != null) pb.setSourceRectHint(hint);
+			PipButtons.add(act, a, pb);
 			entered = act.enterPictureInPictureMode(pb.build());
 			DiagnosticLog.log(LogCat.YT, "picture-in-picture", "entered=" + entered);
 		} catch (Exception ex) {
@@ -795,7 +797,8 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 		if (!pipPlayback) return;
 		pipPlayback = false;
 		onPipModeChanged(false);
-		if (BuildConfig.AUTO) return;
+		// Closed by its "play in background" (see PipButtons): it plays on as music.
+		if (BuildConfig.AUTO || MusicPlayer.isYoutubeAudioMode()) return;
 		MainActivityDelegate.getActivityDelegate(getContext()).onSuccess(a -> {
 			FermataServiceUiBinder b = a.getMediaServiceBinder();
 			if (YoutubeMediaEngine.isYoutubeItem(b.getCurrentItem()) && b.isPlaying()) {
