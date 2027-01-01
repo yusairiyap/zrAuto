@@ -105,16 +105,12 @@ public class DesktopTest extends Pictures {
 		c.x = x + winX;
 		c.y = y + winY;
 		c.pressure = c.size = 1;
+		// Not SOURCE_MOUSE: those are given out by where the cursor is, which Robolectric gets wrong inside a moved view.
 		MotionEvent e = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, 1, new MotionEvent.PointerProperties[]{p},
 				new MotionEvent.PointerCoords[]{c}, 0, (action == MotionEvent.ACTION_DOWN) ? buttons : 0, 1, 1, 0, 0,
-				(buttons == 0) ? InputDevice.SOURCE_TOUCHSCREEN : InputDevice.SOURCE_MOUSE, 0);
+				InputDevice.SOURCE_TOUCHSCREEN, 0);
 		// As the system does it: the window's own place is taken off, the raw one stays.
 		e.offsetLocation(-winX, -winY);
-		// A mouse's touch is given out by where the cursor is, which Robolectric leaves empty.
-		if (buttons != 0) {
-			ReflectionHelpers.callInstanceMethod(e, "setCursorPosition", ReflectionHelpers.ClassParameter.from(float.class, x),
-					ReflectionHelpers.ClassParameter.from(float.class, y));
-		}
 		assertEquals(x, e.getX(), 0.5f);
 		assertEquals(x + winX, e.getRawX(), 0.5f);
 		if ((action == MotionEvent.ACTION_DOWN) || (action == MotionEvent.ACTION_UP)) a.getAppActivity().getWindow().getCallback().dispatchTouchEvent(e);

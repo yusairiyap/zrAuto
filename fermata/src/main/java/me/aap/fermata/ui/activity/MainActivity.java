@@ -280,7 +280,8 @@ public class MainActivity extends SplitCompatActivityBase
 			// Whatever the gesture before left.
 			menuTapSwallowed = false;
 			rightClick = false;
-			mouseOnPage = ev.isFromSource(InputDevice.SOURCE_MOUSE) &&
+			// (A touchpad is a mouse by its source only.)
+			mouseOnPage = (ev.isFromSource(InputDevice.SOURCE_MOUSE) || (ev.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE)) &&
 					RightClick.isPage(getWindow().getDecorView(), ev.getX(), ev.getY());
 			if (focusRing != null) focusRing.hide();
 		}
