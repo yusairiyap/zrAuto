@@ -66,6 +66,8 @@ public class DesktopTest extends Pictures {
 		get(pl.addItems(get(folder.getPlayableChildren(false))));
 		a.showFragment(R.id.playlists_fragment);
 		run(1500);
+		// The system leaves it with the first key or click.
+		ReflectionHelpers.setField(ReflectionHelpers.getField(root(), "mAttachInfo"), "mInTouchMode", false);
 	}
 
 	private View root() {
@@ -95,6 +97,7 @@ public class DesktopTest extends Pictures {
 
 	private void send(int action, long down, float x, float y, int buttons) {
 		MotionEvent.PointerProperties p = new MotionEvent.PointerProperties();
+		p.id = 0;
 		p.toolType = (buttons == 0) ? MotionEvent.TOOL_TYPE_FINGER : MotionEvent.TOOL_TYPE_MOUSE;
 		MotionEvent.PointerCoords c = new MotionEvent.PointerCoords();
 		c.x = x + winX;
@@ -270,7 +273,10 @@ public class DesktopTest extends Pictures {
 		// Opens the tab's own filter, with the cursor in it.
 		assertTrue(key(KeyEvent.KEYCODE_F, KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON));
 		run(500);
-		assertTrue(String.valueOf(a.getCurrentFocus()), a.getCurrentFocus() instanceof EditText);
+		EditText filter = a.getToolBar().getFilter();
+		assertTrue(a.getCurrentFocus() + " on " + a.getActiveFragment() + ", filter " + filter + " " +
+				((filter == null) ? "" : filter.isFocused() + " " + filter.isFocusable() + " " + filter.isFocusableInTouchMode()),
+				a.getCurrentFocus() instanceof EditText);
 		EditText t = (EditText) a.getCurrentFocus();
 		key(KeyEvent.KEYCODE_J, 0);
 		key(KeyEvent.KEYCODE_SPACE, 0);
