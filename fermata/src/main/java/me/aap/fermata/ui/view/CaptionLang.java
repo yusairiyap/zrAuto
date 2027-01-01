@@ -12,6 +12,7 @@ import me.aap.fermata.R;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.activity.MainActivityPrefs;
 import me.aap.fermata.ytcaptions.CaptionsHub;
+import me.aap.fermata.ytcaptions.LyricsSource;
 import me.aap.fermata.ytcaptions.YtCaptions;
 
 /**
@@ -34,9 +35,17 @@ public final class CaptionLang {
 	/** The language the lines are in now, e.g. "Korean · auto-generated" or "English (translated)"; the chosen one until known. */
 	public static String current(Context ctx) {
 		MainActivityPrefs p = MainActivityPrefs.get();
-		YtCaptions.Track t = CaptionsHub.get().getTrack();
+		CaptionsHub hub = CaptionsHub.lyrics();
+		YtCaptions.Track t = hub.getTrack();
 		StringBuilder sb = new StringBuilder();
+		if ((t != null) && t.isLrcLib()) {
+			sb.append(t.name);
+			if (!hub.isTimed()) sb.append(" · ").append(ctx.getString(R.string.lyrics_untimed));
+			if (p.getBooleanPref(MainActivityPrefs.CAPTIONS_ROMAJI)) sb.append(" + ").append(ctx.getString(R.string.captions_romaji_short));
+			return sb.toString();
+		}
 		if (t != null) {
+			sb.append("YouTube · ");
 			sb.append(name(ctx, t.language.split("-")[0]));
 			if (t.translatedFrom != null) sb.append(" (").append(ctx.getString(R.string.captions_translated)).append(')');
 			else if (t.generated) sb.append(" · ").append(ctx.getString(R.string.captions_auto_label));
@@ -52,23 +61,23 @@ public final class CaptionLang {
 	/** Sets the language and has the lines fetched again. */
 	public static void setLanguage(String code) {
 		MainActivityPrefs.get().applyStringPref(MainActivityPrefs.CAPTIONS_LANG, code);
-		CaptionsHub.get().invalidate();
+		CaptionsHub.reload();
 	}
 
 	public static void setTranslation(String code) {
 		MainActivityPrefs.get().applyStringPref(MainActivityPrefs.CAPTIONS_TRANSLATION, code);
-		CaptionsHub.get().invalidate();
+		CaptionsHub.reload();
 	}
 
 	public static void toggleRomajiTo(boolean on) {
 		MainActivityPrefs.get().applyBooleanPref(MainActivityPrefs.CAPTIONS_ROMAJI, on);
-		CaptionsHub.get().invalidate();
+		CaptionsHub.reload();
 	}
 
 	public static void toggleRomaji() {
 		MainActivityPrefs p = MainActivityPrefs.get();
 		p.applyBooleanPref(MainActivityPrefs.CAPTIONS_ROMAJI, !p.getBooleanPref(MainActivityPrefs.CAPTIONS_ROMAJI));
-		CaptionsHub.get().invalidate();
+		CaptionsHub.reload();
 	}
 
 	/** A short word for the chip: the language shown now, e.g. "EN" or "KO". */
@@ -109,7 +118,27 @@ public final class CaptionLang {
 		if (a.getContextMenu() instanceof android.view.View v) v.setElevation(40f * v.getResources().getDisplayMetrics().density);
 	}
 
-	/** The menu: language, Latin letters, translation. {@code after} runs when something was changed. */
+	/** Where the lyrics of the song that plays come from; the other ones are looked at first, and only taken if the song is there. */
+	private static void addSources(MainActivityDelegate a, me.aap.utils.ui.menu.OverlayMenu.Builder b, @Nullable Runnable after) {
+		CaptionsHub hub = CaptionsHub.lyrics();
+		String key = hub.getVideoId();
+		if (key == null) return;
+		Context ctx = a.getContext();
+		LyricsSource now = LyricsSource.of(key);
+		b.addItem(R.id.lyrics_menu_source, R.drawable.set_swap_horiz, ctx.getString(R.string.lyrics_source_song)).setSubmenu(s -> {
+			for (LyricsSource l : LyricsSource.values()) {
+				s.addItem(R.id.caption_menu_item, ((l == now) ? "✓  " : "") + ctx.getString(l.title)).setHandler(i -> {
+					hub.use(a, l, found -> {
+						if (!found) TopToast.show(R.drawable.lyrics, R.string.lyrics_source_none, ctx.getString(l.title));
+						if (after != null) after.run();
+					});
+					return true;
+				});
+			}
+		});
+	}
+
+	/** The lyrics' menu: where they come from, language, Latin letters, translation. {@code after} runs when something was changed. */
 	public static void showMenu(MainActivityDelegate a, @Nullable Runnable after) {
 		Context ctx = a.getContext();
 		MainActivityPrefs p = a.getPrefs();
@@ -118,6 +147,7 @@ public final class CaptionLang {
 		raise(a);
 		a.getContextMenu().showFuture(b -> {
 			b.setTitle(current(ctx));
+			addSources(a, b, after);
 			b.addItem(R.id.caption_menu_lang, R.drawable.captions, ctx.getString(R.string.captions_lang)).setSubmenu(s -> {
 				for (String c : CODES) {
 					s.addItem(R.id.caption_menu_item, ((c.equals(lang) ? "✓  " : "") + name(ctx, c))).setHandler(i -> {

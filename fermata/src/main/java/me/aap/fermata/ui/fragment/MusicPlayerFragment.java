@@ -389,7 +389,7 @@ public class MusicPlayerFragment extends MainActivityFragment implements
 			if (!a.getPrefs().getBooleanPref(MainActivityPrefs.LYRICS_ON)) {
 				a.getPrefs().applyBooleanPref(MainActivityPrefs.LYRICS_ON, true);
 			}
-			if (me.aap.fermata.ytcaptions.CaptionsHub.get().getState() ==
+			if (me.aap.fermata.ytcaptions.CaptionsHub.lyrics().getState() ==
 					me.aap.fermata.ytcaptions.CaptionsHub.State.READY) {
 				setLyricsExpanded(true, true);
 			} else {
@@ -705,9 +705,9 @@ public class MusicPlayerFragment extends MainActivityFragment implements
 			// The Info Overlay settings may have changed while this tab was away, and Hide cover too.
 			applyInfoOverlayPrefs();
 			applyCoverHide();
-			me.aap.fermata.ytcaptions.CaptionsHub.get().acquire(a, captionsListener);
+			me.aap.fermata.ytcaptions.CaptionsHub.lyrics().acquire(a, captionsListener);
 		} else {
-			me.aap.fermata.ytcaptions.CaptionsHub.get().release(captionsListener);
+			me.aap.fermata.ytcaptions.CaptionsHub.lyrics().release(captionsListener);
 			BufferingIndicator.removeListener(bufferingListener);
 			a.getMediaSessionCallback().removeBroadcastListener(this);
 			a.getMediaServiceBinder().removeBroadcastListener(this);
@@ -2329,12 +2329,12 @@ public class MusicPlayerFragment extends MainActivityFragment implements
 		page.setAlpha(0f);
 
 		LyricsView lv = new LyricsView(ctx, a, 0xFFFFFFFF, 0xFFFFFFFF, true);
-		lv.setLineListener(i -> me.aap.fermata.ytcaptions.CaptionsHub.get().seekTo(i));
+		lv.setLineListener(i -> me.aap.fermata.ytcaptions.CaptionsHub.lyrics().seekTo(i));
 		// A failed load is tried again with a tap.
 		lv.setOnClickListener(v -> {
-			if (me.aap.fermata.ytcaptions.CaptionsHub.get().getState() ==
+			if (me.aap.fermata.ytcaptions.CaptionsHub.lyrics().getState() ==
 					me.aap.fermata.ytcaptions.CaptionsHub.State.FAILED) {
-				me.aap.fermata.ytcaptions.CaptionsHub.get().invalidate();
+				me.aap.fermata.ytcaptions.CaptionsHub.lyrics().invalidate();
 			}
 		});
 		FrameLayout.LayoutParams llp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -2419,7 +2419,7 @@ public class MusicPlayerFragment extends MainActivityFragment implements
 		FrameLayout p = lyricsPage;
 		View root = getView();
 		if ((p == null) || (root == null) || (expand == lyricsExpanded)) return;
-		if (expand && (me.aap.fermata.ytcaptions.CaptionsHub.get().getState() !=
+		if (expand && (me.aap.fermata.ytcaptions.CaptionsHub.lyrics().getState() !=
 				me.aap.fermata.ytcaptions.CaptionsHub.State.READY)) {
 			return;
 		}
@@ -2493,7 +2493,7 @@ public class MusicPlayerFragment extends MainActivityFragment implements
 		boolean on = want && !unavailable;
 		// The cover shows the lyrics only once there are lines: not while they load, and not for a
 		// track without (no message, no veil), so a track change never flashes either.
-		var hubState = me.aap.fermata.ytcaptions.CaptionsHub.get().getState();
+		var hubState = me.aap.fermata.ytcaptions.CaptionsHub.lyrics().getState();
 		boolean ready = hubState == me.aap.fermata.ytcaptions.CaptionsHub.State.READY;
 		// Dimmed until the captions are there: the chip never lights up and then dims.
 		lyricsChip.setAlpha(((hubState == me.aap.fermata.ytcaptions.CaptionsHub.State.READY) ||
@@ -2525,7 +2525,7 @@ public class MusicPlayerFragment extends MainActivityFragment implements
 	}
 
 	private boolean lyricsUnavailable() {
-		var st = me.aap.fermata.ytcaptions.CaptionsHub.get().getState();
+		var st = me.aap.fermata.ytcaptions.CaptionsHub.lyrics().getState();
 		return (st == me.aap.fermata.ytcaptions.CaptionsHub.State.IDLE) ||
 				(st == me.aap.fermata.ytcaptions.CaptionsHub.State.NONE);
 	}
@@ -2856,7 +2856,7 @@ public class MusicPlayerFragment extends MainActivityFragment implements
 	public void onPlayableChanged(PlayableItem oldItem, PlayableItem newItem) {
 		if (getView() == null) return;
 		// The lyrics (and the chip) follow the new track at once.
-		me.aap.fermata.ytcaptions.CaptionsHub.get().poke();
+		me.aap.fermata.ytcaptions.CaptionsHub.lyrics().poke();
 		displayItem(getDisplayItem(), false);
 		adapter.notifyDataSetChanged();
 		updateModes();

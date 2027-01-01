@@ -45,6 +45,8 @@ import me.aap.fermata.ui.view.EffectsUi;
 import me.aap.fermata.ui.view.Expressive;
 import me.aap.fermata.ui.view.Glass;
 import me.aap.fermata.ui.view.LyricsView;
+import me.aap.fermata.ytcaptions.CaptionsHub;
+import me.aap.fermata.ytcaptions.LyricsSource;
 import me.aap.fermata.ui.view.SettingsLook;
 import me.aap.fermata.ui.view.SwitchStyle;
 import me.aap.utils.function.BooleanSupplier;
@@ -178,6 +180,7 @@ public abstract class TextStyleFragment extends MainActivityFragment {
 		prefListener = (store, changed) -> {
 			for (Runnable r : syncers) r.run();
 			if (veil != null) applyVeil();
+			if (changed.contains(MainActivityPrefs.LYRICS_SOURCE)) CaptionsHub.lyrics().invalidate();
 		};
 		prefs().addBroadcastListener(prefListener);
 		for (Runnable r : syncers) r.run();
@@ -300,6 +303,10 @@ public abstract class TextStyleFragment extends MainActivityFragment {
 	private void buildLyricsRows(LinearLayout col) {
 		section(col, R.string.captions_section_source);
 		switchRow(col, R.string.lyrics_show, R.string.lyrics_show_sub, MainActivityPrefs.LYRICS_ON);
+		LyricsSource[] sources = LyricsSource.values();
+		String[] labels = new String[sources.length];
+		for (int i = 0; i < labels.length; i++) labels[i] = getString(sources[i].title);
+		chipsRow(col, R.string.lyrics_source, labels, MainActivityPrefs.LYRICS_SOURCE, 0);
 		sourceRows(col);
 
 		section(col, R.string.captions_section_text);

@@ -754,6 +754,8 @@ public class MainActivityDelegate extends ActivityDelegate
 		me.aap.fermata.share.ShareManager.get().onUiVisible(true);
 		me.aap.fermata.sync.AutoSync.onAppVisible();
 		me.aap.fermata.ui.view.TopToast.onAppVisible();
+		me.aap.fermata.lastfm.LastFm.onAppVisible(getContext());
+		me.aap.fermata.discover.PrivateListening.remind();
 		me.aap.fermata.addon.power.DrawMeter.onVisible(this, true);
 		refreshContentInsets();
 		checkMirroringMode(true);

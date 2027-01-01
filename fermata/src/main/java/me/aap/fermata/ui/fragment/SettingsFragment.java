@@ -54,6 +54,8 @@ import me.aap.fermata.addon.AddonManager;
 import me.aap.fermata.addon.FermataAddon;
 import me.aap.fermata.addon.SubGenAddon;
 import me.aap.fermata.media.engine.BitmapCache;
+import me.aap.fermata.lastfm.LastFm;
+import me.aap.fermata.lastfm.LastFmPrefs;
 import me.aap.fermata.media.lib.MediaLib;
 import me.aap.fermata.media.pref.BrowsableItemPrefs;
 import me.aap.fermata.addon.music.MusicPlayer;
@@ -723,6 +725,12 @@ public class SettingsFragment extends MainActivityFragment
 		});
 		// Car mode is under Android Auto, unless this build has none.
 		if (!BuildConfig.AUTO) addCarMode(a, sub1);
+		sub1.addButton(o -> {
+			o.title = R.string.keyboard_shortcuts;
+			o.subtitle = R.string.keyboard_shortcuts_sub;
+			o.icon = R.drawable.set_mouse;
+			o.onClick = () -> me.aap.fermata.ui.view.ShortcutsCard.show(a);
+		});
 		// Right above the keys themselves.
 		sub1.addButton(o -> {
 			o.title = R.string.key_tester;
@@ -1276,6 +1284,7 @@ public class SettingsFragment extends MainActivityFragment
 			});
 		}
 		addSpotifyImport(a, sub1);
+		addLastFm(a, sub1);
 		addShareSettings(sub1);
 		addShareAppButton(a, sub1);
 		addStoragePrefs(a, sub1);
@@ -1320,11 +1329,11 @@ public class SettingsFragment extends MainActivityFragment
 		groupRootAtLeast(set, 1, R.string.settings_group_controls,
 				isCar ? R.string.settings_group_controls_car_sub : R.string.settings_group_controls_sub,
 				R.string.key_bindings, R.string.voice_control);
-		// Spotify import and Share are features like the add-ons; storage goes with backup.
+		// Spotify import, Last.fm and Share are features like the add-ons; storage goes with backup.
 		PreferenceSet addonsSet = (PreferenceSet) findByTitle(set, R.string.addons);
 		if (addonsSet != null) {
 			List<me.aap.utils.function.Supplier<? extends PreferenceView.Opts>> feats = new java.util.ArrayList<>();
-			for (int t : new int[]{R.string.spotify_import, R.string.share}) {
+			for (int t : new int[]{R.string.spotify_import, R.string.lastfm, R.string.share}) {
 				var o = findByTitle(set, t);
 				if (o != null) feats.add(o);
 			}
@@ -1701,6 +1710,70 @@ public class SettingsFragment extends MainActivityFragment
 				UiUtils.showToast(a.getContext(), R.string.spotify_logged_out);
 			};
 		});
+	}
+
+	/** Scrobbling, see {@link LastFm}. */
+	private void addLastFm(MainActivityDelegate a, PreferenceSet set) {
+		PreferenceStore store = LastFmPrefs.store();
+		PreferenceSet sub = set.subSet(o -> {
+			o.title = R.string.lastfm;
+			o.subtitle = R.string.prefs_sub_lastfm;
+			o.icon = R.drawable.scrobble;
+		});
+		sub.addBooleanPref(o -> {
+			o.store = store;
+			o.pref = LastFmPrefs.SCROBBLE;
+			o.title = R.string.lastfm_scrobble;
+			o.subtitle = R.string.lastfm_scrobble_sub;
+			o.asSwitch = true;
+			o.visibility = PrefCondition.create(store, LastFmPrefs.LOGGED_IN);
+		});
+		sub.addBooleanPref(o -> {
+			o.store = store;
+			o.pref = LastFmPrefs.VIDEOS;
+			o.title = R.string.lastfm_videos;
+			o.subtitle = R.string.lastfm_videos_sub;
+			o.asSwitch = true;
+			o.visibility = PrefCondition.create(store, LastFmPrefs.LOGGED_IN);
+		});
+		sub.addButton(o -> {
+			o.title = R.string.lastfm_setup;
+			o.subtitle = R.string.lastfm_setup_sub;
+			o.visibility = lastFmLoggedOut(store);
+			o.onClick = () -> LastFm.showSetupHelp(a);
+		});
+		sub.addStringPref(o -> {
+			o.store = store;
+			o.pref = LastFmPrefs.API_KEY;
+			o.title = R.string.lastfm_key;
+			o.hint = R.string.lastfm_key_hint;
+			o.trim = true;
+			o.visibility = lastFmLoggedOut(store);
+		});
+		sub.addStringPref(o -> {
+			o.store = store;
+			o.pref = LastFmPrefs.API_SECRET;
+			o.title = R.string.lastfm_secret;
+			o.hint = R.string.lastfm_key_hint;
+			o.trim = true;
+			o.visibility = lastFmLoggedOut(store);
+		});
+		sub.addButton(o -> {
+			o.title = R.string.lastfm_login;
+			o.subtitle = R.string.lastfm_login_sub;
+			o.visibility = lastFmLoggedOut(store);
+			o.onClick = () -> LastFm.startLogin(a);
+		});
+		sub.addButton(o -> {
+			o.title = R.string.lastfm_logout;
+			o.csubtitle = LastFm.getUser();
+			o.visibility = PrefCondition.create(store, LastFmPrefs.LOGGED_IN);
+			o.onClick = LastFm::logout;
+		});
+	}
+
+	private static ChangeableCondition lastFmLoggedOut(PreferenceStore store) {
+		return new PrefCondition<>(store, LastFmPrefs.LOGGED_IN, p -> !store.getBooleanPref(p));
 	}
 
 	/** Sharing with phones on the same Wi-Fi, see {@link ShareManager}. */

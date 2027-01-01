@@ -3,8 +3,6 @@ package me.aap.fermata.discover;
 import java.util.ArrayList;
 import java.util.List;
 
-import me.aap.fermata.ui.activity.MainActivityPrefs;
-
 /**
  * What was played, latest first, each song once with how often: Recently played, Most played, and what New releases looks at. The two
  * are cleared apart: a song without a time is no longer among the ones played recently, one without plays starts to be counted again.
@@ -23,14 +21,14 @@ public final class PlayHistory extends SongStore {
 		return instance;
 	}
 
-	/** Whether songs go into Recently played now: switched on, and not in Private Mode. */
+	/** Whether songs go into Recently played now: switched on, and nobody listens in private. */
 	public static boolean isRecording() {
-		return DiscoverPrefs.is(DiscoverPrefs.HISTORY) && !MainActivityPrefs.get().isPrivateModeEnabled();
+		return DiscoverPrefs.is(DiscoverPrefs.HISTORY) && !PrivateListening.isActive();
 	}
 
-	/** Whether plays are counted now (Most played, genres and moods): switched on, and not in Private Mode. */
+	/** Whether plays are counted now (Most played, genres and moods): switched on, and nobody listens in private. */
 	public static boolean isCounting() {
-		return DiscoverPrefs.is(DiscoverPrefs.COUNT_PLAYS) && !MainActivityPrefs.get().isPrivateModeEnabled();
+		return DiscoverPrefs.is(DiscoverPrefs.COUNT_PLAYS) && !PrivateListening.isActive();
 	}
 
 	void played(Song s) {

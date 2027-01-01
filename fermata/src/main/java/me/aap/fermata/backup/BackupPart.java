@@ -26,19 +26,22 @@ public enum BackupPart {
 
 	/** The shared_prefs files that hold the library. */
 	private static final Set<String> LIBRARY_PREFS = Set.of("favorites", "folders", "music_queue", "uri_to_path", "m3u",
-			"tvm3u", "atv", "song_loudness");
+			"tvm3u", "atv", "song_loudness", "lyrics_source");
 	private static final Set<String> HISTORY_PREFS = Set.of("play_history", "long_plays", "new_releases", "radio_stations");
-	/** Never backed up: a cache's index, the Spotify login (no login belongs in a file in the cloud), Android's own. */
-	private static final Set<String> NO_PREFS = Set.of("image-cache", "spotify_auth", "WebViewChromiumPrefs");
+	/** Never backed up: a cache's index, the Spotify and Last.fm logins (no login belongs in a file in the cloud) and what
+	 * Last.fm has not been told yet, Android's own. */
+	private static final Set<String> NO_PREFS = Set.of("image-cache", "spotify_auth", "lastfm_auth", "lastfm_queue",
+			"WebViewChromiumPrefs");
 	/**
 	 * Of the app's settings, what belongs to this install: whether its welcome wizard has been through, the folder it was
-	 * given access to, its alarm, what its traffic was counted from, whether it is logged in to Spotify.
+	 * given access to, its alarm, what its traffic was counted from, whether it is logged in to Spotify and
+	 * Last.fm, whether listening is private right now.
 	 */
 	private static final Set<String> INSTALL_KEYS = Set.of("WELCOME_FRESH", "WELCOME_DONE", "AUTO_BACKUP_DIR",
 			"AUTO_BACKUP_DIR_LABEL", "AUTO_BACKUP_LAST", "AUTO_BACKUP_DUE", "DATA_USAGE_LAST_BYTES", "DATA_USAGE_LAST_BOOT",
-			"SPOTIFY_LOGGED_IN");
-	/** Passwords of servers (see NetFileSystemBase#saveCredentials) and the chat's key: no login belongs in a file in the cloud. */
-	private static final java.util.regex.Pattern SECRET_KEY = java.util.regex.Pattern.compile("OPENAI_KEY|[a-z]+://.*#[PK]");
+			"SPOTIFY_LOGGED_IN", "LASTFM_LOGGED_IN", "PRIVATE_LISTENING");
+	/** Passwords of servers (see NetFileSystemBase#saveCredentials) and the chat's and Last.fm's keys: no login belongs in a file in the cloud. */
+	private static final java.util.regex.Pattern SECRET_KEY = java.util.regex.Pattern.compile("OPENAI_KEY|LASTFM_API_(KEY|SECRET)|[a-z]+://.*#[PK]");
 	private static final Set<String> WEB_LIBRARY_KEYS = Set.of("BOOKMARKS", "YT_BOOKMARKS", "YT_VIDEO_TITLES",
 			"YT_VIDEO_INFO", "YT_UP_NEXT");
 

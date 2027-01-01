@@ -74,8 +74,12 @@ public abstract class SplitLayout extends ConstraintLayout implements View.OnTou
 				return true;
 			case MotionEvent.ACTION_MOVE:
 				var portrait = isPortrait();
-				var percent = portrait ? event.getRawY() / getRootView().getHeight() :
-						event.getRawX() / getRootView().getWidth();
+				// From the window's corner, which is not the screen's in a floating window.
+				var root = getRootView();
+				var at = new int[2];
+				root.getLocationOnScreen(at);
+				var percent = portrait ? (event.getRawY() - at[1]) / root.getHeight() :
+						(event.getRawX() - at[0]) / root.getWidth();
 				setSplitPercent(percent);
 				getActivity().getPrefs().applyFloatPref(getSplitPercentPref(portrait), percent);
 				return true;

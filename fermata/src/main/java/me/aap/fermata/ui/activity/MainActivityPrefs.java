@@ -217,6 +217,8 @@ public interface MainActivityPrefs
 	// YouTube's captions (see ytcaptions/CaptionsHub): shown as lyrics over the Music tab's cover
 	// (the Lyrics chip), and as captions over fullscreen video (the Captions action). Off until asked.
 	Pref<BooleanSupplier> LYRICS_ON = Pref.b("LYRICS_ON", false);
+	// Where the lyrics come from (ytcaptions/LyricsSource, by ordinal): 0 the best of both, 1 YouTube's captions, 2 LRCLIB.
+	Pref<IntSupplier> LYRICS_SOURCE = Pref.i("LYRICS_SOURCE", 0);
 	// Covers hidden (CoverHide): the Music tab's cover, Home's media card and its now-playing background
 	// are blurred so far that only their colours show. The COVER_HIDE action toggles it.
 	Pref<BooleanSupplier> COVER_HIDDEN = Pref.b("COVER_HIDDEN", false);

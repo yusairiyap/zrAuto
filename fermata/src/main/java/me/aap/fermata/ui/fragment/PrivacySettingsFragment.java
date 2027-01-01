@@ -10,6 +10,7 @@ import java.util.Collections;
 import java.util.List;
 
 import me.aap.fermata.R;
+import me.aap.fermata.discover.PrivateListening;
 import me.aap.fermata.ui.activity.MainActivityPrefs;
 import me.aap.fermata.ui.view.TopToast;
 import me.aap.utils.log.Log;
@@ -106,6 +107,9 @@ public class PrivacySettingsFragment extends ReorderListFragment {
 					p.requestPrivateDataClear();
 					TopToast.show(R.drawable.private_mode, R.string.private_mode_cleared);
 				}));
+
+		section(box, R.string.privacy_section_listening);
+		addSwitchRow(box, R.string.private_listening, R.string.private_listening_sub, PrivateListening::isSwitchedOn, PrivateListening::set, null);
 
 		section(box, R.string.private_mode);
 		addSwitchRow(box, R.string.private_mode, R.string.private_mode_sub,

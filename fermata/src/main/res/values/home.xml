@@ -192,9 +192,9 @@
     <string name="home_power_unsupported">This device does not report its battery current</string>
     <string name="home_power_left">%1$s left</string>
     <string name="home_power_full_in">full in %1$s</string>
-    <string name="home_lyrics_idle">Play a YouTube song to see its lyrics here</string>
+    <string name="home_lyrics_idle">Play a song to see its lyrics here</string>
     <string name="home_lyrics_loading">Finding the lyrics…</string>
-    <string name="home_lyrics_none">This video has no lyrics</string>
+    <string name="home_lyrics_none">No lyrics found for this song</string>
     <string name="home_lyrics_failed">The lyrics could not be loaded</string>
     <string name="home_yt_off">YouTube is not installed</string>
     <string name="home_yt_loading">Looking for videos…</string>

@@ -29,6 +29,8 @@ import android.os.Environment;
 import android.app.PictureInPictureParams;
 import android.util.Rational;
 import android.graphics.Rect;
+import android.view.InputDevice;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
@@ -54,11 +56,14 @@ import java.util.List;
 import me.aap.fermata.BuildConfig;
 import me.aap.fermata.FermataApplication;
 import me.aap.fermata.R;
+import me.aap.fermata.action.Shortcuts;
 import me.aap.fermata.addon.AddonInfo;
 import me.aap.fermata.addon.AddonManager;
 import me.aap.fermata.media.engine.MediaEngine;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
+import me.aap.fermata.ui.view.FocusRing;
 import me.aap.fermata.ui.view.PredictiveBack;
+import me.aap.fermata.ui.view.RightClick;
 import me.aap.fermata.media.pref.MediaPrefs;
 import me.aap.fermata.media.service.FermataMediaServiceConnection;
 import me.aap.fermata.ui.view.VideoView;
@@ -270,16 +275,27 @@ public class MainActivity extends SplitCompatActivityBase
 		// Where the finger is, for a menu opened by a long press (MenuStyle): the tab, the nav bar, anything.
 		me.aap.fermata.ui.view.MenuStyle.recordTouch(ev);
 		me.aap.fermata.util.TouchState.onEvent(ev);
+		boolean right = RightClick.is(ev);
 		if (action == MotionEvent.ACTION_DOWN) {
+			// Whatever the gesture before left.
+			menuTapSwallowed = false;
+			rightClick = false;
+			mouseOnPage = isMouse(ev) &&
+					RightClick.isPage(getWindow().getDecorView(), ev.getX(), ev.getY());
+			if (focusRing != null) focusRing.hide();
+		}
+		// Places are compared in the window's own coordinates, which a view's getGlobalVisibleRect is in too: the raw ones are the
+		// screen's, and in a floating window (freeform, DeX) those are off by where the window is.
+		if ((action == MotionEvent.ACTION_DOWN) && !right) {
 			View focus = getCurrentFocus();
 			outsideTap = null;
 			if (focus instanceof EditText) {
 				Rect r = new Rect();
-				if (!focus.getGlobalVisibleRect(r) || !r.contains((int) ev.getRawX(), (int) ev.getRawY())) {
+				if (!focus.getGlobalVisibleRect(r) || !r.contains((int) ev.getX(), (int) ev.getY())) {
 					outsideTap = focus;
 					MainActivityDelegate a = getActivityDelegate().peek();
 					if ((a != null) && (a.getActiveFragment() instanceof MainActivityFragment f)) {
-						f.onTouchDownOutsideTextField(ev.getRawX(), ev.getRawY());
+						f.onTouchDownOutsideTextField(ev.getX(), ev.getY());
 					}
 				}
 			}
@@ -291,15 +307,22 @@ public class MainActivity extends SplitCompatActivityBase
 			MainActivityDelegate a = getActivityDelegate().peek();
 			if ((a != null) && (a.getActiveMenu() instanceof View mv) && mv.isShown()) {
 				Rect r = new Rect();
-				if (!mv.getGlobalVisibleRect(r) || !r.contains((int) ev.getRawX(), (int) ev.getRawY())) {
+				if (!mv.getGlobalVisibleRect(r) || !r.contains((int) ev.getX(), (int) ev.getY())) {
 					a.hideActiveMenu();
-					menuTapSwallowed = true;
-					return true;
+					// The right button goes on to open the menu of what is there instead.
+					if (!right) {
+						menuTapSwallowed = true;
+						return true;
+					}
 				}
 			}
 		}
-		if (menuTapSwallowed) {
-			if ((action == MotionEvent.ACTION_UP) || (action == MotionEvent.ACTION_CANCEL)) menuTapSwallowed = false;
+		if (right && RightClick.perform(getWindow().getDecorView(), ev.getX(), ev.getY())) {
+			rightClick = true;
+			return true;
+		}
+		if (menuTapSwallowed || rightClick) {
+			if ((action == MotionEvent.ACTION_UP) || (action == MotionEvent.ACTION_CANCEL)) menuTapSwallowed = rightClick = false;
 			return true;
 		}
 
@@ -325,6 +348,56 @@ public class MainActivity extends SplitCompatActivityBase
 
 	/** The touch that closed a menu is not given to anything else. */
 	private boolean menuTapSwallowed;
+
+	/** A right click was dealt with, and the button is still down. */
+	private boolean rightClick;
+
+	/** (A touchpad is a mouse by its source only.) */
+	private static boolean isMouse(MotionEvent ev) {
+		return ev.isFromSource(InputDevice.SOURCE_MOUSE) || (ev.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE);
+	}
+
+	/** The mouse button went down on a web page, and not on something over it. */
+	private boolean mouseOnPage;
+
+	/**
+	 * A mouse's button is reported a second time, apart from the touch, and that is what a web page clicks by. It goes to whatever
+	 * under the pointer wants it, through a menu, a card or a button drawn over the page: only for a click on the page itself.
+	 */
+	@Override
+	public boolean dispatchGenericMotionEvent(MotionEvent ev) {
+		int action = ev.getActionMasked();
+		if (((action == MotionEvent.ACTION_BUTTON_PRESS) || (action == MotionEvent.ACTION_BUTTON_RELEASE)) &&
+				(rightClick || menuTapSwallowed || !mouseOnPage)) {
+			return true;
+		}
+		if ((action == MotionEvent.ACTION_HOVER_MOVE) && isMouse(ev)) {
+			MainActivityDelegate a = getActivityDelegate().peek();
+			if ((a != null) && a.isVideoMode()) a.getControlPanel().onMouseMove(ev.getRawX(), ev.getRawY());
+		}
+		return super.dispatchGenericMotionEvent(ev);
+	}
+
+	/** A keyboard's shortcuts come before the view with the focus: a web page keeps every key it gets. */
+	@Override
+	public boolean dispatchKeyEvent(KeyEvent ev) {
+		MainActivityDelegate a = getActivityDelegate().peek();
+		if ((a != null) && Shortcuts.handle(a, ev)) return true;
+		if ((a != null) && (ev.getAction() == KeyEvent.ACTION_DOWN) && !a.isCarActivity()) {
+			switch (ev.getKeyCode()) {
+				case KeyEvent.KEYCODE_TAB, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
+						 KeyEvent.KEYCODE_DPAD_RIGHT -> {
+					if (focusRing == null) focusRing = new FocusRing(this);
+					focusRing.show();
+				}
+			}
+		}
+		return super.dispatchKeyEvent(ev);
+	}
+
+	/** Around what a keyboard is on; null until one is used. */
+	@Nullable
+	private FocusRing focusRing;
 
 	/** The focused text field a touch went down outside of -- see {@link #dispatchTouchEvent}. */
 	@Nullable
@@ -409,9 +482,13 @@ public class MainActivity extends SplitCompatActivityBase
 	@Override
 	public boolean onGenericMotionEvent(MotionEvent event) {
 		if (((event.getSource() & SOURCE_CLASS_POINTER) != 0) && (event.getAction() == ACTION_SCROLL)) {
+			// The wheel is the volume over a video and on the Music tab only: elsewhere it got here from the end of a list.
+			MainActivityDelegate a = getActivityDelegate().peek();
+			if ((a != null) && !a.isVideoMode() && (a.getActiveFragmentId() != R.id.music_addon)) return super.onGenericMotionEvent(event);
 			AudioManager amgr = (AudioManager) getContext().getSystemService(AUDIO_SERVICE);
 			if (amgr == null) return false;
 			float v = event.getAxisValue(MotionEvent.AXIS_VSCROLL);
+			if (v == 0) return false;
 			amgr.adjustStreamVolume(STREAM_MUSIC, (v > 0) ? ADJUST_RAISE : ADJUST_LOWER, FLAG_SHOW_UI);
 			return true;
 		}

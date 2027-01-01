@@ -57,7 +57,7 @@ import me.aap.utils.ui.view.ToolBarView;
 /**
  * @author Andrey Pavlenko
  */
-public class YoutubeWebView extends FermataWebView {
+public class YoutubeWebView extends FermataWebView implements me.aap.fermata.ui.view.RightClick.Target {
 	// Setting the player's quality through its API can also be stored by YouTube as the viewer's own
 	// preferred quality (localStorage 'yt-player-quality'), which would then stick after music mode
 	// (lowest quality) ends. So the viewer's value is saved (under our own key, which survives page
@@ -207,6 +207,7 @@ public class YoutubeWebView extends FermataWebView {
 		super.init(addon, webClient, chromeClient);
 		// Before any page loads, a restored one included.
 		ensureEarlyFade();
+		WatchReports.watchServiceWorker();
 	}
 
 	@Override
@@ -1533,6 +1534,40 @@ public class YoutubeWebView extends FermataWebView {
 		float y = fy * getHeight();
 		touch(android.view.MotionEvent.ACTION_DOWN, now, now, x, y);
 		postDelayed(() -> touch(android.view.MotionEvent.ACTION_UP, now, android.os.SystemClock.uptimeMillis(), x, y), 40);
+	}
+
+	@Nullable
+	private Runnable rightPress;
+
+	/** A finger held on the page, for the mouse's right button: a thumbnail's menu comes as it does for a real one. */
+	@Override
+	public boolean onRightClick(float x, float y) {
+		if (rightPress != null) {
+			removeCallbacks(rightPress);
+			rightPress.run();
+		}
+		long now = android.os.SystemClock.uptimeMillis();
+		touch(android.view.MotionEvent.ACTION_DOWN, now, now, x, y);
+		rightPress = () -> {
+			rightPress = null;
+			touch(android.view.MotionEvent.ACTION_CANCEL, now, android.os.SystemClock.uptimeMillis(), x, y);
+		};
+		postDelayed(rightPress, android.view.ViewConfiguration.getLongPressTimeout() + 250L);
+		return true;
+	}
+
+	/** The menu of the thumbnail the keyboard is on. */
+	@Override
+	public boolean onMenuKey() {
+		evaluateJavascript("""
+				(function() {
+				  var e = document.activeElement;
+				  if (e && (e !== document.body)) {
+				    e.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true}));
+				  }
+				})();
+				""", null);
+		return true;
 	}
 
 	private void touch(int action, long downTime, long time, float x, float y) {

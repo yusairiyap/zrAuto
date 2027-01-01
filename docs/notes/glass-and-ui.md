@@ -308,3 +308,23 @@ colour), `fermata_bg` (the gradient elsewhere) and `docs/logo.svg`; `tools/pictu
 - **`PredictiveBack`**: the card, menu or page that Back would close follows the finger (Android 14+), through the activity's `OnBackPressedCallback`.
   Cards are found by what they all are: a clickable, full size `FrameLayout` without an id on `main_activity`. Not for tabs, web pages, video or the
   welcome pages. It moves scale and translation only, with its own animator: the pages' fades use the view's `animate()`, and one would cancel the other.
+
+## Mouse, keyboard and floating windows
+
+- **Coordinates**: `MainActivity#dispatchTouchEvent` compares a touch with `getGlobalVisibleRect`, which is in the *window's* coordinates: use `getX()/getY()` there, never the raw ones
+  (the screen's). In a floating window (freeform, DeX) the two differ by where the window is: a tap on a menu counted as one beside it, closed it, and nothing was clicked. Raw positions are
+  fine against `getLocationOnScreen` and for distances.
+- **A mouse's button comes twice**: as a touch, and as `ACTION_BUTTON_PRESS/RELEASE` through `dispatchGenericMotionEvent`, which is what a web view clicks by and which falls through a menu, a card or
+  a button nobody handles it in. `MainActivity` lets it pass only when the touch went down on the page itself (`RightClick.isPage`).
+- **Right click** (`ui/view/RightClick`, also a pen's button): found from the window down in that same place, the innermost view first, and it runs the view's long click at once, so a list, a widget
+  or a button needs nothing of its own. The gesture (and the `ACTION_BUTTON_PRESS` that a web page listens to) goes no further. What holds a press by itself is a `RightClick.Target`:
+  `HomeCellView` (arranging Home, then the widget's options), `VideoView` (the player's menu), `YoutubeWebView` (a finger held on the page for the long press time, so a thumbnail's menu comes the
+  way it always has). Other web pages and text fields get the click itself. A right click beside an open menu closes it and opens the next one.
+- **Keyboard** (`action/Shortcuts`, listed by `ShortcutsCard`: F1, or Settings > Key bindings > Keyboard and mouse): looked at in `MainActivity#dispatchKeyEvent`, before the view with the focus,
+  since a web page keeps every key. Single letters do nothing while typing (`onCheckIsTextEditor`, which a web view answers too) or on a page of the Browser tab. Keys with a binding (`Key`) are not
+  touched, but for the menu key of a real keyboard with something selected. A new shortcut also goes in the card.
+- **Focus** (`ui/view/FocusRing`): an accent outline over everything around what Tab and the arrows are on, until the next touch or click; not in the car, which has its own.
+- **Mouse over fullscreen video**: moving it (`ControlPanelView#onMouseMove`, more than 3 dp, since a still mouse is reported too) brings up what a tap does and keeps it up. `VideoView` always answers
+  with the arrow: YouTube's page sets an empty pointer for its player in fullscreen, and the innermost view's pointer wins otherwise.
+- **Wheel**: the volume only over a video and on the Music tab.
+- Tests: `DesktopTest` (`tools/app-tests`), with a window moved off the screen's corner. **Not seen on a device, nor with a real mouse or DeX.**

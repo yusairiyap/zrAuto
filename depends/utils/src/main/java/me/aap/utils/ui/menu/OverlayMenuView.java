@@ -246,6 +246,11 @@ public class OverlayMenuView extends ScrollView implements OverlayMenu {
 		if (f != null) f.requestFocus();
 	}
 
+	/** Whether it is up, and not only fading away. */
+	public boolean isOpen() {
+		return builder != null;
+	}
+
 	/** Whether a child menu is shown: {@link #back()} goes to the menu it was opened from. */
 	public boolean isSubmenu() {
 		return (builder != null) && (builder.parent != null);

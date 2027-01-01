@@ -40,6 +40,7 @@ import android.util.AttributeSet;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.PointerIcon;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
@@ -82,7 +83,7 @@ import me.aap.utils.ui.view.NavBarView;
  */
 public class VideoView extends FrameLayout
 		implements SurfaceHolder.Callback, View.OnLayoutChangeListener, PreferenceStore.Listener,
-		MainActivityListener, BiConsumer<SubGrid.Position, Subtitles.Text> {
+		MainActivityListener, BiConsumer<SubGrid.Position, Subtitles.Text>, RightClick.Target {
 	private final Set<PreferenceStore.Pref<?>> prefChange = new HashSet<>(
 			Arrays.asList(MediaPrefs.VIDEO_SCALE, MediaPrefs.AUDIO_DELAY, MediaPrefs.AUDIO_DELAY_AA,
 					MediaPrefs.SUB_DELAY));
@@ -994,6 +995,20 @@ public class VideoView extends FrameLayout
 		}
 
 		return super.onKeyUp(keyCode, event);
+	}
+
+	/** Always the arrow: YouTube's page has its player hide it in fullscreen, where it is this app's controls that are used. */
+	@Override
+	public PointerIcon onResolvePointerIcon(MotionEvent e, int pointerIndex) {
+		return PointerIcon.getSystemIcon(getContext(), PointerIcon.TYPE_ARROW);
+	}
+
+	/** A video has nothing to hold: the player's own menu, while there is one. */
+	@Override
+	public boolean onRightClick(float x, float y) {
+		MainActivityDelegate a = getActivity().peek();
+		if (a != null) a.getControlPanel().showMenu();
+		return true;
 	}
 
 	private boolean onTouch(@NonNull MotionEvent e) {

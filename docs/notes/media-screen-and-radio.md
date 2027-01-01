@@ -39,7 +39,7 @@ Built December 2026. The parts that only a car can show are listed at the end: n
 
 ## `discover/`
 
-- `PlayHistory` (a song counts after 20 s; not in Private Mode), `NewReleases`, `RadioPlayer` (recent stations) keep their lists in their own
+- `PlayHistory` (a song counts after 20 s; not in Private Mode and not while listening is private), `NewReleases`, `RadioPlayer` (recent stations) keep their lists in their own
   `SharedPreferences` (`SongStore`). `Discover` listens to the session, with or without a window.
 - **Radio**: `YoutubeMusic.radio` posts `next` as `WEB_REMIX` with `playlistId: "RDAMVM" + id`, `params: "wAEB"` (50 songs), YouTube's own Mix (`"RD" + id`)
   if that fails. The continuation brings many repeats, so ids already queued are dropped. As music it is the Music queue, filled up when fewer
@@ -194,3 +194,20 @@ so there is no preference and a backup does not carry it.
   start from the beginning. Only the car's media screen does this, the app's own lists still start such a track over.
 - It belongs to Recently played: not kept while that is off or in Private Mode, cleared with it, in the same part of a backup (`long_plays`).
 - Android Auto decides how the marks look. Tests: `CarBrowserTest.aLongOneGoesOnWhereItWasLeft`, `.aDownloadedSongIsMarked`. Not seen in a car yet.
+
+## Private listening and Last.fm
+
+- **Private listening** (`discover/PrivateListening`, pref `PRIVATE_LISTENING`, `Action.PRIVATE_LISTENING`, Settings > Privacy): one switch, like Spotify's private session. While
+  it is on nothing goes into `PlayHistory` / `LongPlays` / the stations, nothing goes to Last.fm, and YouTube's page cannot report what is watched: `addon/web/yt/WatchReports` answers
+  `/api/stats/playback|watchtime|delayplay` and `/youtubei/v1/log_event` itself, with a 204, for the page and for its service worker. Unlike Private Mode the user stays signed in and no
+  page is loaded again. It stays on over a restart, and a card says so once when the app comes up. Anything new that remembers or reports what plays must ask `PrivateListening.isActive()`
+  (which Private Mode counts for, too). **Not checked against a real YouTube account**: YT `watch report held back` (debug) says that it took one; the proof is YouTube's own history.
+- **Last.fm** (`lastfm/`, Settings > Add-ons > Last.fm, `Action.LASTFM_TOGGLE` pauses and resumes): the user enters an API key and secret of their own, as with Spotify, because
+  one built into an open source app would be everybody's. Since December 2026 Last.fm asks for Pro to *make* a key; keys made before, and the four methods used here, go on without it. Other
+  open source apps (Pano Scrobbler, Web Scrobbler) ship one key of their maker, put in at build time. Login is last.fm's flow for desktop apps (`auth.getToken`, the page in the user's browser, `auth.getSession` once the app is in front
+  again, `LastFm.onAppVisible`), which needs no address to come back to. `Scrobbler` listens to the session, with or without a window; `Play` is the rule (over 30 s, half of it or 4 minutes *heard*, up
+  to 20 minutes long; a repeat counts again) and has no Android in it. A song during any part of which scrobbling was paused or listening was private is left out as a whole. What was
+  heard waits in `ScrobbleQueue` (prefs `lastfm_queue`, up to 14 days) until there is a connection. Watched videos count when they look like a song (`SongName.looksLikeSong`, or a known Spotify
+  original), what the Music tab plays always, a file when it has an artist. Login, key and queue are in no backup (`BackupPart`). LASTFM log lines never hold a key. **Not run against the real
+  Last.fm.**
+- Tests: `SongNameTest`, `PrivateListeningTest`, `LrcLibTest`, `LastFmTest`, `ScrobbleTest` (songs really played), `ListeningSettingsTest` in `tools/app-tests`.

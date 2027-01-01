@@ -121,7 +121,7 @@ public final class CaptionsOverlayView extends View
 		if (prefs.contains(MainActivityPrefs.CAPTIONS_LANG) || prefs.contains(MainActivityPrefs.CAPTIONS_AUTO) ||
 				prefs.contains(MainActivityPrefs.CAPTIONS_ROMAJI) || prefs.contains(MainActivityPrefs.CAPTIONS_TRANSLATION) ||
 				prefs.contains(MainActivityPrefs.CAPTIONS_TRANSLATE_MISSING)) {
-			CaptionsHub.get().invalidate();
+			CaptionsHub.reload();
 		}
 		if (styleChanged) {
 			readStyle();
