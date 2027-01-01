@@ -81,7 +81,7 @@ public final class RightClick {
 	/** Whether a touch at (x, y) of {@code root} is a web page's, with nothing over it there. */
 	public static boolean isPage(View root, float x, float y) {
 		List<Hit> hits = hit(root, x, y);
-		return (hits != null) && (hits.get(0).view instanceof WebView);
+		return (hits != null) && isPage(hits.get(0).view);
 	}
 
 	/** The menu key (or Shift+F10) with {@code focus} selected: the menu opens beside it. */
@@ -110,13 +110,20 @@ public final class RightClick {
 		return done;
 	}
 
+	/** A web view, or what one puts up for a page's fullscreen: a view of the web view's own code, which is not this app's. */
+	private static boolean isPage(View v) {
+		if (v instanceof WebView) return true;
+		ClassLoader l = v.getClass().getClassLoader();
+		return (l != null) && (l != RightClick.class.getClassLoader()) && (l != View.class.getClassLoader());
+	}
+
 	private static boolean isText(View v) {
 		return (v instanceof TextView t) && (t.onCheckIsTextEditor() || t.isTextSelectable());
 	}
 
 	/** Whether a touch on it goes no further down. */
 	private static boolean takes(View v) {
-		return v.isClickable() || v.isLongClickable() || (v instanceof Target) || (v instanceof WebView) || (v instanceof RecyclerView) ||
+		return v.isClickable() || v.isLongClickable() || (v instanceof Target) || isPage(v) || (v instanceof RecyclerView) ||
 				(v instanceof ScrollView) || (v instanceof HorizontalScrollView) || (v instanceof NestedScrollView) || isText(v);
 	}
 

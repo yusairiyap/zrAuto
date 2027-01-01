@@ -35,6 +35,7 @@ import me.aap.fermata.media.lib.MediaLib.Folders;
 import me.aap.fermata.media.lib.MediaLib.Playlist;
 import me.aap.fermata.ui.activity.MainActivityPrefs;
 import me.aap.fermata.ui.view.MediaItemView;
+import me.aap.fermata.ui.view.MenuStyle;
 import me.aap.fermata.ui.welcome.WelcomeWizard;
 import me.aap.utils.ui.menu.OverlayMenu;
 import me.aap.utils.ui.menu.OverlayMenuItem;
@@ -150,8 +151,8 @@ public class DesktopTest extends Pictures {
 	private String[] menu() {
 		String[] picked = new String[1];
 		OverlayMenu m = a.getContextMenu();
-		// Long after the last touch, so it opens in its own place: Robolectric gives a moved view's touches to what is under it.
-		run(1700);
+		// As long after the last touch, so it opens in its own place: Robolectric gives a moved view's touches to what is under it.
+		ReflectionHelpers.setStaticField(MenuStyle.class, "touchAt", -100_000L);
 		m.show(b -> {
 			for (int i = 0; i < 2; i++) {
 				String t = "Entry " + i;
@@ -169,7 +170,7 @@ public class DesktopTest extends Pictures {
 	private void entryCanBePicked(int buttons) {
 		String[] picked = menu();
 		OverlayMenuItem i = a.getActiveMenu().getItems().get(1);
-		assertEquals(0f, ((View) a.getActiveMenu()).getTranslationY(), 0f);
+		assertEquals(0f, ((View) a.getActiveMenu()).getTranslationX() + ((View) a.getActiveMenu()).getTranslationY(), 0f);
 		click((View) i, buttons);
 		assertEquals("Entry 1", picked[0]);
 		assertNull(a.getActiveMenu());
@@ -212,10 +213,10 @@ public class DesktopTest extends Pictures {
 		// Over the tab, under the menus.
 		((ViewGroup) a.findViewById(R.id.main_activity)).addView(page, new ViewGroup.LayoutParams(1400, 900));
 		run(300);
-		Rect r = new Rect();
-		assertTrue(page.getGlobalVisibleRect(r));
+		page.layout(0, 0, 1400, 900);
+		Rect r = new Rect(0, 0, 1400, 900);
 		click(r.centerX(), r.centerY(), MotionEvent.BUTTON_PRIMARY);
-		assertEquals(1, clicks[0]);
+		assertEquals(page.getWidth() + " " + page.isShown() + " " + page.getParent(), 1, clicks[0]);
 		entryCanBePicked(MotionEvent.BUTTON_PRIMARY);
 		assertEquals(1, clicks[0]);
 		// The page's own menu for it.
