@@ -13,7 +13,27 @@ jobs:
       matrix:
         include:
           - part: listening
-            filter: --tests "*.DesktopTest"
+            filter: --tests "*.DesktopTest" --tests "*.ListeningSettingsTest"
+          - part: p0
+            filter: --tests "*.AlternativesTest" --tests "*.PlaylistOrderTest" --tests "*.DifferentSongsTest" --tests "*.CarBrowserTest"
+          - part: p1
+            filter: --tests "*.BackAndCardsTest" --tests "*.SettingsSearchTest" --tests "*.EffectsStayTest" --tests "*.ChunkedDataSourceTest"
+          - part: p2
+            filter: --tests "*.BackupCardTest" --tests "*.StartTest" --tests "*.GaplessTest" --tests "*.LoudnessMeterTest"
+          - part: p3
+            filter: --tests "*.EffectsPanelTest" --tests "*.SyncCardsTest" --tests "*.NearTheEndTest" --tests "*.ResamplerTest"
+          - part: p4
+            filter: --tests "*.FitTest" --tests "*.TwoScreensTest" --tests "*.NoConnectionTest"
+          - part: p5
+            filter: --tests "*.HomeDrawsTest" --tests "*.WatchOnTest" --tests "*.OtherAppsSoundTest"
+          - part: p6
+            filter: --tests "*.MenusTest" --tests "*.AfterTheJoinTest" --tests "*.PreviousTest"
+          - part: p7
+            filter: --tests "*.NowPlayingWordsTest" --tests "*.AllEffectsStayTest" --tests "*.QueueEndTest"
+          - part: p8
+            filter: --tests "*.PipButtonsTest" --tests "*.AnotherSpeakerTest" --tests "*.SameVolumeTest"
+          - part: p9
+            filter: --tests "*.PlaylistDragTest" --tests "*.CrossfadeTest" --tests "*.YoutubeAndOfflineTest"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

@@ -110,6 +110,11 @@ public class DesktopTest extends Pictures {
 				(buttons == 0) ? InputDevice.SOURCE_TOUCHSCREEN : InputDevice.SOURCE_MOUSE, 0);
 		// As the system does it: the window's own place is taken off, the raw one stays.
 		e.offsetLocation(-winX, -winY);
+		// A mouse's touch is given out by where the cursor is, which Robolectric leaves empty.
+		if (buttons != 0) {
+			ReflectionHelpers.callInstanceMethod(e, "setCursorPosition", ReflectionHelpers.ClassParameter.from(float.class, x),
+					ReflectionHelpers.ClassParameter.from(float.class, y));
+		}
 		assertEquals(x, e.getX(), 0.5f);
 		assertEquals(x + winX, e.getRawX(), 0.5f);
 		if ((action == MotionEvent.ACTION_DOWN) || (action == MotionEvent.ACTION_UP)) a.getAppActivity().getWindow().getCallback().dispatchTouchEvent(e);
@@ -171,50 +176,8 @@ public class DesktopTest extends Pictures {
 		String[] picked = menu();
 		OverlayMenuItem i = a.getActiveMenu().getItems().get(1);
 		assertEquals(0f, ((View) a.getActiveMenu()).getTranslationX() + ((View) a.getActiveMenu()).getTranslationY(), 0f);
-		View mv = (View) a.getActiveMenu();
-		StringBuilder s = new StringBuilder("PROBE ");
-		Rect ir = new Rect();
-		((View) i).getGlobalVisibleRect(ir);
-		s.append(ir).append(' ');
-		ViewGroup pg = (ViewGroup) mv.getParent();
-		for (int k = 0; k < pg.getChildCount(); k++) {
-			View c = pg.getChildAt(k);
-			if (c.getVisibility() != View.VISIBLE) continue;
-			s.append(c.getClass().getSimpleName()).append(c == mv ? "*" : "").append(" z").append(c.getZ()).append(' ').append(c.getLeft()).append(',').append(c.getTop()).append('-')
-					.append(c.getRight()).append(',').append(c.getBottom()).append(c.getMatrix().isIdentity()).append(' ').append(ReflectionHelpers.<Boolean>callInstanceMethod(c, "hasIdentityMatrix")).append("; ");
-		}
-		for (int variant = 0; variant < 5; variant++) {
-			if (a.getActiveMenu() == null) {
-				picked = menu();
-				i = a.getActiveMenu().getItems().get(1);
-				((View) i).getGlobalVisibleRect(ir);
-				s.append("reopened ").append(ir).append(' ');
-			}
-			((View) i).setOnTouchListener((v, e) -> {
-				s.append("<item ").append(e.getActionMasked()).append(' ').append(e.getX()).append(',').append(e.getY()).append('>');
-				return false;
-			});
-			mv.setOnTouchListener((v, e) -> {
-				s.append("<menu ").append(e.getActionMasked()).append('>');
-				return false;
-			});
-			long now = SystemClock.uptimeMillis();
-			s.append(" V").append(variant).append(':');
-			if (variant < 3) {
-				for (int act : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
-					MotionEvent e = MotionEvent.obtain(now, SystemClock.uptimeMillis(), act, ir.centerX(), ir.centerY(), 0);
-					if (variant > 0) e.setSource(InputDevice.SOURCE_TOUCHSCREEN);
-					s.append((variant == 2) ? root().dispatchTouchEvent(e) : a.getAppActivity().getWindow().superDispatchTouchEvent(e));
-					run(40);
-				}
-				run(500);
-			} else {
-				click((View) i, (variant == 3) ? 0 : MotionEvent.BUTTON_PRIMARY);
-			}
-			s.append(a.getActiveMenu() != null).append(picked[0]);
-		}
-		picked[0] = null;
-		assertEquals(s.toString(), "Entry 1", picked[0]);
+		click((View) i, buttons);
+		assertEquals("Entry 1", picked[0]);
 		assertNull(a.getActiveMenu());
 
 		// Beside it: it closes, and what is there is not clicked.
