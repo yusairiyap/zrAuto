@@ -22,6 +22,7 @@ import androidx.annotation.Nullable;
 import java.util.List;
 
 import me.aap.fermata.R;
+import me.aap.fermata.ui.view.RightClick;
 
 /**
  * One place in the Home grid: a {@link HomeStackView} of the widgets there and, in edit mode, the
@@ -29,7 +30,7 @@ import me.aap.fermata.R;
  * dashed outline. Everything about moving it lives in {@link HomeGridLayout}; this view only
  * tells the grid when it was picked up, from a long press or, in edit mode, a short hold.
  */
-final class HomeCellView extends FrameLayout implements HomeStackView.Callback {
+final class HomeCellView extends FrameLayout implements HomeStackView.Callback, RightClick.Target {
 	private static final long LONG_PRESS_MS = 480;
 	private static final long PICKUP_MS = 170;
 	private static final float EDIT_SCALE = 0.968f;
@@ -449,6 +450,20 @@ final class HomeCellView extends FrameLayout implements HomeStackView.Callback {
 		track(e);
 		if (was || grabbed) return true;
 		return super.dispatchTouchEvent(e);
+	}
+
+	/** Nothing in the widget has a menu there: on to arranging Home, as holding it does, and then to the widget's own options. */
+	@Override
+	public boolean onRightClick(float x, float y) {
+		if (panel != null) return false;
+		if (editing) grid.openOptions(this);
+		else if (!hitNoGrab(this, x, y)) grid.edit();
+		return true;
+	}
+
+	@Override
+	public boolean isCovering() {
+		return editing && (panel == null);
 	}
 
 	private void track(MotionEvent e) {

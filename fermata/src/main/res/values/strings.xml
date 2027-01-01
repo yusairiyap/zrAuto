@@ -226,6 +226,23 @@
     <string name="subtitles_size">Subtitles text size</string>
 
     <string name="key_bindings">Key bindings</string>
+    <string name="keyboard_shortcuts">Keyboard and mouse</string>
+    <string name="keyboard_shortcuts_sub">The shortcuts of a computer keyboard, and the right click</string>
+    <string name="sc_play">Play or pause</string>
+    <string name="sc_seek">Back, forward</string>
+    <string name="sc_song">Previous, next</string>
+    <string name="sc_volume">Louder, quieter</string>
+    <string name="sc_mute">Mute</string>
+    <string name="sc_fullscreen">Fullscreen</string>
+    <string name="sc_search">Search or address</string>
+    <string name="sc_tab">Go to a tab</string>
+    <string name="sc_refresh">Refresh</string>
+    <string name="sc_move">Move, open</string>
+    <string name="sc_scroll">Scroll</string>
+    <string name="sc_menu">Long press menu</string>
+    <string name="sc_right_click">Right click</string>
+    <string name="sc_back">Close or go back</string>
+    <string name="sc_list">This list</string>
     <string name="key_tester">Key simulator</string>
     <string name="key_tester_sub">Press a key to see what it does and change it</string>
     <string name="key_bind_transport">Use bindings for Android Auto controls</string>
@@ -684,8 +701,8 @@
     <string name="lastfm_videos">Songs watched as a video too</string>
     <string name="lastfm_videos_sub">YouTube videos that look like a song, not only the Music tab</string>
     <string name="lastfm_setup">Last.fm setup</string>
-    <string name="lastfm_setup_sub">How to get a free API key</string>
-    <string name="lastfm_setup_steps">One-time setup, free:\n\n1. Tap \"Open page\" and log in to Last.fm.\n2. Fill in a name for the app (for example \"My scrobbler\") and your contact email. Leave the callback URL empty.\n3. Copy the API key and the shared secret it shows into Settings &gt; Add-ons &gt; Last.fm.\n4. Tap \"Log in to Last.fm\", allow it in the browser, then come back to zrAuto.</string>
+    <string name="lastfm_setup_sub">How to get an API key (Last.fm asks for Pro to make a new one)</string>
+    <string name="lastfm_setup_steps">One-time setup. Since December 2026 Last.fm asks for a Pro subscription to make a new key. A key made before that keeps working without Pro: find it at last.fm/api/accounts and go on with step 3.\n\n1. Tap \"Open page\" and log in to Last.fm.\n2. Fill in a name for the app (for example \"My scrobbler\") and your contact email. Leave the callback URL empty.\n3. Copy the API key and the shared secret it shows into Settings &gt; Add-ons &gt; Last.fm.\n4. Tap \"Log in to Last.fm\", allow it in the browser, then come back to zrAuto.</string>
     <string name="lastfm_open_page">Open page</string>
     <string name="lastfm_key">API key</string>
     <string name="lastfm_secret">Shared secret</string>

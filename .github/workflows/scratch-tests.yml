@@ -12,6 +12,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - part: listening
+            filter: --tests "*.DesktopTest" --tests "*.ListeningSettingsTest"
           - part: p0
             filter: --tests "*.AlternativesTest" --tests "*.PlaylistOrderTest" --tests "*.DifferentSongsTest" --tests "*.CarBrowserTest"
           - part: p1

@@ -299,6 +299,7 @@ public final class SettingsLook {
 		put(R.string.key_bindings, R.drawable.keyboard);
 		put(R.string.key_bind_transport, R.drawable.car);
 		put(R.string.key_tester, R.drawable.key_simulator);
+		put(R.string.keyboard_shortcuts, R.drawable.set_mouse);
 		put(R.string.key_on_click, R.drawable.set_touch_app);
 		put(R.string.key_on_long_click, R.drawable.set_hourglass_top);
 		put(R.string.key_on_dbl_click, R.drawable.set_ads_click);

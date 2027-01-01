@@ -725,6 +725,12 @@ public class SettingsFragment extends MainActivityFragment
 		});
 		// Car mode is under Android Auto, unless this build has none.
 		if (!BuildConfig.AUTO) addCarMode(a, sub1);
+		sub1.addButton(o -> {
+			o.title = R.string.keyboard_shortcuts;
+			o.subtitle = R.string.keyboard_shortcuts_sub;
+			o.icon = R.drawable.set_mouse;
+			o.onClick = () -> me.aap.fermata.ui.view.ShortcutsCard.show(a);
+		});
 		// Right above the keys themselves.
 		sub1.addButton(o -> {
 			o.title = R.string.key_tester;

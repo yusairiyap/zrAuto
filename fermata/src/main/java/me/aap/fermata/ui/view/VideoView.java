@@ -82,7 +82,7 @@ import me.aap.utils.ui.view.NavBarView;
  */
 public class VideoView extends FrameLayout
 		implements SurfaceHolder.Callback, View.OnLayoutChangeListener, PreferenceStore.Listener,
-		MainActivityListener, BiConsumer<SubGrid.Position, Subtitles.Text> {
+		MainActivityListener, BiConsumer<SubGrid.Position, Subtitles.Text>, RightClick.Target {
 	private final Set<PreferenceStore.Pref<?>> prefChange = new HashSet<>(
 			Arrays.asList(MediaPrefs.VIDEO_SCALE, MediaPrefs.AUDIO_DELAY, MediaPrefs.AUDIO_DELAY_AA,
 					MediaPrefs.SUB_DELAY));
@@ -994,6 +994,14 @@ public class VideoView extends FrameLayout
 		}
 
 		return super.onKeyUp(keyCode, event);
+	}
+
+	/** A video has nothing to hold: the player's own menu, while there is one. */
+	@Override
+	public boolean onRightClick(float x, float y) {
+		MainActivityDelegate a = getActivity().peek();
+		if (a != null) a.getControlPanel().showMenu();
+		return true;
 	}
 
 	private boolean onTouch(@NonNull MotionEvent e) {

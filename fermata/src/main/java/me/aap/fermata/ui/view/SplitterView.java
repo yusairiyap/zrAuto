@@ -32,7 +32,10 @@ public class SplitterView extends androidx.appcompat.widget.AppCompatImageView {
 				ConstraintLayout p = (ConstraintLayout) getParent();
 				Guideline gl = p.findViewById(R.id.guideline);
 				ConstraintLayout.LayoutParams params = (ConstraintLayout.LayoutParams) gl.getLayoutParams();
-				params.guidePercent = (event.getRawY()) / p.getRootView().getHeight();
+				// From the window's corner, which is not the screen's in a floating window.
+				int[] at = new int[2];
+				p.getRootView().getLocationOnScreen(at);
+				params.guidePercent = (event.getRawY() - at[1]) / p.getRootView().getHeight();
 				gl.setLayoutParams(params);
 				return true;
 			default:
