@@ -672,6 +672,10 @@ final class HomeGridLayout extends ViewGroup {
 	// ---------------------------------------------------------------------------------------------
 	// Dragging
 
+	void edit() {
+		if (!editing) listener.onEditRequested();
+	}
+
 	void beginDrag(HomeCellView c, float rawX, float rawY) {
 		if (!editing) listener.onEditRequested();
 		dragging = c;

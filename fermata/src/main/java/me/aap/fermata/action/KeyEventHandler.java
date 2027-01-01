@@ -101,7 +101,7 @@ public class KeyEventHandler {
 		worker = null;
 	}
 
-	private static void performAction(Action action, MediaSessionCallback cb,
+	static void performAction(Action action, MediaSessionCallback cb,
 																		@Nullable MainActivityDelegate activity, long timestamp) {
 		worker = null;
 		Log.i("Performing action ", action);

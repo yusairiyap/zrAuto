@@ -202,8 +202,9 @@ so there is no preference and a backup does not carry it.
   `/api/stats/playback|watchtime|delayplay` and `/youtubei/v1/log_event` itself, with a 204, for the page and for its service worker. Unlike Private Mode the user stays signed in and no
   page is loaded again. It stays on over a restart, and a card says so once when the app comes up. Anything new that remembers or reports what plays must ask `PrivateListening.isActive()`
   (which Private Mode counts for, too). **Not checked against a real YouTube account**: YT `watch report held back` (debug) says that it took one; the proof is YouTube's own history.
-- **Last.fm** (`lastfm/`, Settings > Add-ons > Last.fm, `Action.LASTFM_TOGGLE` pauses and resumes): the user makes a free API key of their own and enters key and secret, as with Spotify, because
-  one built into an open source app would be everybody's. Login is last.fm's flow for desktop apps (`auth.getToken`, the page in the user's browser, `auth.getSession` once the app is in front
+- **Last.fm** (`lastfm/`, Settings > Add-ons > Last.fm, `Action.LASTFM_TOGGLE` pauses and resumes): the user enters an API key and secret of their own, as with Spotify, because
+  one built into an open source app would be everybody's. Since December 2026 Last.fm asks for Pro to *make* a key; keys made before, and the four methods used here, go on without it. Other
+  open source apps (Pano Scrobbler, Web Scrobbler) ship one key of their maker, put in at build time. Login is last.fm's flow for desktop apps (`auth.getToken`, the page in the user's browser, `auth.getSession` once the app is in front
   again, `LastFm.onAppVisible`), which needs no address to come back to. `Scrobbler` listens to the session, with or without a window; `Play` is the rule (over 30 s, half of it or 4 minutes *heard*, up
   to 20 minutes long; a repeat counts again) and has no Android in it. A song during any part of which scrobbling was paused or listening was private is left out as a whole. What was
   heard waits in `ScrobbleQueue` (prefs `lastfm_queue`, up to 14 days) until there is a connection. Watched videos count when they look like a song (`SongName.looksLikeSong`, or a known Spotify

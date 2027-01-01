@@ -95,6 +95,11 @@ public class ImageButton extends AppCompatImageButton implements OnLongClickList
 		longClickListener = l;
 	}
 
+	/** Whether holding it does anything. */
+	public boolean hasLongClickListener() {
+		return longClickListener != null;
+	}
+
 	@Override
 	protected void onVisibilityChanged(@NonNull View changedView, int visibility) {
 		if (visibility == VISIBLE) {

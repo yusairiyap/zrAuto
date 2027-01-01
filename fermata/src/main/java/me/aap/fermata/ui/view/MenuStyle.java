@@ -63,6 +63,15 @@ public final class MenuStyle implements OverlayMenuView.Styler {
 		touchY = e.getRawY();
 	}
 
+	/** The same for a menu opened with the keyboard: beside what it is the menu of. */
+	static void recordTouch(View v) {
+		int[] at = new int[2];
+		v.getLocationOnScreen(at);
+		touchAt = SystemClock.uptimeMillis();
+		touchX = at[0] + v.getWidth() / 2f;
+		touchY = at[1] + v.getHeight() / 2f;
+	}
+
 	@Override
 	public void onShow(OverlayMenuView menu, ViewGroup content) {
 		Context ctx = menu.getContext();
@@ -195,7 +204,7 @@ public final class MenuStyle implements OverlayMenuView.Styler {
 		float r = c.dp(14);
 		StateListDrawable states = new StateListDrawable();
 		// On the car screen the row the steering wheel keys are on gets a rounded accent outline. Not on the
-		// phone: the menu gives its first row focus as it opens, which is only noise under a finger.
+		// phone: the menu gives its first row focus as it opens, which is only noise under a finger (a keyboard has FocusRing).
 		if (car) {
 			states.addState(new int[]{android.R.attr.state_focused}, row(c, r, true));
 			states.addState(new int[]{android.R.attr.state_selected}, row(c, r, true));
