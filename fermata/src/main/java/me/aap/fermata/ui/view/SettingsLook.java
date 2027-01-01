@@ -383,7 +383,7 @@ public final class SettingsLook {
 		put(R.string.caption_position, R.drawable.set_vertical_align_bottom);
 		put(R.string.caption_margin, R.drawable.set_space_bar);
 		put(R.string.lyrics_show, R.drawable.lyrics);
-		put(R.string.lyrics_source, R.drawable.set_queue);
+		put(R.string.lyrics_source, R.drawable.set_swap_horiz);
 		put(R.string.lyrics_size, R.drawable.set_format_size);
 		put(R.string.lyrics_align, R.drawable.set_format_align_center);
 		put(R.string.lyrics_highlight, R.drawable.set_colorize);
