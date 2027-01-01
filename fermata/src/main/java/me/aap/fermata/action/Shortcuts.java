@@ -67,7 +67,7 @@ public final class Shortcuts {
 	@Nullable
 	private static Runnable find(MainActivityDelegate a, KeyEvent e) {
 		int code = e.getKeyCode();
-		View focus = a.getCurrentFocus();
+		View focus = a.getWindow().getDecorView().findFocus();
 		boolean web = focus instanceof WebView;
 		// A web view says so too while one of the page's fields has the cursor.
 		boolean typing = (focus != null) && focus.onCheckIsTextEditor();

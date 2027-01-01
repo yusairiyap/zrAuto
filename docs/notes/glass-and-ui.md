@@ -314,6 +314,8 @@ colour), `fermata_bg` (the gradient elsewhere) and `docs/logo.svg`; `tools/pictu
 - **Coordinates**: `MainActivity#dispatchTouchEvent` compares a touch with `getGlobalVisibleRect`, which is in the *window's* coordinates: use `getX()/getY()` there, never the raw ones
   (the screen's). In a floating window (freeform, DeX) the two differ by where the window is: a tap on a menu counted as one beside it, closed it, and nothing was clicked. Raw positions are
   fine against `getLocationOnScreen` and for distances.
+- **A mouse's button comes twice**: as a touch, and as `ACTION_BUTTON_PRESS/RELEASE` through `dispatchGenericMotionEvent`, which is what a web view clicks by and which falls through a menu, a card or
+  a button nobody handles it in. `MainActivity` lets it pass only when the touch went down on the page itself (`RightClick.isPage`).
 - **Right click** (`ui/view/RightClick`, also a pen's button): found from the window down in that same place, the innermost view first, and it runs the view's long click at once, so a list, a widget
   or a button needs nothing of its own. The gesture (and the `ACTION_BUTTON_PRESS` that a web page listens to) goes no further. What holds a press by itself is a `RightClick.Target`:
   `HomeCellView` (arranging Home, then the widget's options), `VideoView` (the player's menu), `YoutubeWebView` (a finger held on the page for the long press time, so a thumbnail's menu comes the

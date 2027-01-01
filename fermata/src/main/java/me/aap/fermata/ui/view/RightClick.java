@@ -78,6 +78,12 @@ public final class RightClick {
 		return true;
 	}
 
+	/** Whether a touch at (x, y) of {@code root} is a web page's, with nothing over it there. */
+	public static boolean isPage(View root, float x, float y) {
+		List<Hit> hits = hit(root, x, y);
+		return (hits != null) && (hits.get(0).view instanceof WebView);
+	}
+
 	/** The menu key (or Shift+F10) with {@code focus} selected: the menu opens beside it. */
 	public static boolean onMenuKey(@Nullable View focus) {
 		for (View v = focus; v != null; v = (v.getParent() instanceof View p) ? p : null) {
