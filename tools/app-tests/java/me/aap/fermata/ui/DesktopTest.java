@@ -183,11 +183,37 @@ public class DesktopTest extends Pictures {
 			s.append(c.getClass().getSimpleName()).append(c == mv ? "*" : "").append(" z").append(c.getZ()).append(' ').append(c.getLeft()).append(',').append(c.getTop()).append('-')
 					.append(c.getRight()).append(',').append(c.getBottom()).append(c.getMatrix().isIdentity()).append(' ').append(ReflectionHelpers.<Boolean>callInstanceMethod(c, "hasIdentityMatrix")).append("; ");
 		}
-		MotionEvent pe = MotionEvent.obtain(1, 1, MotionEvent.ACTION_DOWN, ir.centerX() - mv.getLeft(), ir.centerY() - mv.getTop(), 0);
-		s.append("direct ").append(mv.dispatchTouchEvent(pe)).append(' ').append(a.getActiveMenu() != null);
-		pe.setAction(MotionEvent.ACTION_CANCEL);
-		mv.dispatchTouchEvent(pe);
-		click((View) i, buttons);
+		for (int variant = 0; variant < 5; variant++) {
+			if (a.getActiveMenu() == null) {
+				picked = menu();
+				i = a.getActiveMenu().getItems().get(1);
+				((View) i).getGlobalVisibleRect(ir);
+				s.append("reopened ").append(ir).append(' ');
+			}
+			((View) i).setOnTouchListener((v, e) -> {
+				s.append("<item ").append(e.getActionMasked()).append(' ').append(e.getX()).append(',').append(e.getY()).append('>');
+				return false;
+			});
+			mv.setOnTouchListener((v, e) -> {
+				s.append("<menu ").append(e.getActionMasked()).append('>');
+				return false;
+			});
+			long now = SystemClock.uptimeMillis();
+			s.append(" V").append(variant).append(':');
+			if (variant < 3) {
+				for (int act : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+					MotionEvent e = MotionEvent.obtain(now, SystemClock.uptimeMillis(), act, ir.centerX(), ir.centerY(), 0);
+					if (variant > 0) e.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+					s.append((variant == 2) ? root().dispatchTouchEvent(e) : a.getAppActivity().getWindow().superDispatchTouchEvent(e));
+					run(40);
+				}
+				run(500);
+			} else {
+				click((View) i, (variant == 3) ? 0 : MotionEvent.BUTTON_PRIMARY);
+			}
+			s.append(a.getActiveMenu() != null).append(picked[0]);
+		}
+		picked[0] = null;
 		assertEquals(s.toString(), "Entry 1", picked[0]);
 		assertNull(a.getActiveMenu());
 
