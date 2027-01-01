@@ -298,7 +298,7 @@ public class DesktopTest extends Pictures {
 		// YouTube's page hides the pointer over its player.
 		View page = new View(a.getContext());
 		page.setPointerIcon(PointerIcon.getSystemIcon(a.getContext(), PointerIcon.TYPE_NULL));
-		((ViewGroup) a.getActiveVideoView().getChildAt(0)).addView(page, new ViewGroup.LayoutParams(1400, 900));
+		a.getActiveVideoView().addView(page, new ViewGroup.LayoutParams(1400, 900));
 		run(300);
 		MotionEvent e = MotionEvent.obtain(1, 1, MotionEvent.ACTION_HOVER_MOVE, 600, 400, 0);
 		assertEquals(PointerIcon.getSystemIcon(a.getContext(), PointerIcon.TYPE_ARROW), a.getActiveVideoView().onResolvePointerIcon(e, 0));
